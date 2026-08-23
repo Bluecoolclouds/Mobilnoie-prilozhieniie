@@ -1,0 +1,1 @@
+- [Approved mobile design direction](approved-mobile-design.md) — Porcelain Studio is the chosen visual base; Russian localization and floating oval navigation are required.
