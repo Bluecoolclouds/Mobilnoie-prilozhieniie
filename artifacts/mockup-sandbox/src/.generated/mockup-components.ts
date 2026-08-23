@@ -2,7 +2,6 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/ai-creator-flow/CreatorFlow.tsx": () => import("../components/mockups/ai-creator-flow/CreatorFlow.tsx"),
-  "./components/mockups/campaign-planning/CampaignPlanning.tsx": () => import("../components/mockups/campaign-planning/CampaignPlanning.tsx"),
   "./components/mockups/combined-creator-variants/DigitalAurora.tsx": () => import("../components/mockups/combined-creator-variants/DigitalAurora.tsx"),
   "./components/mockups/combined-creator-variants/ElectricEditorial.tsx": () => import("../components/mockups/combined-creator-variants/ElectricEditorial.tsx"),
   "./components/mockups/combined-creator-variants/PorcelainQuickForgeRu.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainQuickForgeRu.tsx"),
@@ -10,5 +9,6 @@ export const modules: ModuleMap = {
   "./components/mockups/combined-creator-variants/PorcelainSocialStudioRu.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainSocialStudioRu.tsx"),
   "./components/mockups/combined-creator-variants/PorcelainStudio.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudio.tsx"),
   "./components/mockups/combined-creator-variants/PorcelainStudioRu.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRu.tsx"),
-  "./components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx")
+  "./components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx"),
+  "./components/mockups/campaign-planning/CampaignPlanning.tsx": () => import("../components/mockups/campaign-planning/CampaignPlanning.tsx")
 };
