@@ -7,4 +7,4 @@ Use Porcelain Studio as the visual foundation: light ivory surfaces, graphite ty
 
 **Why:** The user selected Porcelain Studio from the explored color directions, explicitly requested a Russian version and oval lower navigation, then asked for a lighter ChatGPT/Claude-like type system and clearer creator-first information architecture.
 
-**How to apply:** Use this direction when moving the approved design into the mobile app or creating subsequent product screens. Preserve the calm premium tone, make Studio the place to choose Photo, Video, Music, or Presets, and verify that longer Russian labels fit without clipping.
+**How to apply:** Use this direction when moving the approved design into the mobile app or creating subsequent product screens. Preserve the calm premium tone, make Studio the place to choose Photo, Video, Music, or Presets, and verify that longer Russian labels fit without clipping. The Feed should surface a compact video-template carousel, popular tags, and a preset-detail flow with source upload, prompt, and recreate action.
