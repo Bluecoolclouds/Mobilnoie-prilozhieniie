@@ -1,30 +1,570 @@
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ImageBackground,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import colors from '@/constants/colors';
 
-export default function TabOneScreen() {
+type AppScreen = 'feed' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
+type CreationMode = 'Фото' | 'Видео' | 'Музыка';
+type Theme = typeof colors.light;
+
+const presetImages: ImageSourcePropType[] = [
+  require('../../../mockup-sandbox/public/images/preset-upload.webp'),
+  require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
+];
+
+const presets = [
+  { name: 'Viral Presets', tag: 'Популярное', prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
+  { name: 'EARTH ZOOM', tag: 'New', prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
+  { name: 'Ink Riot', tag: 'Популярное', prompt: 'Контрастные чернила, живая фактура бумаги, смелый графичный переход.' },
+  { name: 'Fallen Angel', tag: 'New', prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
+];
+
+const artwork = [
+  { name: 'Первый свет', detail: 'Видео · готово' },
+  { name: 'Рука находит форму', detail: 'Фото · готово' },
+  { name: 'В орбите ладоней', detail: 'Видео · в очереди' },
+  { name: 'Послесвечение', detail: 'Музыка · создаётся' },
+];
+
+function Art({ theme, index, style }: { theme: Theme; index: number; style?: object }) {
+  const colorPairs: [string, string][] = [
+    [theme.secondary, theme.success],
+    [theme.accent, theme.primary],
+    [theme.elevated, theme.secondaryForeground],
+    [theme.muted, theme.accentForeground],
+  ];
+  const [start, end] = colorPairs[index % colorPairs.length];
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Replit Agent is building...</Text>
-      <Text style={styles.text}>
-        Your app will appear here once it's ready.
-      </Text>
+    <LinearGradient colors={[start, end]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.artwork, style]}>
+      <View style={[styles.artRing, { borderColor: theme.primaryForeground, opacity: 0.5 }]} />
+      <View style={[styles.artShape, { backgroundColor: theme.background, opacity: 0.48 }]} />
+    </LinearGradient>
+  );
+}
+
+function Header({
+  theme,
+  title,
+  onBack,
+  onBell,
+}: {
+  theme: Theme;
+  title: string;
+  onBack?: () => void;
+  onBell?: () => void;
+}) {
+  return (
+    <View style={[styles.header, { borderBottomColor: onBack ? theme.border : 'transparent' }]}>
+      <Pressable onPress={onBack} disabled={!onBack} accessibilityRole="button" accessibilityLabel={onBack ? 'Назад' : 'Porcelain'} style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {onBack ? <Feather name="arrow-left" size={17} color={theme.foreground} /> : <Text style={[styles.brandMark, { color: theme.foreground }]}>P</Text>}
+      </Pressable>
+      <Text style={[styles.headerTitle, { color: theme.secondaryForeground }]}>{title}</Text>
+      <Pressable onPress={onBell} accessibilityRole="button" accessibilityLabel="Уведомления" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Feather name="bell" size={16} color={theme.foreground} />
+      </Pressable>
     </View>
   );
 }
 
+function SectionTitle({
+  theme,
+  title,
+  caption,
+  action,
+  onPress,
+}: {
+  theme: Theme;
+  title: string;
+  caption?: string;
+  action?: string;
+  onPress?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <View>
+        <Text style={[styles.sectionTitle, { color: theme.secondaryForeground }]}>{title}</Text>
+        {caption ? <Text style={[styles.sectionCaption, { color: theme.mutedForeground }]}>{caption}</Text> : null}
+      </View>
+      {action ? <Pressable onPress={onPress} accessibilityRole="button"><Text style={[styles.sectionAction, { color: theme.tint }]}>{action}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+export default function PorcelainStudioApp() {
+  const insets = useSafeAreaInsets();
+  const [screen, setScreen] = useState<AppScreen>('studio');
+  const [isDark, setIsDark] = useState(true);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [mode, setMode] = useState<CreationMode>('Фото');
+  const [credits, setCredits] = useState(8);
+  const [selectedPreset, setSelectedPreset] = useState(0);
+  const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
+  const [notice, setNotice] = useState('');
+  const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
+  const theme = isDark ? colors.dark : colors.light;
+  const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
+  const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
+  const selected = presets[selectedPreset];
+
+  const toast = (message: string) => {
+    setNotice(message);
+    setTimeout(() => setNotice(''), 1800);
+  };
+
+  const openCreator = (nextMode: CreationMode) => {
+    setMode(nextMode);
+    setSheetOpen(false);
+    setScreen('creator');
+  };
+
+  const generate = () => {
+    const cost = mode === 'Фото' ? 2 : 3;
+    if (credits < cost) {
+      toast('Недостаточно кредитов');
+      return;
+    }
+    setCredits((value) => value - cost);
+    setScreen('history');
+    toast(`${mode} добавлено в историю`);
+  };
+
+  const content = useMemo(() => {
+    if (screen === 'creator') {
+      return (
+        <CreatorScreen
+          theme={theme}
+          mode={mode}
+          credits={credits}
+          prompt={prompt}
+          onPromptChange={setPrompt}
+          onBack={() => setScreen('studio')}
+          onGenerate={generate}
+          onModeChange={setMode}
+        />
+      );
+    }
+    if (screen === 'preset') {
+      return (
+        <PresetScreen
+          theme={theme}
+          preset={selected}
+          image={presetImages[selectedPreset % presetImages.length]}
+          onBack={() => setScreen('studio')}
+          onCreate={() => openCreator('Видео')}
+        />
+      );
+    }
+    if (screen === 'campaign') {
+      return <CampaignScreen theme={theme} onBack={() => setScreen('studio')} onToast={toast} />;
+    }
+    if (screen === 'history') {
+      return <HistoryScreen theme={theme} onOpenStudio={() => setScreen('studio')} />;
+    }
+    if (screen === 'profile') {
+      return (
+        <ProfileScreen
+          theme={theme}
+          credits={credits}
+          profileTab={profileTab}
+          isDark={isDark}
+          onToggleTheme={() => setIsDark((value) => !value)}
+          onProfileTabChange={setProfileTab}
+          onToast={toast}
+        />
+      );
+    }
+    if (screen === 'feed') {
+      return <FeedScreen theme={theme} onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }} />;
+    }
+    return (
+      <StudioScreen
+        theme={theme}
+        credits={credits}
+        onOpenSheet={() => setSheetOpen(true)}
+        onCreator={openCreator}
+        onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
+        onCampaign={() => setScreen('campaign')}
+        onHistory={() => setScreen('history')}
+        onToast={toast}
+      />
+    );
+  }, [credits, isDark, mode, profileTab, prompt, screen, selected, selectedPreset, theme]);
+
+  const showsNav = screen === 'feed' || screen === 'history' || screen === 'studio' || screen === 'profile';
+
+  return (
+    <View style={[styles.app, { backgroundColor: theme.background, paddingTop: webTopInset }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <View style={styles.content}>{content}</View>
+      {showsNav ? (
+        <BottomNav
+          theme={theme}
+          active={screen}
+          bottom={webBottomInset}
+          onNavigate={(next) => setScreen(next)}
+          onCreate={() => setSheetOpen(true)}
+        />
+      ) : null}
+      {notice ? <View style={[styles.toast, { bottom: webBottomInset + 92, backgroundColor: theme.secondaryForeground }]}><Text style={[styles.toastText, { color: theme.primaryForeground }]}>{notice}</Text></View> : null}
+      <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
+    </View>
+  );
+}
+
+function StudioScreen({
+  theme,
+  credits,
+  onOpenSheet,
+  onCreator,
+  onPreset,
+  onCampaign,
+  onHistory,
+  onToast,
+}: {
+  theme: Theme;
+  credits: number;
+  onOpenSheet: () => void;
+  onCreator: (mode: CreationMode) => void;
+  onPreset: (index: number) => void;
+  onCampaign: () => void;
+  onHistory: () => void;
+  onToast: (message: string) => void;
+}) {
+  const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
+    { title: 'Фото', detail: 'Идея или референс', icon: 'image' },
+    { title: 'Видео', detail: 'Движение в кадре', icon: 'film' },
+    { title: 'Музыка', detail: 'Трек и настроение', icon: 'music' },
+  ];
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="Porcelain" onBell={() => onToast('Новых уведомлений нет')} />
+      <View style={styles.pagePadding}>
+        <View style={styles.heroRow}>
+          <View style={styles.heroCopy}>
+            <Text style={[styles.greeting, { color: theme.tint }]}>Доброе утро, Мара</Text>
+            <Text style={[styles.heroTitle, { color: theme.foreground }]}>Создавайте{'\n'}без лишнего.</Text>
+            <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Фото, видео, музыка и готовые стили — в одном месте.</Text>
+          </View>
+          <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>Бесплатный план</Text>
+            <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+          </View>
+        </View>
+        <SectionTitle theme={theme} title="В студии" action="Быстрая генерация  ›" onPress={onOpenSheet} />
+        <View style={styles.creationGrid}>
+          {creationCards.map((item) => (
+            <Pressable key={item.title} testID={`create-${item.title}`} onPress={() => onCreator(item.title)} style={[styles.creationCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Feather name={item.icon} size={18} color={theme.tint} />
+              <View><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.title}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View>
+            </Pressable>
+          ))}
+        </View>
+        <SectionTitle theme={theme} title="Шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в подборке')} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
+          {presets.map((preset, index) => (
+            <Pressable key={preset.name} testID={`preset-${index}`} onPress={() => onPreset(index)} style={styles.presetCard}>
+              <ImageBackground source={presetImages[index % presetImages.length]} imageStyle={styles.presetImage} style={[styles.presetVisual, { backgroundColor: theme.card }]}>
+                <LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} />
+                <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
+                <View style={[styles.videoBadge, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={13} color={theme.secondaryForeground} /></View>
+              </ImageBackground>
+              <Text numberOfLines={1} style={[styles.presetName, { color: theme.foreground }]}>{preset.name}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={styles.campaignTop}>
+            <View><Text style={[styles.eyebrow, { color: theme.success }]}>Активная кампания</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>Долгая дорога домой</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>4 кадра · 58% готово · 2 решения</Text></View>
+            <View style={[styles.roundIcon, { backgroundColor: theme.secondary }]}><Feather name="arrow-up-right" size={17} color={theme.tint} /></View>
+          </View>
+          <View style={[styles.progressTrack, { backgroundColor: theme.input }]}><View style={[styles.progressValue, { backgroundColor: theme.tint }]} /></View>
+        </Pressable>
+        <SectionTitle theme={theme} title="Последнее" action="Вся история" onPress={onHistory} />
+        <Pressable onPress={onHistory} style={[styles.latestCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Art theme={theme} index={3} style={styles.latestArt} />
+          <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Послесвечение</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Видео · связано с кампанией</Text></View>
+          <Feather name="chevron-right" size={18} color={theme.mutedForeground} />
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+function FeedScreen({ theme, onPreset }: { theme: Theme; onPreset: (index: number) => void }) {
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="Лента" onBell={() => undefined} />
+      <View style={styles.pagePadding}>
+        <View style={[styles.featuredCard, { backgroundColor: theme.card }]}>
+          <ImageBackground source={presetImages[1]} imageStyle={styles.featuredImage} style={styles.featuredVisual}>
+            <LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} />
+            <View style={styles.featuredCopy}><Text style={[styles.featuredEyebrow, { color: theme.primaryForeground }]}>PORCELAIN SELECTS</Text><Text style={[styles.featuredTitle, { color: theme.primaryForeground }]}>Визуальные истории{'\n'}этой недели</Text></View>
+          </ImageBackground>
+        </View>
+        <SectionTitle theme={theme} title="Что создаём?" caption="Идея, кадр или настроение." />
+        <View style={styles.feedCreateGrid}>{['Фото', 'Видео', 'Музыка'].map((name, index) => <View key={name} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></View>)}</View>
+        <SectionTitle theme={theme} title="Шаблоны" caption="Стили, движения и готовые сцены." />
+        <View style={styles.feedGrid}>{presets.map((preset, index) => <Pressable key={preset.name} onPress={() => onPreset(index)} style={styles.feedPreset}><ImageBackground source={presetImages[index % presetImages.length]} imageStyle={styles.feedPresetImage} style={[styles.feedPresetVisual, { backgroundColor: theme.card }]}><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text><Text style={[styles.feedPresetName, { color: theme.primaryForeground }]}>{preset.name}</Text></ImageBackground></Pressable>)}</View>
+      </View>
+    </ScrollView>
+  );
+}
+
+function HistoryScreen({ theme, onOpenStudio }: { theme: Theme; onOpenStudio: () => void }) {
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="История" onBell={() => undefined} />
+      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>Ваши генерации</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Результаты, черновики и работа в очереди.</Text>
+        <View style={styles.historyList}>{artwork.map((item, index) => <Pressable key={item.name} onPress={onOpenStudio} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Art theme={theme} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><View style={[styles.statusDot, { backgroundColor: index === 3 ? theme.tint : theme.success }]} /></Pressable>)}</View>
+      </View>
+    </ScrollView>
+  );
+}
+
+function CampaignScreen({ theme, onBack, onToast }: { theme: Theme; onBack: () => void; onToast: (message: string) => void }) {
+  const [tab, setTab] = useState('Кадры');
+  const [activeShot, setActiveShot] = useState(0);
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="Кампания" onBack={onBack} onBell={() => onToast('2 уведомления о проверке')} />
+      <View style={styles.pagePadding}><Text style={[styles.greeting, { color: theme.tint }]}>LUMEN · КАМПАНИЯ 01</Text><Text style={[styles.screenTitle, { color: theme.foreground }]}>Долгая дорога домой</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>{['Кадры', 'Референсы', 'Согласования'].map((item) => <Pressable key={item} onPress={() => setTab(item)} style={[styles.pill, { backgroundColor: tab === item ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.pillText, { color: tab === item ? theme.primaryForeground : theme.mutedForeground }]}>{item}{item === 'Согласования' ? ' 2' : ''}</Text></Pressable>)}</ScrollView>
+        {tab === 'Кадры' ? <><Text style={[styles.eyebrow, { color: theme.mutedForeground }]}>Раскадровка · 4 кадра</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyRow}>{artwork.map((item, index) => <Pressable key={item.name} onPress={() => setActiveShot(index)} style={styles.story}><Art theme={theme} index={index} style={[styles.storyArt, activeShot === index ? { borderColor: theme.tint, borderWidth: 2 } : undefined]} /><Text numberOfLines={1} style={[styles.storyName, { color: theme.foreground }]}>{item.name}</Text></Pressable>)}</ScrollView><View style={[styles.reviewCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.eyebrow, { color: theme.tint }]}>КАДР 0{activeShot + 1} · НА ПРОВЕРКЕ</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>{artwork[activeShot].name}</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>Тихое появление. Пусть ткань поймает первый свет синего часа.</Text><Pressable onPress={() => onToast('Промпт скопирован')} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Копировать промпт</Text></Pressable></View></> : <View style={[styles.reviewCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.campaignTitle, { color: theme.foreground }]}>{tab === 'Референсы' ? 'Мягкие края, ясный замысел' : 'Два решения до экспорта'}</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>{tab === 'Референсы' ? 'Фарфоровый свет, сине-серые тени и один красный сигнал.' : 'Раскадровка ожидает двух проверяющих.'}</Text></View>}
+      </View>
+    </ScrollView>
+  );
+}
+
+function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme; preset: (typeof presets)[number]; image: ImageSourcePropType; onBack: () => void; onCreate: () => void }) {
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="Шаблон" onBack={onBack} onBell={() => undefined} />
+      <View style={styles.pagePadding}><Text style={[styles.greeting, { color: theme.tint }]}>{preset.tag}</Text><Text style={[styles.screenTitle, { color: theme.foreground }]}>{preset.name}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Примените движение к своему фото или создайте новый ролик по промпту.</Text>
+        <ImageBackground source={image} imageStyle={styles.detailImage} style={[styles.detailVisual, { backgroundColor: theme.card }]}><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.detailBadge, { color: theme.secondaryForeground, backgroundColor: theme.primaryForeground }]}>Шаблон видео · 9:16</Text></ImageBackground>
+        <SectionTitle theme={theme} title="Что загружено" caption="1 изображение" />
+        <View style={[styles.uploadCard, { backgroundColor: theme.card, borderColor: theme.border }]}><ImageBackground source={presetImages[0]} imageStyle={styles.uploadImage} style={styles.uploadThumb} /><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>lookbook-green.webp</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Исходник для движения и стилизации.</Text></View></View>
+        <SectionTitle theme={theme} title="Промпт" />
+        <View style={[styles.promptCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.promptText, { color: theme.secondaryForeground }]}>{preset.prompt}</Text></View>
+        <Pressable testID="recreate-preset" onPress={onCreate} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Feather name="zap" size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Воссоздать</Text></Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+function CreatorScreen({ theme, mode, credits, prompt, onPromptChange, onBack, onGenerate, onModeChange }: { theme: Theme; mode: CreationMode; credits: number; prompt: string; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void }) {
+  const cost = mode === 'Фото' ? 2 : 3;
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
+      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
+        <View style={styles.modeRow}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.accent : theme.card, borderColor: item === mode ? theme.tint : theme.border }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.accentForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
+        <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
+        <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
+        <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
+        <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
+        <Pressable testID="generate-button" onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Feather name={mode === 'Музыка' ? 'music' : 'zap'} size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Создать · {cost} кредита</Text></Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+function ProfileScreen({ theme, credits, profileTab, isDark, onToggleTheme, onProfileTabChange, onToast }: { theme: Theme; credits: number; profileTab: 'Все' | 'Проекты' | 'Генерации'; isDark: boolean; onToggleTheme: () => void; onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void; onToast: (message: string) => void }) {
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => onToast('Настройки профиля открыты')} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
+      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><View style={[styles.planButton, { backgroundColor: theme.primary }]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
+        <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}><Text style={[styles.avatarText, { color: theme.primaryForeground }]}>M</Text></LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>Мара Вейл</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>@maravale · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
+        <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>28,4k </Text>просмотров</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>1,8k </Text>лайков</Text></View>
+        <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['642', 'Подписчики'], ['184', 'Подписки']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
+        <Pressable onPress={() => onToast('Редактор профиля открыт')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>
+        <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.secondaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <View style={styles.profileGrid}>{artwork.map((item, index) => <View key={item.name} style={styles.profileArtwork}><Art theme={theme} index={index} style={styles.profileArt} /><LinearGradient colors={['transparent', theme.background]} style={styles.profileOverlay} /><Text style={[styles.profileArtworkName, { color: theme.primaryForeground }]}>{profileTab === 'Проекты' ? 'Кампания · ' : ''}{item.name}</Text></View>)}</View>
+      </View>
+    </ScrollView>
+  );
+}
+
+function BottomNav({ theme, active, bottom, onNavigate, onCreate }: { theme: Theme; active: AppScreen; bottom: number; onNavigate: (screen: AppScreen) => void; onCreate: () => void }) {
+  const items: { id: AppScreen; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+    { id: 'feed', label: 'Лента', icon: 'rss' },
+    { id: 'history', label: 'История', icon: 'clock' },
+    { id: 'studio', label: 'Студия', icon: 'star' },
+    { id: 'profile', label: 'Профиль', icon: 'user' },
+  ];
+  return (
+    <View style={[styles.bottomNav, { bottom: bottom + 12, backgroundColor: theme.card, borderColor: theme.border }]}>
+      {items.slice(0, 2).map((item) => <NavItem key={item.id} item={item} theme={theme} active={active === item.id} onPress={() => onNavigate(item.id)} />)}
+      <Pressable testID="open-quick-create" onPress={onCreate} style={[styles.plusButton, { backgroundColor: theme.primary }]}><Feather name="plus" size={22} color={theme.primaryForeground} /></Pressable>
+      {items.slice(2).map((item) => <NavItem key={item.id} item={item} theme={theme} active={active === item.id} onPress={() => onNavigate(item.id)} />)}
+    </View>
+  );
+}
+
+function NavItem({ item, theme, active, onPress }: { item: { id: AppScreen; label: string; icon: keyof typeof Feather.glyphMap }; theme: Theme; active: boolean; onPress: () => void }) {
+  const color = active ? theme.tint : theme.mutedForeground;
+  return <Pressable testID={`nav-${item.id}`} onPress={onPress} style={styles.navItem}><Feather name={item.icon} size={17} color={color} /><Text style={[styles.navLabel, { color }]}>{item.label}</Text></Pressable>;
+}
+
+function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme; visible: boolean; onClose: () => void; onChoose: (mode: CreationMode) => void }) {
+  const options: { name: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
+    { name: 'Фото', detail: 'Модель, качество и несколько вариантов', icon: 'image' },
+    { name: 'Видео', detail: 'Текст или изображение в движение', icon: 'film' },
+    { name: 'Музыка', detail: 'Жанр, длительность и настроение', icon: 'music' },
+  ];
+  return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => <Pressable key={item.name} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><Feather name="chevron-right" size={17} color={theme.tint} /></Pressable>)}</Pressable></Pressable></Modal>;
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  text: {
-    fontSize: 16,
-    textAlign: 'center',
-    paddingHorizontal: 20,
-  },
+  app: { flex: 1 },
+  content: { flex: 1 },
+  scrollContent: { paddingBottom: 130 },
+  pagePadding: { paddingHorizontal: 20 },
+  header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
+  headerButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
+  brandMark: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
+  headerTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 8, gap: 12 },
+  heroCopy: { flex: 1, maxWidth: 230 },
+  greeting: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  heroTitle: { marginTop: 9, fontSize: 31, lineHeight: 33, letterSpacing: -1.2, fontFamily: 'Inter_700Bold' },
+  heroBody: { marginTop: 9, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  creditCard: { marginTop: 2, minWidth: 100, paddingHorizontal: 10, paddingVertical: 10, borderWidth: 1, borderRadius: 17, alignItems: 'flex-end' },
+  creditLabel: { fontSize: 8, fontFamily: 'Inter_400Regular' },
+  creditValue: { marginTop: 4, fontSize: 18, fontFamily: 'Inter_700Bold' },
+  creditUnit: { fontSize: 8, fontFamily: 'Inter_400Regular' },
+  sectionHeader: { marginTop: 25, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  sectionTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  sectionCaption: { marginTop: 4, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  sectionAction: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  creationGrid: { flexDirection: 'row', gap: 8 },
+  creationCard: { flex: 1, minHeight: 108, padding: 12, borderWidth: 1, borderRadius: 17, justifyContent: 'space-between' },
+  cardTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  cardDetail: { marginTop: 4, fontSize: 9, lineHeight: 13, fontFamily: 'Inter_400Regular' },
+  presetRow: { gap: 12, paddingBottom: 2 },
+  presetCard: { width: 132 },
+  presetVisual: { height: 166, overflow: 'hidden', borderRadius: 18, justifyContent: 'space-between' },
+  presetImage: { borderRadius: 18 },
+  badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: 8, fontFamily: 'Inter_600SemiBold' },
+  videoBadge: { position: 'absolute', left: 9, bottom: 9, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  presetName: { marginTop: 8, fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  campaignCard: { marginTop: 24, padding: 15, borderRadius: 20, borderWidth: 1 },
+  campaignTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  eyebrow: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  campaignTitle: { marginTop: 4, fontSize: 17, lineHeight: 21, fontFamily: 'Inter_600SemiBold' },
+  campaignDetail: { marginTop: 5, fontSize: 10, lineHeight: 15, fontFamily: 'Inter_400Regular' },
+  roundIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  progressTrack: { marginTop: 15, height: 6, overflow: 'hidden', borderRadius: 6 },
+  progressValue: { width: '58%', height: '100%', borderRadius: 6 },
+  latestCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderWidth: 1, borderRadius: 16 },
+  latestArt: { width: 56, height: 56, borderRadius: 12 },
+  flexOne: { flex: 1 },
+  artwork: { overflow: 'hidden', justifyContent: 'flex-end' },
+  artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
+  artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
+  featuredCard: { overflow: 'hidden', borderRadius: 19 },
+  featuredVisual: { height: 210, justifyContent: 'flex-end' },
+  featuredImage: { borderRadius: 19 },
+  featuredCopy: { padding: 16 },
+  featuredEyebrow: { fontSize: 9, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
+  featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
+  feedCreateGrid: { flexDirection: 'row', gap: 7 },
+  feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
+  feedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  feedPreset: { width: '48.7%' },
+  feedPresetVisual: { height: 172, overflow: 'hidden', borderRadius: 15, justifyContent: 'flex-end' },
+  feedPresetImage: { borderRadius: 15 },
+  feedPresetName: { padding: 10, fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  screenTitle: { marginTop: 10, fontSize: 27, lineHeight: 31, letterSpacing: -1, fontFamily: 'Inter_700Bold' },
+  screenSubtitle: { marginTop: 8, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  historyList: { marginTop: 24, gap: 10 },
+  historyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderRadius: 17, borderWidth: 1 },
+  historyArt: { width: 62, height: 62, borderRadius: 12 },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  tabRow: { marginTop: 22, gap: 8, paddingBottom: 17 },
+  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, borderWidth: 1 },
+  pillText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  storyRow: { marginTop: 11, gap: 11 },
+  story: { width: 103 },
+  storyArt: { height: 130, borderRadius: 17 },
+  storyName: { marginTop: 7, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  reviewCard: { marginTop: 23, padding: 16, borderRadius: 20, borderWidth: 1 },
+  secondaryButton: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
+  secondaryButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  detailVisual: { height: 448, marginTop: 22, overflow: 'hidden', borderRadius: 23 },
+  detailImage: { borderRadius: 23 },
+  detailBadge: { position: 'absolute', top: 12, left: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, fontSize: 9, fontFamily: 'Inter_600SemiBold' },
+  uploadCard: { flexDirection: 'row', gap: 12, padding: 11, alignItems: 'center', borderRadius: 16, borderWidth: 1 },
+  uploadThumb: { width: 74, height: 74, overflow: 'hidden', borderRadius: 12 },
+  uploadImage: { borderRadius: 12 },
+  promptCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
+  promptText: { fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  modeRow: { flexDirection: 'row', gap: 8, marginTop: 23 },
+  modeButton: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, borderWidth: 1 },
+  modeButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  optionRow: { flexDirection: 'row', gap: 8 },
+  option: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  optionText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  creditNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 13, borderWidth: 1 },
+  creditNoticeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  primaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 21, borderRadius: 16 },
+  primaryButtonText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  profileHeader: { height: 64, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  profileActions: { flexDirection: 'row', gap: 8 },
+  settingsButton: { paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1 },
+  settingsText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  planCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
+  planButton: { position: 'absolute', right: 14, top: 14, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 },
+  planButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  planTrack: { height: 6, marginTop: 13, overflow: 'hidden', borderRadius: 6 },
+  planValue: { height: '100%', borderRadius: 6 },
+  profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26 },
+  avatar: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 34 },
+  avatarText: { fontSize: 24, fontFamily: 'Inter_700Bold' },
+  profileName: { fontSize: 21, fontFamily: 'Inter_700Bold' },
+  profileHandle: { marginTop: 4, fontSize: 11, fontFamily: 'Inter_400Regular' },
+  profileBio: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  metrics: { flexDirection: 'row', gap: 18, marginTop: 18 },
+  metric: { fontSize: 10, fontFamily: 'Inter_400Regular' },
+  metricNumber: { fontSize: 14, fontFamily: 'Inter_700Bold' },
+  statRow: { flexDirection: 'row', gap: 1, marginTop: 19, overflow: 'hidden', borderRadius: 14 },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  statValue: { fontSize: 14, fontFamily: 'Inter_700Bold' },
+  statLabel: { marginTop: 4, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  profileTabs: { flexDirection: 'row', gap: 3, marginTop: 23, padding: 4, borderRadius: 14, borderWidth: 1 },
+  profileTab: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10 },
+  profileTabText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  profileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 },
+  profileArtwork: { position: 'relative', width: '48.9%', height: 160, overflow: 'hidden', borderRadius: 13 },
+  profileArt: { width: '100%', height: '100%' },
+  profileOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  profileArtworkName: { position: 'absolute', left: 10, right: 10, bottom: 10, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  bottomNav: { position: 'absolute', left: 16, right: 16, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
+  navItem: { width: 58, alignItems: 'center', gap: 4 },
+  navLabel: { fontSize: 8, fontFamily: 'Inter_600SemiBold' },
+  plusButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
+  toast: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 15, paddingVertical: 10, borderRadius: 20 },
+  toastText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
+  sheetHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 17, marginBottom: 14 },
+  sheetTitle: { marginTop: 4, fontSize: 24, letterSpacing: -0.8, fontFamily: 'Inter_700Bold' },
+  sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
+  sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
 });

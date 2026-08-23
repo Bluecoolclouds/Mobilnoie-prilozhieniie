@@ -14,46 +14,52 @@
 
 const colors = {
   light: {
-    // Legacy aliases (kept for backward compatibility)
-    text: '#0a0a0a',
-    tint: '#2f95dc',
-
-    // Core surfaces
-    background: '#ffffff',
-    foreground: '#0a0a0a',
-
-    // Cards / elevated surfaces
-    card: '#f9f9f9',
-    cardForeground: '#0a0a0a',
-
-    // Primary action color (buttons, links, active states)
-    primary: '#2f95dc',
-    primaryForeground: '#ffffff',
-
-    // Secondary / less-emphasis interactive surfaces
-    secondary: '#f0f0f0',
-    secondaryForeground: '#1a1a1a',
-
-    // Muted / subdued elements (dividers, timestamps, placeholders)
-    muted: '#f0f0f0',
-    mutedForeground: '#737373',
-
-    // Accent highlights (badges, selected items, focus rings)
-    accent: '#f0f0f0',
-    accentForeground: '#1a1a1a',
-
-    // Destructive actions (delete, error states)
-    destructive: '#ef4444',
-    destructiveForeground: '#ffffff',
-
-    // Borders and input outlines
-    border: '#e5e5e5',
-    input: '#e5e5e5',
+    text: '#263338',
+    tint: '#c7433d',
+    background: '#f4f2ec',
+    foreground: '#263338',
+    card: '#f8f6f0',
+    cardForeground: '#263338',
+    primary: '#c7433d',
+    primaryForeground: '#fffaf3',
+    secondary: '#e8efea',
+    secondaryForeground: '#526264',
+    muted: '#ebe8e0',
+    mutedForeground: '#829092',
+    accent: '#f3e1dd',
+    accentForeground: '#a33e37',
+    destructive: '#c7433d',
+    destructiveForeground: '#fffaf3',
+    border: '#ddd9d0',
+    input: '#d7d8d1',
+    elevated: '#fffdf8',
+    success: '#86a39e',
+    overlay: 'rgba(38, 51, 56, 0.32)',
   },
-
-  // Border radius (in px). Sync from the sibling web artifact's --radius
-  // CSS variable. This value applies to cards, buttons, inputs, and modals.
-  radius: 8,
+  dark: {
+    text: '#f7f5ef',
+    tint: '#e36059',
+    background: '#090a0a',
+    foreground: '#f7f5ef',
+    card: '#171919',
+    cardForeground: '#f7f5ef',
+    primary: '#c7433d',
+    primaryForeground: '#fffaf3',
+    secondary: '#242827',
+    secondaryForeground: '#d9dedb',
+    muted: '#151717',
+    mutedForeground: '#9da6a3',
+    accent: '#3a2524',
+    accentForeground: '#f1b7b1',
+    destructive: '#c7433d',
+    destructiveForeground: '#fffaf3',
+    border: '#2d3030',
+    input: '#343636',
+    elevated: '#202323',
+    success: '#9db4aa',
+    overlay: 'rgba(2, 3, 3, 0.74)',
+  },
+  radius: 18,
 };
 
 export default colors;
