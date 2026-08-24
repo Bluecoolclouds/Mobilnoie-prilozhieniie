@@ -230,6 +230,52 @@ paths:
         - { name: limit, in: query, schema: { type: number, minimum: 1, maximum: 50, default: 12 } }
       responses:
         "200": { description: Recent admin activity, content: { application/json: { schema: { $ref: "#/components/schemas/AdminActivityList" } } } }
+  /admin/ai/models:
+    get:
+      operationId: listAdminAiModels
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Managed APInet models, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAiModelsResponse" } } } }
+        "503": { description: APInet is not configured }
+  /admin/ai/models/sync:
+    post:
+      operationId: syncAdminAiModels
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Refreshed APInet models, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAiModelsResponse" } } } }
+        "502": { description: APInet is unavailable }
+        "503": { description: APInet is not configured }
+  /admin/ai/models/{modelId}:
+    patch:
+      operationId: updateAdminAiModel
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: modelId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminAiModelUpdate" }
+      responses:
+        "200": { description: Updated AI model, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAiModel" } } } }
+        "400": { description: Invalid model settings }
+        "404": { description: AI model not found }
+  /admin/ai/costs:
+    get:
+      operationId: getAdminAiCosts
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: to, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: modelId, in: query, schema: { type: string, maxLength: 160 } }
+        - { name: scenario, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: status, in: query, schema: { type: string, maxLength: 40 } }
+      responses:
+        "200": { description: AI usage and costs, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAiCostsResponse" } } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -542,3 +588,89 @@ components:
       required: [data]
       properties:
         data: { type: array, items: { $ref: "#/components/schemas/AdminActivity" } }
+    AdminAiModel:
+      type: object
+      required: [id, provider, providerModelId, displayName, capabilities, enabled, isDefault, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        provider: { type: string }
+        providerModelId: { type: string }
+        displayName: { type: string }
+        description: { type: string, nullable: true }
+        ownedBy: { type: string, nullable: true }
+        capabilities: { type: array, items: { type: string } }
+        enabled: { type: boolean }
+        isDefault: { type: boolean }
+        inputPricePerMillion: { type: number, nullable: true }
+        outputPricePerMillion: { type: number, nullable: true }
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminAiModelUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        enabled: { type: boolean }
+        isDefault: { type: boolean }
+        inputPricePerMillion: { type: number, minimum: 0, nullable: true }
+        outputPricePerMillion: { type: number, minimum: 0, nullable: true }
+    AdminAiModelsResponse:
+      type: object
+      required: [provider, baseUrl, configured, data]
+      properties:
+        provider: { type: string }
+        baseUrl: { type: string }
+        configured: { type: boolean }
+        lastSyncedAt: { type: string, format: date-time, nullable: true }
+        data: { type: array, items: { $ref: "#/components/schemas/AdminAiModel" } }
+    AdminAiCostSummary:
+      type: object
+      required: [requests, successfulRequests, failedRequests, promptTokens, completionTokens, totalTokens, estimatedCostUsd, providerCostUsd]
+      properties:
+        requests: { type: number }
+        successfulRequests: { type: number }
+        failedRequests: { type: number }
+        promptTokens: { type: number }
+        completionTokens: { type: number }
+        totalTokens: { type: number }
+        estimatedCostUsd: { type: number }
+        providerCostUsd: { type: number }
+    AdminAiCostGroup:
+      type: object
+      required: [key, requests, totalTokens, estimatedCostUsd, providerCostUsd]
+      properties:
+        key: { type: string }
+        requests: { type: number }
+        totalTokens: { type: number }
+        estimatedCostUsd: { type: number }
+        providerCostUsd: { type: number }
+    AdminAiUsageEvent:
+      type: object
+      required: [id, userId, userName, provider, modelId, scenario, status, createdAt]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        userName: { type: string }
+        provider: { type: string }
+        modelId: { type: string }
+        scenario: { type: string }
+        providerRequestId: { type: string, nullable: true }
+        promptTokens: { type: number, nullable: true }
+        completionTokens: { type: number, nullable: true }
+        totalTokens: { type: number, nullable: true }
+        latencyMs: { type: number, nullable: true }
+        status: { type: string }
+        errorCode: { type: string, nullable: true }
+        estimatedCostUsd: { type: number, nullable: true }
+        providerCostUsd: { type: number, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AdminAiCostsResponse:
+      type: object
+      required: [from, to, summary, byModel, byScenario, data]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        summary: { $ref: "#/components/schemas/AdminAiCostSummary" }
+        byModel: { type: array, items: { $ref: "#/components/schemas/AdminAiCostGroup" } }
+        byScenario: { type: array, items: { $ref: "#/components/schemas/AdminAiCostGroup" } }
+        data: { type: array, items: { $ref: "#/components/schemas/AdminAiUsageEvent" } }

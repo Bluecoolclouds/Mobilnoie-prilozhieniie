@@ -3,3 +3,4 @@
 - [Expo auth route guard](expo-auth-route-guard.md) — Protect the tabs entry, not the root stack; route groups are unreliable as web guard predicates.
 - [Generation response contract](generation-response-contract.md) — Feed, history, and creation responses share one complete job shape with explicit media.
 - [AI chat provider setup](ai-chat-provider-setup.md) — Guided chat must expose unavailable AI configuration instead of simulating an assistant response.
+- [OpenAPI Zod UUID compatibility](openapi-zod-uuid-compatibility.md) — Avoid `format: uuid` on request parameters until the generator stack is upgraded.

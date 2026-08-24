@@ -4,6 +4,7 @@ import feedRouter from "./feed";
 import generationsRouter from "./generations";
 import creditsRouter from "./credits";
 import adminRouter from "./admin";
+import adminAiRouter from "./admin-ai";
 import healthRouter from "./health";
 import meRouter from "./me";
 import projectsRouter from "./projects";
@@ -20,5 +21,6 @@ router.use(generationsRouter);
 router.use(feedRouter);
 router.use(creditsRouter);
 router.use(adminRouter);
+router.use(adminAiRouter);
 
 export default router;

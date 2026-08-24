@@ -33,6 +33,8 @@ import Projects from '@/pages/projects';
 import Credits from '@/pages/credits';
 import Activity from '@/pages/activity';
 import Access from '@/pages/access';
+import AiModels from '@/pages/ai-models';
+import AiCosts from '@/pages/ai-costs';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(
@@ -121,6 +123,8 @@ function Router() {
         <Route path="/credits" component={Credits} />
         <Route path="/activity" component={Activity} />
         <Route path="/access" component={AccessRoute} />
+        <Route path="/ai-models" component={AiModels} />
+        <Route path="/ai-costs" component={AiCosts} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

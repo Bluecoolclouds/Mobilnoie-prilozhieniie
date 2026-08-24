@@ -346,6 +346,87 @@ export interface AdminActivityList {
   data: AdminActivity[];
 }
 
+export interface AdminAiModel {
+  id: string;
+  provider: string;
+  providerModelId: string;
+  displayName: string;
+  description?: string | null;
+  ownedBy?: string | null;
+  capabilities: string[];
+  enabled: boolean;
+  isDefault: boolean;
+  inputPricePerMillion?: number | null;
+  outputPricePerMillion?: number | null;
+  lastSeenAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminAiModelUpdate {
+  enabled?: boolean;
+  isDefault?: boolean;
+  /** @minimum 0 */
+  inputPricePerMillion?: number | null;
+  /** @minimum 0 */
+  outputPricePerMillion?: number | null;
+}
+
+export interface AdminAiModelsResponse {
+  provider: string;
+  baseUrl: string;
+  configured: boolean;
+  lastSyncedAt?: string | null;
+  data: AdminAiModel[];
+}
+
+export interface AdminAiCostSummary {
+  requests: number;
+  successfulRequests: number;
+  failedRequests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  providerCostUsd: number;
+}
+
+export interface AdminAiCostGroup {
+  key: string;
+  requests: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  providerCostUsd: number;
+}
+
+export interface AdminAiUsageEvent {
+  id: string;
+  userId: string;
+  userName: string;
+  provider: string;
+  modelId: string;
+  scenario: string;
+  providerRequestId?: string | null;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  totalTokens?: number | null;
+  latencyMs?: number | null;
+  status: string;
+  errorCode?: string | null;
+  estimatedCostUsd?: number | null;
+  providerCostUsd?: number | null;
+  createdAt: string;
+}
+
+export interface AdminAiCostsResponse {
+  from: string;
+  to: string;
+  summary: AdminAiCostSummary;
+  byModel: AdminAiCostGroup[];
+  byScenario: AdminAiCostGroup[];
+  data: AdminAiUsageEvent[];
+}
+
 export type ListAdminUsersParams = {
 /**
  * @minimum 1
@@ -456,5 +537,28 @@ export type ListAdminActivityParams = {
  * @maximum 50
  */
 limit?: number;
+};
+
+export type GetAdminAiCostsParams = {
+/**
+ * @maxLength 40
+ */
+from?: string;
+/**
+ * @maxLength 40
+ */
+to?: string;
+/**
+ * @maxLength 160
+ */
+modelId?: string;
+/**
+ * @maxLength 80
+ */
+scenario?: string;
+/**
+ * @maxLength 40
+ */
+status?: string;
 };
 

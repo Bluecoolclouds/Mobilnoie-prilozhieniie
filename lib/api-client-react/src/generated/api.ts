@@ -21,6 +21,10 @@ import type {
 
 import type {
   AdminActivityList,
+  AdminAiCostsResponse,
+  AdminAiModel,
+  AdminAiModelUpdate,
+  AdminAiModelsResponse,
   AdminAssetList,
   AdminCreditList,
   AdminGenerationList,
@@ -40,6 +44,7 @@ import type {
   FeedResponse,
   GenerationJob,
   GenerationList,
+  GetAdminAiCostsParams,
   HealthStatus,
   ListAdminActivityParams,
   ListAdminAssetsParams,
@@ -1774,6 +1779,286 @@ export function useListAdminActivity<TData = Awaited<ReturnType<typeof listAdmin
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAdminActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminAiModelsUrl = () => {
+
+
+
+
+  return `/api/admin/ai/models`
+}
+
+export const listAdminAiModels = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAiModelsResponse> => {
+
+  return customFetch<AdminAiModelsResponse>(getListAdminAiModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminAiModelsQueryKey = () => {
+    return [
+    `/api/admin/ai/models`
+    ] as const;
+    }
+
+
+export const getListAdminAiModelsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminAiModels>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminAiModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminAiModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminAiModels>>> = ({ signal }) => listAdminAiModels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminAiModels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminAiModelsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminAiModels>>>
+export type ListAdminAiModelsQueryError = ErrorType<void>
+
+
+
+export function useListAdminAiModels<TData = Awaited<ReturnType<typeof listAdminAiModels>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminAiModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminAiModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSyncAdminAiModelsUrl = () => {
+
+
+
+
+  return `/api/admin/ai/models/sync`
+}
+
+export const syncAdminAiModels = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAiModelsResponse> => {
+
+  return customFetch<AdminAiModelsResponse>(getSyncAdminAiModelsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSyncAdminAiModelsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAdminAiModels>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncAdminAiModels>>, TError,void, TContext> => {
+
+const mutationKey = ['syncAdminAiModels'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncAdminAiModels>>, void> = () => {
+
+
+          return  syncAdminAiModels(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncAdminAiModelsMutationResult = NonNullable<Awaited<ReturnType<typeof syncAdminAiModels>>>
+
+    export type SyncAdminAiModelsMutationError = ErrorType<void>
+
+    export const useSyncAdminAiModels = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAdminAiModels>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncAdminAiModels>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSyncAdminAiModelsMutationOptions(options));
+    }
+
+export const getUpdateAdminAiModelUrl = (modelId: string,) => {
+
+
+
+
+  return `/api/admin/ai/models/${modelId}`
+}
+
+export const updateAdminAiModel = async (modelId: string,
+    adminAiModelUpdate: AdminAiModelUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminAiModel> => {
+
+  return customFetch<AdminAiModel>(getUpdateAdminAiModelUrl(modelId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminAiModelUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminAiModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminAiModel>>, TError,{modelId: string;data: BodyType<AdminAiModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminAiModel>>, TError,{modelId: string;data: BodyType<AdminAiModelUpdate>}, TContext> => {
+
+const mutationKey = ['updateAdminAiModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminAiModel>>, {modelId: string;data: BodyType<AdminAiModelUpdate>}> = (props) => {
+          const {modelId,data} = props ?? {};
+
+          return  updateAdminAiModel(modelId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminAiModelMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminAiModel>>>
+    export type UpdateAdminAiModelMutationBody = BodyType<AdminAiModelUpdate>
+    export type UpdateAdminAiModelMutationError = ErrorType<void>
+
+    export const useUpdateAdminAiModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminAiModel>>, TError,{modelId: string;data: BodyType<AdminAiModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminAiModel>>,
+        TError,
+        {modelId: string;data: BodyType<AdminAiModelUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateAdminAiModelMutationOptions(options));
+    }
+
+export const getGetAdminAiCostsUrl = (params?: GetAdminAiCostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/ai/costs?${stringifiedParams}` : `/api/admin/ai/costs`
+}
+
+export const getAdminAiCosts = async (params?: GetAdminAiCostsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminAiCostsResponse> => {
+
+  return customFetch<AdminAiCostsResponse>(getGetAdminAiCostsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAiCostsQueryKey = (params?: GetAdminAiCostsParams,) => {
+    return [
+    `/api/admin/ai/costs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAiCostsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAiCosts>>, TError = ErrorType<unknown>>(params?: GetAdminAiCostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAiCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAiCostsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAiCosts>>> = ({ signal }) => getAdminAiCosts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAiCosts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminAiCostsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAiCosts>>>
+export type GetAdminAiCostsQueryError = ErrorType<unknown>
+
+
+
+export function useGetAdminAiCosts<TData = Awaited<ReturnType<typeof getAdminAiCosts>>, TError = ErrorType<unknown>>(
+ params?: GetAdminAiCostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAiCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminAiCostsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

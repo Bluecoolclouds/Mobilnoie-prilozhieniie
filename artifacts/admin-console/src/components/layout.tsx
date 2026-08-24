@@ -12,6 +12,8 @@ import {
   LogOut,
   Layers,
   RefreshCw,
+  Cpu,
+  BarChart4
 } from "lucide-react"
 
 const NAV_ITEMS = [
@@ -22,6 +24,8 @@ const NAV_ITEMS = [
   { href: "/projects", label: "Projects", icon: FolderGit2 },
   { href: "/credits", label: "Credits", icon: Coins },
   { href: "/activity", label: "Activity", icon: Activity },
+  { href: "/ai-models", label: "AI Models", icon: Cpu },
+  { href: "/ai-costs", label: "AI Costs", icon: BarChart4 },
 ]
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -50,6 +54,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Link 
                 key={item.href} 
                 href={item.href}
+                data-testid={`link-navigation-${item.href === "/" ? "overview" : item.href.slice(1)}`}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors text-sm font-medium ${
                   isActive 
                     ? "bg-sidebar-accent text-sidebar-accent-foreground" 
@@ -64,11 +69,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
         
         <div className="p-4 border-t border-sidebar-border/50 space-y-1">
-          <button type="button" onClick={() => queryClient.invalidateQueries()} disabled={isRefreshing} className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50">
+          <button type="button" data-testid="button-refresh-console" onClick={() => queryClient.invalidateQueries()} disabled={isRefreshing} className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
             Обновить данные
           </button>
-          <button type="button" onClick={() => signOut()} className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground">
+          <button type="button" data-testid="button-sign-out" onClick={() => signOut()} className="w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground">
             <LogOut className="w-4 h-4" />
             Выйти
           </button>

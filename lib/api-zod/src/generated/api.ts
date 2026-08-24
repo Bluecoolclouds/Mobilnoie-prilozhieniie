@@ -533,3 +533,154 @@ export const ListAdminActivityResponse = zod.object({
 })
 
 
+export const ListAdminAiModelsResponse = zod.object({
+  "provider": zod.string(),
+  "baseUrl": zod.string(),
+  "configured": zod.boolean(),
+  "lastSyncedAt": zod.coerce.date().nullish(),
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "provider": zod.string(),
+  "providerModelId": zod.string(),
+  "displayName": zod.string(),
+  "description": zod.string().nullish(),
+  "ownedBy": zod.string().nullish(),
+  "capabilities": zod.array(zod.string()),
+  "enabled": zod.boolean(),
+  "isDefault": zod.boolean(),
+  "inputPricePerMillion": zod.number().nullish(),
+  "outputPricePerMillion": zod.number().nullish(),
+  "lastSeenAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const SyncAdminAiModelsResponse = zod.object({
+  "provider": zod.string(),
+  "baseUrl": zod.string(),
+  "configured": zod.boolean(),
+  "lastSyncedAt": zod.coerce.date().nullish(),
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "provider": zod.string(),
+  "providerModelId": zod.string(),
+  "displayName": zod.string(),
+  "description": zod.string().nullish(),
+  "ownedBy": zod.string().nullish(),
+  "capabilities": zod.array(zod.string()),
+  "enabled": zod.boolean(),
+  "isDefault": zod.boolean(),
+  "inputPricePerMillion": zod.number().nullish(),
+  "outputPricePerMillion": zod.number().nullish(),
+  "lastSeenAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const UpdateAdminAiModelParams = zod.object({
+  "modelId": zod.coerce.string()
+})
+
+export const updateAdminAiModelBodyInputPricePerMillionMin = 0;
+
+export const updateAdminAiModelBodyOutputPricePerMillionMin = 0;
+
+
+
+export const UpdateAdminAiModelBody = zod.object({
+  "enabled": zod.boolean().optional(),
+  "isDefault": zod.boolean().optional(),
+  "inputPricePerMillion": zod.number().min(updateAdminAiModelBodyInputPricePerMillionMin).nullish(),
+  "outputPricePerMillion": zod.number().min(updateAdminAiModelBodyOutputPricePerMillionMin).nullish()
+})
+
+export const UpdateAdminAiModelResponse = zod.object({
+  "id": zod.string(),
+  "provider": zod.string(),
+  "providerModelId": zod.string(),
+  "displayName": zod.string(),
+  "description": zod.string().nullish(),
+  "ownedBy": zod.string().nullish(),
+  "capabilities": zod.array(zod.string()),
+  "enabled": zod.boolean(),
+  "isDefault": zod.boolean(),
+  "inputPricePerMillion": zod.number().nullish(),
+  "outputPricePerMillion": zod.number().nullish(),
+  "lastSeenAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const getAdminAiCostsQueryFromMax = 40;
+
+export const getAdminAiCostsQueryToMax = 40;
+
+export const getAdminAiCostsQueryModelIdMax = 160;
+
+export const getAdminAiCostsQueryScenarioMax = 80;
+
+export const getAdminAiCostsQueryStatusMax = 40;
+
+
+
+export const GetAdminAiCostsQueryParams = zod.object({
+  "from": zod.coerce.string().max(getAdminAiCostsQueryFromMax).optional(),
+  "to": zod.coerce.string().max(getAdminAiCostsQueryToMax).optional(),
+  "modelId": zod.coerce.string().max(getAdminAiCostsQueryModelIdMax).optional(),
+  "scenario": zod.coerce.string().max(getAdminAiCostsQueryScenarioMax).optional(),
+  "status": zod.coerce.string().max(getAdminAiCostsQueryStatusMax).optional()
+})
+
+export const GetAdminAiCostsResponse = zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "summary": zod.object({
+  "requests": zod.number(),
+  "successfulRequests": zod.number(),
+  "failedRequests": zod.number(),
+  "promptTokens": zod.number(),
+  "completionTokens": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+}),
+  "byModel": zod.array(zod.object({
+  "key": zod.string(),
+  "requests": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+})),
+  "byScenario": zod.array(zod.object({
+  "key": zod.string(),
+  "requests": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+})),
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "userId": zod.string(),
+  "userName": zod.string(),
+  "provider": zod.string(),
+  "modelId": zod.string(),
+  "scenario": zod.string(),
+  "providerRequestId": zod.string().nullish(),
+  "promptTokens": zod.number().nullish(),
+  "completionTokens": zod.number().nullish(),
+  "totalTokens": zod.number().nullish(),
+  "latencyMs": zod.number().nullish(),
+  "status": zod.string(),
+  "errorCode": zod.string().nullish(),
+  "estimatedCostUsd": zod.number().nullish(),
+  "providerCostUsd": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+

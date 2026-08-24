@@ -1,5 +1,8 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
+import { createApinetChatCompletion, calculateEstimatedCost, getActiveApinetModel, ApinetError } from "../lib/apinet";
+import { recordAiUsage } from "../lib/aiUsage";
+import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { enforceAiChatRateLimit } from "../middlewares/rateLimit";
 
@@ -25,112 +28,146 @@ const modeSchema = z.enum(["Фото", "Видео", "Музыка"]);
 router.post("/ai/chat", requireAuth, async (req, res, next) => {
   try {
     const input = bodySchema.parse(req.body);
-    const baseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL?.replace(/\/+$/, "");
-    const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
-    if (!baseUrl || !apiKey) {
-      res.status(503).json({
-        error: "AI-провайдер не настроен",
-        code: "AI_PROVIDER_NOT_CONFIGURED",
-      });
-      return;
-    }
-    if (!await enforceAiChatRateLimit(req as AuthenticatedRequest, res)) return;
+    const authenticatedRequest = req as AuthenticatedRequest;
+    if (!await enforceAiChatRateLimit(authenticatedRequest, res)) return;
 
-    let providerResponse: Response;
+    const user = await getOrCreateUser(authenticatedRequest.userId);
+    const { modelId, localModel } = await getActiveApinetModel();
+    const startedAt = Date.now();
+    const recordFailure = async (errorCode: string) => {
+      try {
+        await recordAiUsage({
+          userId: user.id,
+          modelId,
+          scenario: "ai_chat",
+          latencyMs: Date.now() - startedAt,
+          status: "failed",
+          errorCode,
+        });
+      } catch (usageError) {
+        req.log.error({ err: usageError, modelId }, "Failed to record AI usage");
+      }
+    };
+
     try {
-      providerResponse = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gpt-5.6-terra",
-          max_completion_tokens: 512,
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: "system",
-              content: [
-                "Ты — гид Meduha по созданию медиа.",
-                "Отвечай на русском языке и только JSON-объектом с полями reply, mode и nextAction.",
-                "mode должен быть ровно одним из: Фото, Видео, Музыка.",
-                "nextAction должен быть коротким понятным действием, например: Открыть создание фото.",
-                "Помоги уточнить замысел, выбери наиболее подходящий режим и не запускай генерацию без подтверждения пользователя.",
-                "Если пользователь прикрепил референс, он будет передан на шаг создания; не утверждай, что ты визуально проанализировал файл.",
-              ].join(" "),
-            },
-            ...(input.history ?? []).map((turn) => ({
-              role: turn.role,
-              content: turn.message,
-            })),
-            {
-              role: "user",
-              content: JSON.stringify({
-                message: input.message,
-                currentMode: input.mode ?? null,
-              }),
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(30_000),
+      const providerResult = await createApinetChatCompletion({
+        model: modelId,
+        messages: [
+          {
+            role: "system",
+            content: [
+              "Ты — гид Meduha по созданию медиа.",
+              "Отвечай на русском языке и только JSON-объектом с полями reply, mode и nextAction.",
+              "mode должен быть ровно одним из: Фото, Видео, Музыка.",
+              "nextAction должен быть коротким понятным действием, например: Открыть создание фото.",
+              "Помоги уточнить замысел, выбери наиболее подходящий режим и не запускай генерацию без подтверждения пользователя.",
+              "Если пользователь прикрепил референс, он будет передан на шаг создания; не утверждай, что ты визуально проанализировал файл.",
+            ].join(" "),
+          },
+          ...(input.history ?? []).map((turn) => ({
+            role: turn.role,
+            content: turn.message,
+          })),
+          {
+            role: "user",
+            content: JSON.stringify({
+              message: input.message,
+              currentMode: input.mode ?? null,
+            }),
+          },
+        ],
       });
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(providerResult.content.replace(/^```json\s*/i, "").replace(/\s*```$/, ""));
+      } catch {
+        throw new ApinetError(
+          "APInet returned an invalid JSON response",
+          502,
+          "AI_PROVIDER_INVALID_RESPONSE",
+        );
+      }
+      const result = responseSchema.safeParse(parsed);
+      if (!result.success || !modeSchema.safeParse(result.data.mode).success) {
+        throw new ApinetError(
+          "APInet returned an incomplete response",
+          502,
+          "AI_PROVIDER_INVALID_RESPONSE",
+        );
+      }
+
+      try {
+        await recordAiUsage({
+          userId: user.id,
+          modelId,
+          scenario: "ai_chat",
+          providerRequestId: providerResult.providerRequestId,
+          promptTokens: providerResult.usage.promptTokens,
+          completionTokens: providerResult.usage.completionTokens,
+          totalTokens: providerResult.usage.totalTokens,
+          latencyMs: Date.now() - startedAt,
+          status: "completed",
+          estimatedCostUsd: calculateEstimatedCost(providerResult.usage, localModel),
+          providerCostUsd: providerResult.usage.providerCostUsd,
+        });
+      } catch (usageError) {
+        req.log.error({ err: usageError, modelId }, "Failed to record AI usage");
+      }
+
+      res.json(result.data);
     } catch (error) {
-      req.log.warn({ err: error }, "AI provider transport failed");
+      const providerError = error instanceof ApinetError
+        ? error
+        : new ApinetError("APInet request failed", null, "AI_PROVIDER_UNAVAILABLE");
+      const errorCode = providerError.providerCode ?? "AI_PROVIDER_UNAVAILABLE";
+      await recordFailure(errorCode);
+      req.log.warn({
+        providerStatus: providerError.status,
+        providerCode: providerError.providerCode,
+        modelId,
+      }, "APInet chat request failed");
+
+      if (errorCode === "AI_PROVIDER_NOT_CONFIGURED") {
+        res.status(503).json({
+          error: "AI-провайдер не настроен",
+          code: errorCode,
+        });
+        return;
+      }
+      if (providerError.status === 402) {
+        res.status(402).json({
+          error: "На балансе APInet недостаточно средств",
+          code: "AI_PROVIDER_INSUFFICIENT_BALANCE",
+        });
+        return;
+      }
+      if (providerError.status === 429) {
+        res.status(429).json({
+          error: "APInet временно ограничил запросы",
+          code: "AI_PROVIDER_RATE_LIMITED",
+        });
+        return;
+      }
+      if (providerError.status === 401 || providerError.status === 403) {
+        res.status(503).json({
+          error: "Доступ к APInet не настроен",
+          code: "AI_PROVIDER_AUTH_FAILED",
+        });
+        return;
+      }
+      if (providerError.status === 404) {
+        res.status(502).json({
+          error: "Выбранная AI-модель недоступна",
+          code: "AI_PROVIDER_MODEL_UNAVAILABLE",
+        });
+        return;
+      }
       res.status(502).json({
         error: "AI-провайдер временно недоступен",
-        code: "AI_PROVIDER_UNAVAILABLE",
+        code: errorCode,
       });
-      return;
     }
-
-    if (!providerResponse.ok) {
-      req.log.warn({ providerStatus: providerResponse.status }, "AI provider request failed");
-      res.status(502).json({
-        error: "AI-провайдер временно недоступен",
-        code: "AI_PROVIDER_UNAVAILABLE",
-      });
-      return;
-    }
-
-    let payload: { choices?: Array<{ message?: { content?: string | null } }> };
-    try {
-      payload = await providerResponse.json() as typeof payload;
-    } catch {
-      res.status(502).json({
-        error: "AI-провайдер вернул ответ в неподдерживаемом формате",
-        code: "AI_PROVIDER_INVALID_RESPONSE",
-      });
-      return;
-    }
-    const content = payload.choices?.[0]?.message?.content;
-    if (!content) {
-      res.status(502).json({
-        error: "AI-провайдер вернул пустой ответ",
-        code: "AI_PROVIDER_INVALID_RESPONSE",
-      });
-      return;
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content.replace(/^```json\s*/i, "").replace(/\s*```$/, ""));
-    } catch {
-      res.status(502).json({
-        error: "AI-провайдер вернул ответ в неподдерживаемом формате",
-        code: "AI_PROVIDER_INVALID_RESPONSE",
-      });
-      return;
-    }
-    const result = responseSchema.safeParse(parsed);
-    if (!result.success || !modeSchema.safeParse(result.data.mode).success) {
-      res.status(502).json({
-        error: "AI-провайдер вернул неполный ответ",
-        code: "AI_PROVIDER_INVALID_RESPONSE",
-      });
-      return;
-    }
-    res.json(result.data);
   } catch (error) {
     next(error);
   }

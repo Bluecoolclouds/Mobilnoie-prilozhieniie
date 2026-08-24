@@ -8,6 +8,13 @@
 
 export * from './adminActivity';
 export * from './adminActivityList';
+export * from './adminAiCostGroup';
+export * from './adminAiCostsResponse';
+export * from './adminAiCostSummary';
+export * from './adminAiModel';
+export * from './adminAiModelsResponse';
+export * from './adminAiModelUpdate';
+export * from './adminAiUsageEvent';
 export * from './adminAsset';
 export * from './adminAssetList';
 export * from './adminCredit';
@@ -42,6 +49,7 @@ export * from './creditLedgerResponse';
 export * from './feedResponse';
 export * from './generationJob';
 export * from './generationList';
+export * from './getAdminAiCostsParams';
 export * from './healthStatus';
 export * from './listAdminActivityParams';
 export * from './listAdminAssetsKind';
