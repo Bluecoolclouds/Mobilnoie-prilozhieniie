@@ -111,17 +111,16 @@ const presets = [
   { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
 ];
 
-const HIGGSFIELD_PRICING_URL = 'https://higgsfield.ai/pricing';
-
 const STARTING_CREDITS = 8;
 const BOTTOM_NAV_HEIGHT = 64;
 const BOTTOM_NAV_BOTTOM_OFFSET = 12;
 const CHAT_NAV_GAP = 12;
 const CHAT_NAV_RESERVED_BOTTOM = BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BOTTOM_OFFSET + CHAT_NAV_GAP;
+const PRICING_CARD_WIDTH = 240;
 const pricingPlans = [
-  { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых AI-креаторов', accent: false },
-  { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', accent: true },
-  { name: 'Ultra', price: '$99', credits: '3 000 кредитов / месяц', detail: 'Для амбициозных проектов', accent: true },
+  { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых шагов', discount: null as string | null, tag: null as string | null, features: ['Фото и видео', 'Стандартное качество', 'До 2 генераций сразу'] },
+  { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', discount: '−20%' as string | null, tag: 'Популярный' as string | null, features: ['Все режимы и стили', 'HD-качество', 'Приоритетная очередь'] },
+  { name: 'Ultra', price: '$99', credits: '3 000 кредитов / месяц', detail: 'Для амбициозных проектов', discount: '−23%' as string | null, tag: 'Максимум' as string | null, features: ['Максимальные лимиты', 'Лучшее качество', 'Ранний доступ к новинкам'] },
 ];
 
 const artwork = [
@@ -794,13 +793,9 @@ function AuthenticatedMeduhaApp() {
         visible={pricingOpen}
         onClose={() => setPricingOpen(false)}
         reason={`Для этой генерации нужно ${mode === 'Фото' ? 2 : 3} кредита, а доступно ${credits}.`}
-        onOpenWebsite={async () => {
+        onSelectPlan={(planName) => {
           setPricingOpen(false);
-          try {
-            await Linking.openURL(HIGGSFIELD_PRICING_URL);
-          } catch {
-            toast('Не удалось открыть страницу тарифов');
-          }
+          toast(`План ${planName}: оплата появится в следующем обновлении`);
         }}
       />
     </View>
@@ -1185,13 +1180,18 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
 
 function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
   const cost = mode === 'Фото' ? 2 : 3;
+  const creatorOptions = mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD'];
+  const [optionIndex, setOptionIndex] = useState(0);
+  useEffect(() => {
+    setOptionIndex(0);
+  }, [mode]);
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
-        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent' }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === mode }} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent' }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
-        <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: index === 0 ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
+        <View style={styles.optionRow}>{creatorOptions.map((item, index) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: index === optionIndex }} onPress={() => setOptionIndex(index)} style={[styles.option, { backgroundColor: index === optionIndex ? theme.secondaryForeground : theme.card, borderColor: index === optionIndex ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === optionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
@@ -1346,14 +1346,28 @@ function PricingSheet({
   visible,
   onClose,
   reason,
-  onOpenWebsite,
+  onSelectPlan,
 }: {
   theme: Theme;
   visible: boolean;
   onClose: () => void;
   reason: string;
-  onOpenWebsite: () => void;
+  onSelectPlan: (planName: string) => void;
 }) {
+  const [activePlan, setActivePlan] = useState(1);
+  const [carouselWidth, setCarouselWidth] = useState(0);
+  const carouselRef = useRef<ScrollView>(null);
+  const snapInterval = PRICING_CARD_WIDTH + 10;
+  const trailingPad = Math.max(20, carouselWidth - PRICING_CARD_WIDTH);
+  const selectedPlan = pricingPlans[activePlan];
+  const syncFromOffset = (offsetX: number) => {
+    const index = Math.min(pricingPlans.length - 1, Math.max(0, Math.round(offsetX / snapInterval)));
+    setActivePlan(index);
+  };
+  const focusPlan = (index: number) => {
+    setActivePlan(index);
+    carouselRef.current?.scrollTo({ x: index * snapInterval, animated: true });
+  };
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
       <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
@@ -1363,43 +1377,71 @@ function PricingSheet({
             <View style={styles.flexOne}>
               <Text style={[styles.greeting, { color: theme.tint }]}>ТАРИФЫ</Text>
               <Text style={[styles.sheetTitle, { color: theme.foreground }]}>Больше возможностей</Text>
-              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>{reason} Выберите план Higgsfield для новых кредитов и лимитов.</Text>
+              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>{reason} Выберите подходящий план.</Text>
             </View>
             <Pressable testID="close-pricing" accessibilityLabel="Закрыть тарифы" onPress={onClose} style={styles.pricingClose}>
               <Feather name="x" size={20} color={theme.foreground} />
             </Pressable>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pricingList}>
-            {pricingPlans.map((plan) => (
-              <Pressable
-                key={plan.name}
-                testID={`pricing-plan-${plan.name.toLowerCase()}`}
-                accessibilityRole="button"
-                onPress={onOpenWebsite}
-                style={({ pressed }) => [
-                  styles.pricingPlan,
-                  { backgroundColor: plan.name === 'Ultra' ? theme.accent : theme.card, borderColor: plan.name === 'Ultra' ? theme.tint : theme.border },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.flexOne}>
-                  <Text style={[styles.pricingPlanName, { color: theme.foreground }]}>{plan.name}</Text>
+          <ScrollView
+            ref={carouselRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={snapInterval}
+            snapToAlignment="start"
+            scrollEventThrottle={32}
+            onLayout={(event) => setCarouselWidth(event.nativeEvent.layout.width)}
+            onScroll={(event) => syncFromOffset(event.nativeEvent.contentOffset.x)}
+            onMomentumScrollEnd={(event) => syncFromOffset(event.nativeEvent.contentOffset.x)}
+            contentContainerStyle={[styles.pricingCarousel, { paddingRight: trailingPad }]}
+          >
+            {pricingPlans.map((plan, index) => {
+              const active = index === activePlan;
+              return (
+                <Pressable
+                  key={plan.name}
+                  testID={`pricing-plan-${plan.name.toLowerCase()}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Выбрать план ${plan.name}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => focusPlan(index)}
+                  style={[styles.pricingCard, { backgroundColor: active ? theme.accent : theme.card, borderColor: active ? theme.tint : theme.border }]}
+                >
+                  <View style={styles.pricingCardTop}>
+                    <Text style={[styles.pricingPlanName, { color: theme.foreground }]}>{plan.name}</Text>
+                    {plan.tag ? <Text style={[styles.pricingTag, { color: theme.primaryForeground, backgroundColor: theme.primary }]}>{plan.tag}</Text> : null}
+                  </View>
                   <Text style={[styles.pricingPlanDetail, { color: theme.mutedForeground }]}>{plan.detail}</Text>
+                  <View style={styles.pricingPriceRow}>
+                    <Text style={[styles.pricingPrice, { color: theme.foreground }]}>{plan.price}</Text>
+                    <Text style={[styles.pricingPeriod, { color: theme.mutedForeground }]}> / мес.</Text>
+                    {plan.discount ? <Text style={[styles.pricingDiscount, { color: theme.tint }]}>  {plan.discount}</Text> : null}
+                  </View>
                   <Text style={[styles.pricingCredits, { color: theme.secondaryForeground }]}>{plan.credits}</Text>
-                </View>
-                <View style={styles.pricingPriceBlock}>
-                  {plan.accent ? <Text style={[styles.pricingDiscount, { color: theme.tint }]}>{plan.name === 'Plus' ? '−20%' : '−23%'}</Text> : null}
-                  <Text style={[styles.pricingPrice, { color: theme.foreground }]}>{plan.price}</Text>
-                  <Text style={[styles.pricingPeriod, { color: theme.mutedForeground }]}>/ мес.</Text>
-                </View>
-              </Pressable>
-            ))}
-            <Text style={[styles.pricingFootnote, { color: theme.mutedForeground }]}>Цены при годовой оплате. Актуальные условия и покупка — на сайте Higgsfield.</Text>
-            <Pressable testID="pricing-open-website" onPress={onOpenWebsite} style={[styles.pricingWebsiteButton, { backgroundColor: theme.primary }]}>
-              <Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Открыть тарифы Higgsfield</Text>
-              <Feather name="arrow-up-right" size={16} color={theme.primaryForeground} />
-            </Pressable>
+                  <View style={styles.pricingFeatures}>
+                    {plan.features.map((feature) => (
+                      <View key={feature} style={styles.pricingFeatureRow}>
+                        <Feather name="check" size={13} color={active ? theme.tint : theme.success} />
+                        <Text style={[styles.pricingFeatureText, { color: theme.secondaryForeground }]}>{feature}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {active ? <View style={[styles.pricingActiveDot, { backgroundColor: theme.tint }]} /> : null}
+                </Pressable>
+              );
+            })}
           </ScrollView>
+          <View style={styles.pricingDots}>
+            {pricingPlans.map((plan, index) => (
+              <View key={plan.name} style={[styles.pricingDot, { backgroundColor: index === activePlan ? theme.tint : theme.input }]} />
+            ))}
+          </View>
+          <Pressable testID="pricing-select-plan" onPress={() => onSelectPlan(selectedPlan.name)} style={[styles.pricingWebsiteButton, { backgroundColor: theme.primary }]}>
+            <Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Выбрать {selectedPlan.name}</Text>
+            <Feather name="arrow-right" size={16} color={theme.primaryForeground} />
+          </Pressable>
+          <Text style={[styles.pricingFootnote, { color: theme.mutedForeground }]}>Цены при годовой оплате. Оплата внутри приложения появится позже.</Text>
         </Pressable>
       </Pressable>
     </Modal>
@@ -1602,17 +1644,25 @@ const mainStyles = StyleSheet.create({
   pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
   pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: typography.caption, lineHeight: 17, fontFamily: 'Inter_400Regular' },
-  pricingList: { gap: 9, paddingTop: 17 },
-  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
   pricingPlanName: { fontSize: typography.bodyLarge, fontFamily: 'Inter_700Bold' },
   pricingPlanDetail: { marginTop: 3, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   pricingCredits: { marginTop: 8, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
-  pricingPriceBlock: { alignItems: 'flex-end' },
   pricingDiscount: { marginBottom: 3, fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
   pricingPrice: { fontSize: typography.metric, fontFamily: 'Inter_700Bold' },
   pricingPeriod: { marginTop: 2, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
-  pricingFootnote: { marginTop: 4, fontSize: typography.micro, lineHeight: 14, fontFamily: 'Inter_400Regular' },
-  pricingWebsiteButton: { minHeight: 49, marginTop: 5, marginBottom: 4, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pricingFootnote: { marginTop: 10, marginBottom: 4, fontSize: typography.micro, lineHeight: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  pricingWebsiteButton: { minHeight: 49, marginTop: 5, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pricingCarousel: { gap: 10, paddingTop: 17, paddingBottom: 4, paddingRight: 20 },
+  pricingCard: { width: PRICING_CARD_WIDTH, padding: 16, borderWidth: 1, borderRadius: 20 },
+  pricingCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  pricingTag: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  pricingPriceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 11 },
+  pricingFeatures: { gap: 7, marginTop: 13 },
+  pricingFeatureRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pricingFeatureText: { flex: 1, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_500Medium' },
+  pricingActiveDot: { position: 'absolute', right: 14, top: 18, width: 8, height: 8, borderRadius: 4 },
+  pricingDots: { flexDirection: 'row', alignSelf: 'center', gap: 6, marginTop: 12, marginBottom: 10 },
+  pricingDot: { width: 6, height: 6, borderRadius: 3 },
   pressed: { opacity: 0.82 },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
@@ -1797,12 +1847,9 @@ const taskStyles = StyleSheet.create({
   pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
   pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
-  pricingList: { gap: 9, paddingTop: 17 },
-  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
   pricingPlanName: { fontSize: 15, fontFamily: 'Inter_700Bold' },
   pricingPlanDetail: { marginTop: 3, fontSize: 9, fontFamily: 'Inter_400Regular' },
   pricingCredits: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
-  pricingPriceBlock: { alignItems: 'flex-end' },
   pricingDiscount: { marginBottom: 3, fontSize: 9, fontFamily: 'Inter_700Bold' },
   pricingPrice: { fontSize: 19, fontFamily: 'Inter_700Bold' },
   pricingPeriod: { marginTop: 2, fontSize: 9, fontFamily: 'Inter_400Regular' },
