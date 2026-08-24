@@ -252,8 +252,8 @@ function AuthenticatedMeduhaApp() {
   const { signOut } = useClerk();
   const { user: clerkUser } = useUser();
   const queryClient = useQueryClient();
-  const currentUserQuery = useGetCurrentUser({ query: { enabled: isSignedIn === true } });
-  const projectsQuery = useListProjects({ query: { enabled: isSignedIn === true } });
+  const currentUserQuery = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), enabled: isSignedIn === true } });
+  const projectsQuery = useListProjects({ query: { queryKey: getListProjectsQueryKey(), enabled: isSignedIn === true } });
   const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
   const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
   const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
@@ -1136,6 +1136,7 @@ const styles = StyleSheet.create({
   pricingPeriod: { marginTop: 2, fontSize: 9, fontFamily: 'Inter_400Regular' },
   pricingFootnote: { marginTop: 4, fontSize: 9, lineHeight: 14, fontFamily: 'Inter_400Regular' },
   pricingWebsiteButton: { minHeight: 49, marginTop: 5, marginBottom: 4, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pressed: { opacity: 0.82 },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   confirmIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 14 },

@@ -13,7 +13,6 @@ import {
 } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { ClerkLoaded, ClerkProvider, useAuth } from '@clerk/expo';
 import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
@@ -22,7 +21,8 @@ import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
-const clerkPublishableKey = Constants.expoConfig?.extra?.clerkPublishableKey as string | undefined;
+const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const clerkProxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 const apiDomain = process.env.EXPO_PUBLIC_DOMAIN;
 
 setBaseUrl(apiDomain ? `https://${apiDomain}` : null);
@@ -79,7 +79,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache}>
+          <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache} proxyUrl={clerkProxyUrl}>
           <ClerkLoaded>
             <ApiAuthBridge />
             <QueryClientProvider client={queryClient}>
