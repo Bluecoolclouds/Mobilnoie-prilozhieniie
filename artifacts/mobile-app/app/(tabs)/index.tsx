@@ -1043,6 +1043,7 @@ function ChatScreen({
   onOpenCreator: (mode: CreationMode, prompt: string) => void;
 }) {
   const chatBottomSpace = bottomInset + CHAT_NAV_RESERVED_BOTTOM;
+  const [inputFocused, setInputFocused] = useState(false);
   const quickActions: { mode: CreationMode; icon: keyof typeof Feather.glyphMap; title: string; detail: string }[] = [
     { mode: 'Фото', icon: 'image', title: 'Фото', detail: 'Кадр, стиль, свет' },
     { mode: 'Видео', icon: 'film', title: 'Видео', detail: 'Движение и сцена' },
@@ -1124,10 +1125,21 @@ function ChatScreen({
           </View>
         ) : null}
         {selectedMode ? <Text style={[styles.chatModeHint, { color: theme.mutedForeground }]}>Режим: {selectedMode}</Text> : null}
-        <View style={styles.chatInputRow}>
-          <Pressable testID="chat-attach-reference" accessibilityRole="button" accessibilityLabel="Прикрепить фото или видео референс" disabled={uploadingReference || sending} onPress={onAttach} style={[styles.chatAttachButton, { backgroundColor: theme.secondary }]}><Feather name="paperclip" size={18} color={theme.tint} /></Pressable>
-          <TextInput testID="chat-input" value={input} onChangeText={onInputChange} editable={!sending && !uploadingReference} multiline placeholder="Опишите задачу…" placeholderTextColor={theme.mutedForeground} style={[styles.chatInput, { backgroundColor: theme.card, borderColor: theme.border, color: theme.foreground }]} />
-          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.5 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
+        <View style={[styles.chatInputShell, { backgroundColor: theme.card, borderColor: inputFocused ? theme.tint : theme.border }, inputFocused ? styles.chatInputShellFocused : undefined]}>
+          <Pressable testID="chat-attach-reference" accessibilityRole="button" accessibilityLabel="Прикрепить фото или видео референс" disabled={uploadingReference || sending} onPress={onAttach} style={[styles.chatAttachButton, { backgroundColor: theme.secondary }]}><Feather name="paperclip" size={17} color={theme.tint} /></Pressable>
+          <TextInput
+            testID="chat-input"
+            value={input}
+            onChangeText={onInputChange}
+            editable={!sending && !uploadingReference}
+            multiline
+            onFocus={() => setInputFocused(true)}
+            onBlur={() => setInputFocused(false)}
+            placeholder="Что создаём сегодня?"
+            placeholderTextColor={theme.mutedForeground}
+            style={[styles.chatInput, { color: theme.foreground }]}
+          />
+          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -1825,10 +1837,11 @@ const chatStyles = StyleSheet.create({
   chatReferenceVideo: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   chatReferenceRemove: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
   chatModeHint: { marginBottom: 5, fontSize: typography.micro, fontFamily: 'Inter_500Medium' },
-  chatInputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  chatAttachButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
-  chatInput: { flex: 1, minHeight: 42, maxHeight: 96, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: 14, fontSize: typography.caption, fontFamily: 'Inter_400Regular' },
-  chatSendButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  chatInputShell: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, minHeight: 56, padding: 6, borderWidth: 1, borderRadius: 21, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 2 },
+  chatInputShellFocused: { shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
+  chatAttachButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
+  chatInput: { flex: 1, minHeight: 42, maxHeight: 96, paddingHorizontal: 7, paddingVertical: 10, fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  chatSendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
   creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
   creatorReferenceImage: { width: 46, height: 46, borderRadius: 10 },
   creatorReferenceVideo: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
