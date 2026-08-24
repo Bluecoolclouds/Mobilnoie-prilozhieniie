@@ -10,6 +10,13 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Keeps only the Clerk identifier necessary to prevent a deleted account from
+// being silently provisioned again by an existing session.
+export const deletedAccounts = pgTable("deleted_accounts", {
+  clerkUserId: text("clerk_user_id").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const creditLedger = pgTable("credit_ledger", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

@@ -1,0 +1,22 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "MEDUHA_RELEASE": "1"
+      }
+    },
+    "production": {
+      "autoIncrement": false,
+      "env": {
+        "MEDUHA_RELEASE": "1"
+      }
+    }
+  }
+}

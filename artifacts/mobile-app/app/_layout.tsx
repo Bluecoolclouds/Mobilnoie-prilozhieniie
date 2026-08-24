@@ -14,16 +14,18 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SecureStore from 'expo-secure-store';
 import { ClerkLoaded, ClerkProvider, useAuth } from '@clerk/expo';
 import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
+import { runtimeConfig } from '@/constants/runtime-config';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
-const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
-const clerkProxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
-const apiDomain = process.env.EXPO_PUBLIC_DOMAIN;
+const clerkPublishableKey = runtimeConfig.clerkPublishableKey;
+// Replit preview does not mount the API's production-only Clerk proxy. Native
+// release bundles always use the explicitly configured production proxy.
+const clerkProxyUrl = __DEV__ ? undefined : runtimeConfig.clerkProxyUrl;
 
-setBaseUrl(apiDomain ? `https://${apiDomain}` : null);
+setBaseUrl(runtimeConfig.apiUrl);
 
 const tokenCache = {
   async getToken(key: string) {
@@ -69,10 +71,6 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
-
-  if (!clerkPublishableKey) {
-    throw new Error('Clerk is not configured for this build.');
-  }
 
   return (
     <SafeAreaProvider>

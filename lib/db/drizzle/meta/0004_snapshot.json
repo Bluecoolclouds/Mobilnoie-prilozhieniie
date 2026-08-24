@@ -1,5 +1,5 @@
 {
-  "id": "5ebfa958-e199-41cb-b893-8843f06c84d5",
+  "id": "58ef674d-e61e-4713-b852-b99da2e94242",
   "prevId": "d02e0e5d-3c1b-429e-86fe-3d55f81076a7",
   "version": "7",
   "dialect": "postgresql",
@@ -63,6 +63,32 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.deleted_accounts": {
+      "name": "deleted_accounts",
+      "schema": "",
+      "columns": {
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -384,13 +410,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "settings": {
-          "name": "settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
         },
         "status": {
           "name": "status",

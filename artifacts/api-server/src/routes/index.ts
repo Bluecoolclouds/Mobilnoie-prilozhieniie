@@ -9,10 +9,12 @@ import healthRouter from "./health";
 import meRouter from "./me";
 import projectsRouter from "./projects";
 import aiRouter from "./ai";
+import capabilitiesRouter from "./capabilities";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(capabilitiesRouter);
 router.use(meRouter);
 router.use(projectsRouter);
 router.use(aiRouter);

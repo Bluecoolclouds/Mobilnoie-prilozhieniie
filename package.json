@@ -12,7 +12,8 @@
   "dependencies": {
     "@clerk/react": "^6.14.5",
     "@clerk/themes": "^2.4.57",
-    "@replit/connectors-sdk": "^0.4.1"
+    "@replit/connectors-sdk": "^0.4.1",
+    "eas-cli": "^22.2.0"
   },
   "devDependencies": {
     "prettier": "^3.9.6",

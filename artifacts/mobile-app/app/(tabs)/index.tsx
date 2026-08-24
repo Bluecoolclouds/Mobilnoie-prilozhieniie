@@ -16,7 +16,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -31,6 +31,7 @@ import {
 } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import { typography } from '@/constants/typography';
+import { runtimeConfig } from '@/constants/runtime-config';
 import {
   getGetCurrentUserQueryKey,
   getGetCreditLedgerQueryKey,
@@ -41,7 +42,6 @@ import {
   type Asset,
   type CreditEntry,
   type GenerationJob,
-  type GenerationSettings,
   type Project,
   type User,
   useCreateGeneration,
@@ -60,6 +60,11 @@ import {
 type AppScreen = 'feed' | 'chat' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
+type GenerationSettings = {
+  quality?: 'standard' | 'hd';
+  durationSeconds?: 5 | 10;
+  genre?: 'cinematic-pop' | 'electronic' | 'lo-fi';
+};
 type CreatorOption = { label: string; settings: GenerationSettings };
 type ChatMessage = {
   id: string;
@@ -71,6 +76,12 @@ type ChatMessage = {
 type SourceReference = {
   asset: Asset;
   previewUri: string;
+};
+type AppCapabilities = {
+  generationAvailable: boolean;
+  chatAvailable: boolean;
+  generationMessage: string;
+  appVersion: string;
 };
 
 type CreationIntent =
@@ -104,6 +115,12 @@ function inferReferenceContentType(uri: string) {
   return null;
 }
 
+async function getCapabilities(): Promise<AppCapabilities> {
+  const response = await fetch(`${runtimeConfig.apiUrl}/api/capabilities`);
+  if (!response.ok) throw new Error(`Capabilities request failed with ${response.status}`);
+  return response.json() as Promise<AppCapabilities>;
+}
+
 const presets = [
   { name: 'Viral Presets', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
   { name: 'EARTH ZOOM', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
@@ -118,12 +135,7 @@ const BOTTOM_NAV_HEIGHT = 64;
 const BOTTOM_NAV_BOTTOM_OFFSET = 12;
 const CHAT_NAV_GAP = 12;
 const CHAT_NAV_RESERVED_BOTTOM = BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BOTTOM_OFFSET + CHAT_NAV_GAP;
-const pricingPlans = [
-  { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых шагов', discount: null as string | null, tag: null as string | null, features: ['Фото и видео', 'Стандартное качество', 'До 2 генераций сразу'] },
-  { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', discount: '−20%' as string | null, tag: 'Популярный' as string | null, features: ['Все режимы и стили', 'HD-качество', 'Приоритетная очередь'] },
-  { name: 'Ultra', price: '$99', credits: '3 000 кредитов / месяц', detail: 'Для амбициозных проектов', discount: '−23%' as string | null, tag: 'Максимум' as string | null, features: ['Максимальные лимиты', 'Лучшее качество', 'Ранний доступ к новинкам'] },
-];
-
+const PRICING_CARD_WIDTH = 240;
 const creatorOptionsByMode: Record<CreationMode, CreatorOption[]> = {
   Фото: [
     { label: 'Стандарт', settings: { quality: 'standard' } },
@@ -337,12 +349,13 @@ function AuthenticatedMeduhaApp() {
   const { signOut } = useClerk();
   const { user: clerkUser } = useUser();
   const queryClient = useQueryClient();
-  const currentUserQuery = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), enabled: isSignedIn === true } });
-  const projectsQuery = useListProjects({ query: { queryKey: getListProjectsQueryKey(), enabled: isSignedIn === true } });
-  const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
-  const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
-  const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
-  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
+  const accountActive = isSignedIn === true;
+  const currentUserQuery = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), enabled: accountActive } });
+  const projectsQuery = useListProjects({ query: { queryKey: getListProjectsQueryKey(), enabled: accountActive } });
+  const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
+  const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
+  const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
+  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -354,7 +367,6 @@ function AuthenticatedMeduhaApp() {
   const [notice, setNotice] = useState('');
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [authIntent, setAuthIntent] = useState<CreationIntent | null>(null);
-  const [pricingOpen, setPricingOpen] = useState(false);
   const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
   const [sourceReference, setSourceReference] = useState<SourceReference | null>(null);
@@ -371,16 +383,27 @@ function AuthenticatedMeduhaApp() {
   const createAssetUploadMutation = useCreateAssetUpload();
   const confirmAssetUploadMutation = useConfirmAssetUpload();
   const sendAiChatMutation = useSendAiChat();
+  const capabilitiesQuery = useQuery({
+    queryKey: ['meduha-capabilities'],
+    queryFn: getCapabilities,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const generationAvailable = capabilitiesQuery.data?.generationAvailable === true;
+  const chatAvailable = capabilitiesQuery.data?.chatAvailable !== false;
+  const generationMessage = capabilitiesQuery.data?.generationMessage
+    ?? 'Генерации фото, видео и музыки пока недоступны.';
+  const serviceUnavailable = accountActive && (
+    capabilitiesQuery.isError
+    || currentUserQuery.isError
+    || assetsQuery.isError
+  );
   const credits = creditLedgerQuery.data?.balance ?? currentUserQuery.data?.creditsBalance ?? 0;
   const theme = isDark ? colors.dark : colors.light;
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const selected = presets[selectedPreset];
   const selectedCreatorOption = creatorOptionsByMode[mode][selectedOptionIndex] ?? creatorOptionsByMode[mode][0];
-  const selectCreationMode = (nextMode: CreationMode) => {
-    setMode(nextMode);
-    setSelectedOptionIndex(0);
-  };
   const resumeParams = useLocalSearchParams<{
     resume?: string;
     mode?: string;
@@ -393,11 +416,20 @@ function AuthenticatedMeduhaApp() {
     setTimeout(() => setNotice(''), 1800);
   };
 
+  const selectCreationMode = (nextMode: CreationMode) => {
+    setMode(nextMode);
+    setSelectedOptionIndex(0);
+  };
+
   const openCreator = (nextMode: CreationMode, nextPrompt?: string, nextReference?: SourceReference | null) => {
+    if (!generationAvailable) {
+      toast(generationMessage);
+      return;
+    }
     selectCreationMode(nextMode);
     if (nextPrompt) setPrompt(nextPrompt);
     setSourceReference(nextReference ?? null);
-    if (!isSignedIn) {
+    if (!accountActive) {
       setAuthIntent({ target: 'creator', mode: nextMode, prompt: nextPrompt });
       setAuthGateOpen(true);
       return;
@@ -411,7 +443,11 @@ function AuthenticatedMeduhaApp() {
   };
 
   const openQuickCreate = () => {
-    if (!isSignedIn) {
+    if (!generationAvailable) {
+      toast(generationMessage);
+      return;
+    }
+    if (!accountActive) {
       setAuthIntent({ target: 'quick' });
       setAuthGateOpen(true);
       return;
@@ -430,7 +466,7 @@ function AuthenticatedMeduhaApp() {
       handledResume.current = null;
       return;
     }
-    if (!isSignedIn) return;
+    if (!accountActive) return;
     const resumeKey = `${resumeParams.resume}:${resumeParams.mode ?? ''}:${resumeParams.prompt ?? ''}`;
     if (handledResume.current === resumeKey) return;
     handledResume.current = resumeKey;
@@ -452,7 +488,7 @@ function AuthenticatedMeduhaApp() {
       setScreen('creator');
     }
     router.setParams({ resume: undefined, mode: undefined, prompt: undefined });
-  }, [isSignedIn, resumeParams.mode, resumeParams.prompt, resumeParams.resume]);
+  }, [accountActive, resumeParams.mode, resumeParams.prompt, resumeParams.resume]);
 
   const continueWithAuth = (path: '/(auth)/sign-in' | '/(auth)/sign-up') => {
     const params = authIntent?.target === 'creator'
@@ -465,14 +501,18 @@ function AuthenticatedMeduhaApp() {
   };
 
   const generate = async () => {
-    if (!isSignedIn) {
+    if (!generationAvailable) {
+      toast(generationMessage);
+      return;
+    }
+    if (!accountActive) {
       setAuthIntent({ target: 'creator', mode, prompt });
       setAuthGateOpen(true);
       return;
     }
     const cost = mode === 'Фото' ? 2 : 3;
     if (credits < cost) {
-      setPricingOpen(true);
+      toast('Недостаточно кредитов для этого запуска');
       return;
     }
     if (!prompt.trim() || createGenerationMutation.isPending) return;
@@ -488,7 +528,9 @@ function AuthenticatedMeduhaApp() {
         : mode === 'Видео'
           ? { ...sharedRequest, kind: 'video' as const, settings: { durationSeconds: selectedCreatorOption.settings.durationSeconds ?? 5 as const } }
           : { ...sharedRequest, kind: 'music' as const, settings: { genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const } };
-      await createGenerationMutation.mutateAsync({ data: generationRequest });
+      await createGenerationMutation.mutateAsync({
+        data: generationRequest,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }),
@@ -505,7 +547,7 @@ function AuthenticatedMeduhaApp() {
       const status = typeof error === 'object' && error !== null && 'status' in error
         ? (error as { status?: number }).status
         : undefined;
-      if (status === 402) setPricingOpen(true);
+      if (status === 402) toast('Недостаточно кредитов для этого запуска');
       else toast('Не удалось запустить генерацию');
     }
   };
@@ -515,7 +557,7 @@ function AuthenticatedMeduhaApp() {
   };
 
   const pickReference = async () => {
-    if (!isSignedIn) {
+    if (!accountActive) {
       setAuthIntent({ target: 'creator', mode: chatMode ?? 'Фото', prompt: chatInput || undefined });
       setAuthGateOpen(true);
       return;
@@ -569,7 +611,7 @@ function AuthenticatedMeduhaApp() {
     const normalizedMessage = message.trim();
     const effectiveMode = nextMode ?? chatMode;
     if (!normalizedMessage || sendAiChatMutation.isPending) return;
-    if (!isSignedIn) {
+    if (!accountActive) {
       setAuthIntent({ target: 'chat' });
       setAuthGateOpen(true);
       return;
@@ -645,6 +687,8 @@ function AuthenticatedMeduhaApp() {
           prompt={prompt}
           reference={sourceReference}
           generating={createGenerationMutation.isPending}
+          generationAvailable={generationAvailable}
+          unavailableMessage={generationMessage}
           selectedOptionIndex={selectedOptionIndex}
           onOptionChange={setSelectedOptionIndex}
           onProjectTitleChange={setProjectTitle}
@@ -685,11 +729,13 @@ function AuthenticatedMeduhaApp() {
       return (
         <ChatScreen
           theme={theme}
-          isSignedIn={Boolean(isSignedIn)}
+          isSignedIn={accountActive}
           bottomInset={webBottomInset}
           messages={chatMessages}
           input={chatInput}
           selectedMode={chatMode}
+          chatAvailable={chatAvailable}
+          generationAvailable={generationAvailable}
           reference={sourceReference}
           uploadingReference={referenceUploading}
           sending={sendAiChatMutation.isPending}
@@ -721,9 +767,9 @@ function AuthenticatedMeduhaApp() {
           avatarUrl={clerkUser?.imageUrl}
           onToggleTheme={toggleTheme}
           onProfileTabChange={setProfileTab}
-           onToast={toast}
-           onOpenPricing={() => setPricingOpen(true)}
+          onToast={toast}
           onDeleteAsset={setAssetPendingDeletion}
+          onDeleteAccount={() => { void Linking.openURL(runtimeConfig.supportUrl); }}
           onSignOut={async () => {
             await signOut();
             queryClient.clear();
@@ -739,6 +785,7 @@ function AuthenticatedMeduhaApp() {
           loading={feedQuery.isLoading}
           onOpenMedia={openSignedMedia}
           onCreate={openCreator}
+          generationAvailable={generationAvailable}
           onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         />
       );
@@ -746,8 +793,10 @@ function AuthenticatedMeduhaApp() {
     return (
       <StudioScreen
         theme={theme}
-        isSignedIn={Boolean(isSignedIn)}
+        isSignedIn={accountActive}
         credits={credits}
+        generationAvailable={generationAvailable}
+        unavailableMessage={generationMessage}
         onOpenSheet={openQuickCreate}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
@@ -777,6 +826,10 @@ function AuthenticatedMeduhaApp() {
     chatInput,
     chatMode,
     chatStatus,
+    chatAvailable,
+    accountActive,
+    generationAvailable,
+    generationMessage,
     referenceUploading,
     screen,
     selected,
@@ -790,6 +843,12 @@ function AuthenticatedMeduhaApp() {
   return (
     <View style={[styles.app, { backgroundColor: theme.background, paddingTop: webTopInset }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {serviceUnavailable ? (
+        <View testID="service-unavailable" style={[styles.serviceBanner, { backgroundColor: theme.accent, borderColor: theme.border }]}>
+          <Feather name="wifi-off" size={15} color={theme.tint} />
+          <Text style={[styles.serviceBannerText, { color: theme.secondaryForeground }]}>Сервер Meduha недоступен. Проверьте соединение и повторите попытку.</Text>
+        </View>
+      ) : null}
       <View style={styles.content}>{content}</View>
       {showsNav ? (
         <BottomNav
@@ -797,7 +856,7 @@ function AuthenticatedMeduhaApp() {
           active={screen}
           bottom={webBottomInset}
            onNavigate={(next) => {
-             if (next === 'profile' && !isSignedIn) {
+              if (next === 'profile' && !accountActive) {
                 router.push('/(auth)/sign-in');
                return;
              }
@@ -816,16 +875,6 @@ function AuthenticatedMeduhaApp() {
       />
       <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
       <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
-      <PricingSheet
-        theme={theme}
-        visible={pricingOpen}
-        onClose={() => setPricingOpen(false)}
-        reason={`Для этой генерации нужно ${mode === 'Фото' ? 2 : 3} кредита, а доступно ${credits}.`}
-        onSelectPlan={(planName) => {
-          setPricingOpen(false);
-          toast(`План ${planName}: оплата появится в следующем обновлении`);
-        }}
-      />
     </View>
   );
 }
@@ -834,6 +883,8 @@ function StudioScreen({
   theme,
   isSignedIn,
   credits,
+  generationAvailable,
+  unavailableMessage,
   onOpenSheet,
   onCreator,
   onPreset,
@@ -844,6 +895,8 @@ function StudioScreen({
   theme: Theme;
   isSignedIn: boolean;
   credits: number;
+  generationAvailable: boolean;
+  unavailableMessage: string;
   onOpenSheet: () => void;
   onCreator: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
@@ -852,9 +905,9 @@ function StudioScreen({
   onToast: (message: string) => void;
 }) {
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
-    { title: 'Фото', detail: 'Идея или референс', icon: 'image' },
-    { title: 'Видео', detail: 'Движение в кадре', icon: 'film' },
-    { title: 'Музыка', detail: 'Трек и настроение', icon: 'music' },
+    { title: 'Фото', detail: generationAvailable ? 'Идея или референс' : 'Скоро: провайдер не подключён', icon: 'image' },
+    { title: 'Видео', detail: generationAvailable ? 'Движение в кадре' : 'Скоро: провайдер не подключён', icon: 'film' },
+    { title: 'Музыка', detail: generationAvailable ? 'Трек и настроение' : 'Скоро: провайдер не подключён', icon: 'music' },
   ];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -862,9 +915,9 @@ function StudioScreen({
       <View style={styles.pagePadding}>
         <View style={styles.heroRow}>
           <View style={styles.heroCopy}>
-            <Text style={[styles.greeting, { color: theme.tint }]}>Доброе утро, Мара</Text>
+            <Text testID="studio-account-state" style={[styles.greeting, { color: theme.tint }]}>{isSignedIn ? 'Ваше пространство' : 'Гостевой режим'}</Text>
             <Text style={[styles.heroTitle, { color: theme.foreground }]}>Создавайте{'\n'}без лишнего.</Text>
-            <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Фото, видео, музыка и готовые стили — в одном месте.</Text>
+            <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Обсуждайте идеи, храните референсы и готовьте проекты в одном месте.</Text>
           </View>
           <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {isSignedIn ? (
@@ -873,20 +926,20 @@ function StudioScreen({
                 <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
               </>
             ) : (
-              <Text style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>Войдите, чтобы сохранить идеи</Text>
             )}
           </View>
         </View>
-        <SectionTitle theme={theme} title="В студии" action="Быстрая генерация  ›" onPress={onOpenSheet} />
+        <SectionTitle theme={theme} title="В студии" caption={generationAvailable ? 'Подготовьте запуск.' : unavailableMessage} action={generationAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
         <View style={styles.creationGrid}>
           {creationCards.map((item) => (
-            <Pressable key={item.title} testID={`create-${item.title}`} onPress={() => onCreator(item.title)} style={[styles.creationCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Pressable key={item.title} testID={`create-${item.title}`} disabled={!generationAvailable} onPress={() => onCreator(item.title)} style={[styles.creationCard, { backgroundColor: theme.card, borderColor: theme.border, opacity: generationAvailable ? 1 : 0.55 }]}>
               <Feather name={item.icon} size={18} color={theme.tint} />
               <View><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.title}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View>
             </Pressable>
           ))}
         </View>
-        <SectionTitle theme={theme} title="Видео-шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в ленте')} />
+        <SectionTitle theme={theme} title="Вдохновение" caption="Стили и движение для будущих запусков" action="Все" onPress={() => onToast('Все референсы уже в ленте')} />
         <TemplateCarousel theme={theme} onPreset={onPreset} />
         <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.campaignTop}>
@@ -931,6 +984,7 @@ function FeedScreen({
   theme,
   items,
   loading,
+  generationAvailable,
   onOpenMedia,
   onCreate,
   onPreset,
@@ -938,6 +992,7 @@ function FeedScreen({
   theme: Theme;
   items: GenerationJob[];
   loading: boolean;
+  generationAvailable: boolean;
   onOpenMedia: (url: string) => void;
   onCreate: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
@@ -953,8 +1008,8 @@ function FeedScreen({
             <View style={styles.featuredCopy}><Text style={[styles.featuredEyebrow, { color: theme.primaryForeground }]}>PORCELAIN SELECTS</Text><Text style={[styles.featuredTitle, { color: theme.primaryForeground }]}>Визуальные истории{'\n'}этой недели</Text></View>
           </View>
         </View>
-        <SectionTitle theme={theme} title="Что создаём?" caption="Идея, кадр или настроение." />
-        <View style={styles.feedCreateGrid}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => <Pressable key={name} testID={`feed-create-${name}`} onPress={() => onCreate(name)} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></Pressable>)}</View>
+        <SectionTitle theme={theme} title="Что создаём?" caption={generationAvailable ? 'Идея, кадр или настроение.' : 'Запуск генераций пока недоступен.'} />
+        <View style={styles.feedCreateGrid}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => <Pressable key={name} testID={`feed-create-${name}`} disabled={!generationAvailable} onPress={() => onCreate(name)} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationAvailable ? 'Создать' : 'Скоро'}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title="Ваши работы" caption="Личная лента из сервера." />
         {loading ? (
           <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Обновляем ленту…</Text></View>
@@ -971,7 +1026,7 @@ function FeedScreen({
                 style={[styles.feedWorkCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               >
                 <MediaArtwork theme={theme} media={item.media} index={index} style={styles.feedWorkArt} />
-                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationSettingsLabel(item.settings)} · {generationStatusLabel(item.status)}</Text></View>
+                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}</Text></View>
                 {item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}
               </Pressable>
             ))}
@@ -989,16 +1044,6 @@ function generationKindLabel(kind: string) {
   if (kind === 'video') return 'Видео';
   if (kind === 'music') return 'Музыка';
   return 'Генерация';
-}
-
-function generationSettingsLabel(settings: GenerationSettings) {
-  if (settings.quality === 'hd') return 'HD';
-  if (settings.quality === 'standard') return 'Стандарт';
-  if (settings.durationSeconds) return `${settings.durationSeconds} сек`;
-  if (settings.genre === 'cinematic-pop') return 'Cinematic pop';
-  if (settings.genre === 'electronic') return 'Electronic';
-  if (settings.genre === 'lo-fi') return 'Lo-fi';
-  return '';
 }
 
 function generationStatusLabel(status: string) {
@@ -1037,7 +1082,7 @@ function HistoryScreen({
         ) : generations.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="clock" size={22} color={theme.mutedForeground} /><Text style={[styles.stateTitle, { color: theme.foreground }]}>История пока пуста</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте первую работу в Studio — она появится здесь.</Text><Pressable onPress={onOpenStudio} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Открыть Studio</Text></Pressable></View>
         ) : (
-          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationSettingsLabel(item.settings)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
+          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
         )}
       </View>
     </ScrollView>
@@ -1051,6 +1096,8 @@ function ChatScreen({
   messages,
   input,
   selectedMode,
+  chatAvailable,
+  generationAvailable,
   reference,
   uploadingReference,
   sending,
@@ -1068,6 +1115,8 @@ function ChatScreen({
   messages: ChatMessage[];
   input: string;
   selectedMode: CreationMode | null;
+  chatAvailable: boolean;
+  generationAvailable: boolean;
   reference: SourceReference | null;
   uploadingReference: boolean;
   sending: boolean;
@@ -1107,7 +1156,7 @@ function ChatScreen({
               <Feather name="zap" size={19} color={theme.tint} />
             </View>
             <Text style={[styles.screenTitle, { color: theme.foreground }]}>Начнём с замысла</Text>
-            <Text style={[styles.chatWelcomeText, { color: theme.mutedForeground }]}>Опишите сцену или прикрепите референс для шага создания. Я помогу выбрать фото, видео или музыку и подготовить создание.</Text>
+            <Text style={[styles.chatWelcomeText, { color: theme.mutedForeground }]}>Опишите сцену или прикрепите референс. Я помогу сформулировать идею и подготовить её к будущему запуску.</Text>
           </View>
           {messages.length === 0 ? (
             <>
@@ -1119,9 +1168,9 @@ function ChatScreen({
                     testID={`chat-quick-${action.mode.toLowerCase()}`}
                     accessibilityRole="button"
                     accessibilityLabel={`Помочь создать ${action.mode.toLowerCase()}`}
-                    disabled={sending}
+                    disabled={sending || !chatAvailable}
                     onPress={() => onQuickAction(action.mode)}
-                    style={[styles.chatQuickAction, { backgroundColor: theme.card, borderColor: theme.border }]}
+                    style={[styles.chatQuickAction, { backgroundColor: theme.card, borderColor: theme.border, opacity: chatAvailable ? 1 : 0.55 }]}
                   >
                     <Feather name={action.icon} size={17} color={theme.tint} />
                     <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{action.title}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{action.detail}</Text></View>
@@ -1135,7 +1184,7 @@ function ChatScreen({
               <View key={message.id} style={[styles.chatBubble, message.role === 'user' ? styles.chatBubbleUser : styles.chatBubbleAssistant, { backgroundColor: message.role === 'user' ? theme.primary : theme.card, borderColor: message.role === 'user' ? theme.primary : theme.border }]}>
                 <Text style={[styles.chatBubbleLabel, { color: message.role === 'user' ? theme.primaryForeground : theme.tint }]}>{message.role === 'user' ? 'ВЫ' : 'MEDUHA AI'}</Text>
                 <Text style={[styles.chatBubbleText, { color: message.role === 'user' ? theme.primaryForeground : theme.foreground }]}>{message.text}</Text>
-                {message.role === 'assistant' && message.mode ? (
+                {message.role === 'assistant' && message.mode && generationAvailable ? (
                   <Pressable testID={`chat-open-creator-${message.id}`} accessibilityRole="button" onPress={() => onOpenCreator(message.mode!, message.text)} style={[styles.chatCreateAction, { backgroundColor: theme.secondary }]}>
                     <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction ?? `Открыть создание ${message.mode.toLowerCase()}`}</Text>
                     <Feather name="arrow-right" size={14} color={theme.tint} />
@@ -1145,7 +1194,7 @@ function ChatScreen({
             ))}
             {sending ? <View testID="chat-loading" style={[styles.chatTyping, { backgroundColor: theme.card, borderColor: theme.border }]}><ActivityIndicator size="small" color={theme.tint} /><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Агент подбирает следующий шаг…</Text></View> : null}
           </View>
-          {status === 'provider-unavailable' ? (
+          {!chatAvailable || status === 'provider-unavailable' ? (
             <View testID="chat-provider-setup" style={[styles.chatStatus, { backgroundColor: theme.accent, borderColor: theme.border }]}>
               <Feather name="settings" size={17} color={theme.tint} />
               <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>ИИ-провайдер ещё не подключён</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Подключите AI-провайдера к окружению, затем попробуйте снова. Сообщение и референс останутся в чате.</Text></View>
@@ -1171,15 +1220,15 @@ function ChatScreen({
             testID="chat-input"
             value={input}
             onChangeText={onInputChange}
-            editable={!sending && !uploadingReference}
+            editable={chatAvailable && !sending && !uploadingReference}
             multiline
             onFocus={() => setInputFocused(true)}
             onBlur={() => setInputFocused(false)}
-            placeholder="Что создаём сегодня?"
+            placeholder={chatAvailable ? 'Опишите вашу идею' : 'ИИ-провайдер ещё не подключён'}
             placeholderTextColor={theme.mutedForeground}
-            style={[styles.chatInput, Platform.OS === 'web' ? styles.chatInputWeb : undefined, { color: theme.foreground }]}
+            style={[styles.chatInput, { color: theme.foreground }]}
           />
-          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
+          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!chatAvailable || !input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !chatAvailable || !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
       </View>
     </KeyboardAvoidingViewCompat>
@@ -1216,23 +1265,23 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
   );
 }
 
-function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, selectedOptionIndex, onOptionChange, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; selectedOptionIndex: number; onOptionChange: (index: number) => void; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
+function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, generationAvailable, unavailableMessage, selectedOptionIndex, onOptionChange, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; generationAvailable: boolean; unavailableMessage: string; selectedOptionIndex: number; onOptionChange: (index: number) => void; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
   const cost = mode === 'Фото' ? 2 : 3;
   const creatorOptions = creatorOptionsByMode[mode];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
-      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
-        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === mode }} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent' }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{generationAvailable ? 'Выберите параметры перед запуском генерации.' : unavailableMessage}</Text>
+        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!generationAvailable} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
-        <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} testID={`creator-option-${index}`} accessibilityRole="button" accessibilityState={{ selected: index === selectedOptionIndex }} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+        <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!generationAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
-        <Pressable testID="generate-button" disabled={generating} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating ? 0.68 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name={mode === 'Музыка' ? 'music' : 'zap'} size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : `Создать · ${cost} кредита`}</Text></Pressable>
+        <Pressable testID="generate-button" disabled={generating || !generationAvailable} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !generationAvailable ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name={generationAvailable && mode === 'Музыка' ? 'music' : 'clock'} size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : generationAvailable ? `Создать · ${cost} кредита` : 'Генерации скоро'}</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -1252,8 +1301,8 @@ function ProfileScreen({
   onToggleTheme,
   onProfileTabChange,
   onToast,
-  onOpenPricing,
   onDeleteAsset,
+  onDeleteAccount,
   onSignOut,
 }: {
   theme: Theme;
@@ -1269,8 +1318,8 @@ function ProfileScreen({
   onToggleTheme: () => void;
   onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void;
   onToast: (message: string) => void;
-  onOpenPricing: () => void;
   onDeleteAsset: (asset: Asset) => void;
+  onDeleteAccount: () => void;
   onSignOut: () => Promise<void>;
 }) {
   const displayName = user?.displayName || 'Ваш профиль';
@@ -1287,7 +1336,7 @@ function ProfileScreen({
   return (
     <KeyboardAwareScrollViewCompat showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} bottomOffset={70}>
       <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => setSettingsOpen((value) => !value)} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
-      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из {STARTING_CREDITS} стартовых кредитов</Text></View><Pressable testID="open-pricing" accessibilityRole="button" onPress={onOpenPricing} style={({ pressed }) => [styles.planButton, { backgroundColor: theme.primary }, pressed && styles.pressed]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></Pressable><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${Math.min(credits, STARTING_CREDITS) / STARTING_CREDITS * 100}%` }]} /></View></View>
+      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Доступно {credits} стартовых кредитов. Списание начнётся только после запуска работающих генераций.</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${Math.min(credits, STARTING_CREDITS) / STARTING_CREDITS * 100}%` }]} /></View></View>
         <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>{handle} · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{projects.length} </Text>проектов</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{generations.length} </Text>генераций</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
@@ -1296,8 +1345,15 @@ function ProfileScreen({
         <SectionTitle theme={theme} title="Журнал кредитов" caption="Операции из вашего баланса." />
         {creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
         <SectionTitle theme={theme} title="Исходные материалы" caption="Удаление очищает файл из хранилища." />
-        {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{asset.status === 'ready' ? 'Готов к генерации' : 'Загружается'}</Text></View><Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
-        <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.background : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{asset.status === 'ready' ? 'Сохранён в профиле' : 'Загружается'}</Text></View><Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
+        <SectionTitle theme={theme} title="Поддержка и данные" caption="Документы и управление личными данными." />
+        <View style={styles.legalLinks}>
+          <Pressable testID="privacy-link" onPress={() => { void Linking.openURL(runtimeConfig.privacyUrl); }} style={[styles.legalLink, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="shield" size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>Политика конфиденциальности</Text><Feather name="external-link" size={14} color={theme.mutedForeground} /></Pressable>
+          <Pressable testID="terms-link" onPress={() => { void Linking.openURL(runtimeConfig.termsUrl); }} style={[styles.legalLink, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="file-text" size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>Условия использования</Text><Feather name="external-link" size={14} color={theme.mutedForeground} /></Pressable>
+          <Pressable testID="support-link" onPress={() => { void Linking.openURL(runtimeConfig.supportUrl); }} style={[styles.legalLink, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="help-circle" size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>Связаться с поддержкой</Text><Feather name="external-link" size={14} color={theme.mutedForeground} /></Pressable>
+          <Pressable testID="delete-account" onPress={onDeleteAccount} style={[styles.legalLink, { backgroundColor: theme.accent, borderColor: theme.border }]}><Feather name="trash-2" size={16} color={theme.tint} /><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Запросить удаление аккаунта</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Поддержка подтвердит запрос и удалит данные.</Text></View></Pressable>
+        </View>
+        <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.secondaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         {profileItems.length === 0 ? <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.stateTitle, { color: theme.foreground }]}>Здесь появятся ваши работы</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте проект или первую генерацию в Studio.</Text></View> : <View style={styles.profileGrid}>{profileItems.map((item, index) => <View key={item.id} style={styles.profileArtwork}><Art theme={theme} index={index} style={styles.profileArt} /><LinearGradient colors={['transparent', theme.background]} style={styles.profileOverlay} /><Text numberOfLines={2} style={[styles.profileArtworkName, { color: theme.primaryForeground }]}>{item.name}</Text></View>)}</View>}
         <Pressable testID="sign-out" onPress={onSignOut} style={[styles.signOutButton, { borderColor: theme.border }]}><Feather name="log-out" size={15} color={theme.tint} /><Text style={[styles.signOutText, { color: theme.tint }]}>Выйти из аккаунта</Text></Pressable>
       </View>
@@ -1361,7 +1417,7 @@ function AuthFirstSheet({
           </View>
           <Text style={[styles.greeting, { color: theme.tint }]}>ВАША ПЕРВАЯ РАБОТА</Text>
           <Text style={[styles.authFirstTitle, { color: theme.foreground }]}>Сначала создадим бесплатный аккаунт</Text>
-          <Text style={[styles.authFirstText, { color: theme.mutedForeground }]}>Он сохранит вашу идею и откроет {STARTING_CREDITS} стартовых кредитов для первых генераций.</Text>
+          <Text style={[styles.authFirstText, { color: theme.mutedForeground }]}>Он сохранит вашу идею, референсы и {STARTING_CREDITS} стартовых кредитов для будущих запусков.</Text>
           <Pressable testID="auth-first-sign-up" accessibilityRole="button" onPress={onSignUp} style={[styles.authFirstPrimary, { backgroundColor: theme.primary }]}>
             <Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Зарегистрироваться</Text>
             <Feather name="arrow-right" size={16} color={theme.primaryForeground} />
@@ -1375,101 +1431,6 @@ function AuthFirstSheet({
     </Modal>
   );
 }
-function PricingSheet({
-  theme,
-  visible,
-  onClose,
-  reason,
-  onSelectPlan,
-}: {
-  theme: Theme;
-  visible: boolean;
-  onClose: () => void;
-  reason: string;
-  onSelectPlan: (planName: string) => void;
-}) {
-  return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
-        <Pressable testID="pricing-sheet" accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={[styles.pricingSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-          <View style={[styles.sheetHandle, { backgroundColor: theme.input }]} />
-          <View style={styles.pricingHeader}>
-            <View style={styles.flexOne}>
-              <Text style={[styles.greeting, { color: theme.tint }]}>ТАРИФЫ</Text>
-              <Text style={[styles.sheetTitle, { color: theme.foreground }]}>Больше возможностей</Text>
-              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>{reason} Выберите подходящий план.</Text>
-            </View>
-            <Pressable testID="close-pricing" accessibilityLabel="Закрыть тарифы" onPress={onClose} style={styles.pricingClose}>
-              <Feather name="x" size={20} color={theme.foreground} />
-            </Pressable>
-          </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pricingList}>
-            {pricingPlans.map((plan) => {
-              const isRecommended = plan.name === 'Plus';
-              const isPremium = plan.name === 'Ultra';
-              const gradientColor = plan.name === 'Plus' ? theme.success : plan.name === 'Ultra' ? theme.primary : theme.secondary;
-              return (
-                <View
-                  key={plan.name}
-                  testID={`pricing-plan-${plan.name.toLowerCase()}`}
-                  style={[styles.pricingPlanCard, { backgroundColor: theme.card, borderColor: isPremium ? theme.tint : isRecommended ? theme.success : theme.border }]}
-                >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={['transparent', gradientColor]}
-                    start={{ x: 0, y: 1 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.pricingPlanGlow}
-                  />
-                  <View style={styles.pricingCardTop}>
-                    <View style={styles.pricingPlanHeading}>
-                      <Text style={[styles.pricingPlanName, { color: theme.foreground }]}>{plan.name}</Text>
-                      <Text style={[styles.pricingPlanDetail, { color: theme.mutedForeground }]}>{plan.detail}</Text>
-                    </View>
-                    {plan.tag ? <Text style={[styles.pricingTag, { color: theme.primaryForeground, backgroundColor: theme.primary }]}>{plan.tag}</Text> : null}
-                  </View>
-                  <View style={[styles.pricingSummary, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-                    <View style={styles.pricingCreditsRow}>
-                      <Feather name="star" size={14} color={theme.tint} />
-                      <Text style={[styles.pricingCreditsStrong, { color: theme.foreground }]}>{plan.credits}</Text>
-                    </View>
-                    <Text style={[styles.pricingSummaryText, { color: theme.mutedForeground }]}>≈ {plan.name === 'Starter' ? '100' : plan.name === 'Plus' ? '500' : '1 500'} генераций</Text>
-                    <Text style={[styles.pricingSummaryText, { color: theme.mutedForeground }]}>Кредиты обновляются каждый месяц</Text>
-                  </View>
-                  <View style={styles.pricingPriceRow}>
-                    <Text style={[styles.pricingPrice, { color: theme.foreground }]}>{plan.price}</Text>
-                    <Text style={[styles.pricingPeriod, { color: theme.mutedForeground }]}> / месяц</Text>
-                    {plan.discount ? <Text style={[styles.pricingDiscount, { color: theme.tint }]}>{plan.discount}</Text> : null}
-                  </View>
-                  <Pressable
-                    testID={`pricing-select-${plan.name.toLowerCase()}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Выбрать план ${plan.name}`}
-                    onPress={() => onSelectPlan(plan.name)}
-                    style={({ pressed }) => [styles.pricingPlanButton, { backgroundColor: isPremium ? theme.primary : isRecommended ? theme.success : theme.elevated, borderColor: isPremium ? theme.primary : isRecommended ? theme.success : theme.border }, pressed && styles.pressed]}
-                  >
-                    <Text style={[styles.pricingPlanButtonText, { color: isRecommended ? theme.background : isPremium ? theme.primaryForeground : theme.foreground }]}>Выбрать {plan.name}</Text>
-                    <Feather name="arrow-right" size={15} color={isRecommended ? theme.background : isPremium ? theme.primaryForeground : theme.tint} />
-                  </Pressable>
-                  <View style={styles.pricingFeatures}>
-                    {plan.features.map((feature) => (
-                      <View key={feature} style={styles.pricingFeatureRow}>
-                        <Feather name="check" size={13} color={isPremium ? theme.tint : theme.success} />
-                        <Text style={[styles.pricingFeatureText, { color: theme.secondaryForeground }]}>{feature}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-          </ScrollView>
-          <Text style={[styles.pricingFootnote, { color: theme.mutedForeground }]}>Цены при годовой оплате. Оплата внутри приложения появится позже.</Text>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
-}
-
 function DeleteAssetSheet({
   theme,
   asset,
@@ -1504,6 +1465,8 @@ function DeleteAssetSheet({
 const mainStyles = StyleSheet.create({
   app: { flex: 1 },
   content: { flex: 1 },
+  serviceBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
+  serviceBannerText: { flex: 1, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_500Medium' },
   videoContainer: { overflow: 'hidden' },
   scrollContent: { paddingBottom: 130 },
   pagePadding: { paddingHorizontal: 20 },
@@ -1648,6 +1611,8 @@ const mainStyles = StyleSheet.create({
   assetCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderWidth: 1, borderRadius: 15 },
   assetIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   deleteAssetButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
+  legalLinks: { gap: 8, marginTop: 3 },
+  legalLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: 14 },
   signOutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 13, borderRadius: 14, borderWidth: 1 },
   signOutText: { fontSize: typography.caption, fontFamily: 'Inter_600SemiBold' },
   bottomNav: { position: 'absolute', left: 16, right: 16, height: BOTTOM_NAV_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
@@ -1666,29 +1631,28 @@ const mainStyles = StyleSheet.create({
   pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
   pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: typography.caption, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  pricingList: { gap: 9, paddingTop: 17 },
+  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
   pricingPlanName: { fontSize: typography.bodyLarge, fontFamily: 'Inter_700Bold' },
   pricingPlanDetail: { marginTop: 3, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   pricingCredits: { marginTop: 8, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  pricingPriceBlock: { alignItems: 'flex-end' },
   pricingDiscount: { marginBottom: 3, fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
   pricingPrice: { fontSize: typography.metric, fontFamily: 'Inter_700Bold' },
   pricingPeriod: { marginTop: 2, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
-  pricingList: { gap: 10, paddingTop: 17, paddingBottom: 2 },
-  pricingPlanCard: { position: 'relative', overflow: 'hidden', padding: 13, borderWidth: 1, borderRadius: 18 },
-  pricingPlanGlow: { position: 'absolute', top: -48, right: -44, width: 190, height: 135, borderRadius: 95, opacity: 0.62 },
-  pricingCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  pricingPlanHeading: { flex: 1 },
-  pricingTag: { overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
-  pricingSummary: { marginTop: 11, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderRadius: 12 },
-  pricingCreditsRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  pricingCreditsStrong: { fontSize: typography.caption, fontFamily: 'Inter_700Bold' },
-  pricingSummaryText: { marginTop: 4, paddingLeft: 21, fontSize: typography.micro, lineHeight: 14, fontFamily: 'Inter_400Regular' },
+  pricingFootnote: { marginTop: 10, marginBottom: 4, fontSize: typography.micro, lineHeight: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  pricingWebsiteButton: { minHeight: 49, marginTop: 5, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pricingCarousel: { gap: 10, paddingTop: 17, paddingBottom: 4, paddingRight: 20 },
+  pricingCard: { width: PRICING_CARD_WIDTH, padding: 16, borderWidth: 1, borderRadius: 20 },
+  pricingCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  pricingTag: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
   pricingPriceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 11 },
-  pricingFeatures: { gap: 6, marginTop: 11 },
+  pricingFeatures: { gap: 7, marginTop: 13 },
   pricingFeatureRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pricingFeatureText: { flex: 1, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_500Medium' },
-  pricingPlanButton: { minHeight: 41, marginTop: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 11 },
-  pricingPlanButtonText: { fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
-  pricingFootnote: { marginTop: 10, marginBottom: 4, fontSize: typography.micro, lineHeight: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  pricingActiveDot: { position: 'absolute', right: 14, top: 18, width: 8, height: 8, borderRadius: 4 },
+  pricingDots: { flexDirection: 'row', alignSelf: 'center', gap: 6, marginTop: 12, marginBottom: 10 },
+  pricingDot: { width: 6, height: 6, borderRadius: 3 },
   pressed: { opacity: 0.82 },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
@@ -1873,13 +1837,17 @@ const taskStyles = StyleSheet.create({
   pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
   pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  pricingList: { gap: 9, paddingTop: 17 },
+  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
   pricingPlanName: { fontSize: 15, fontFamily: 'Inter_700Bold' },
   pricingPlanDetail: { marginTop: 3, fontSize: 9, fontFamily: 'Inter_400Regular' },
   pricingCredits: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  pricingPriceBlock: { alignItems: 'flex-end' },
   pricingDiscount: { marginBottom: 3, fontSize: 9, fontFamily: 'Inter_700Bold' },
   pricingPrice: { fontSize: 19, fontFamily: 'Inter_700Bold' },
   pricingPeriod: { marginTop: 2, fontSize: 9, fontFamily: 'Inter_400Regular' },
   pricingFootnote: { marginTop: 4, fontSize: 9, lineHeight: 14, fontFamily: 'Inter_400Regular' },
+  pricingWebsiteButton: { minHeight: 49, marginTop: 5, marginBottom: 4, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   pressed: { opacity: 0.82 },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
@@ -1920,7 +1888,6 @@ const chatStyles = StyleSheet.create({
   chatInputShellFocused: { shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
   chatAttachButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   chatInput: { flex: 1, minHeight: 40, maxHeight: 96, paddingHorizontal: 7, paddingVertical: 0, textAlignVertical: 'center', fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
-  chatInputWeb: { paddingTop: 12 },
   chatSendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
   creatorReferenceImage: { width: 46, height: 46, borderRadius: 10 },

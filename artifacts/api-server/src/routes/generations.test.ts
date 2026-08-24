@@ -16,7 +16,7 @@ import feedRouter from "./feed";
 import generationsRouter from "./generations";
 
 const clerkUserId = `test_${randomUUID()}`;
-const idempotencyKey = `generation_${randomUUID()}`;
+    const idempotencyKey = `generation_${randomUUID()}`;
 let databaseUserId: string;
 let server: Server;
 let baseUrl: string;
@@ -74,6 +74,7 @@ async function requestGeneration() {
 }
 
 before(async () => {
+  process.env.MEDUHA_GENERATION_ENABLED = "true";
   const [user] = await db
     .insert(users)
     .values({ clerkUserId, creditsBalance: 20 })
@@ -102,6 +103,7 @@ after(async () => {
     });
   }
   await db.delete(users).where(eq(users.id, databaseUserId));
+  delete process.env.MEDUHA_GENERATION_ENABLED;
   await pool.end();
 });
 
