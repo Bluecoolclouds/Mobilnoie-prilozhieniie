@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
+import { typography } from '@/constants/typography';
 
 const theme = colors.dark;
 
@@ -26,29 +27,29 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'center', paddingTop: 42, paddingBottom: 42 },
   markWrap: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border },
   mark: { width: 31, height: 31, tintColor: theme.success },
-  brandName: { marginTop: 12, color: theme.foreground, fontFamily: 'Inter_700Bold', fontSize: 20, letterSpacing: -0.5 },
-  eyebrow: { marginTop: 5, color: theme.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 9, letterSpacing: 1.5 },
-  title: { color: theme.foreground, fontFamily: 'Inter_700Bold', fontSize: 29, letterSpacing: -1, lineHeight: 34 },
-  subtitle: { marginTop: 10, color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 20 },
-  label: { marginTop: 24, marginBottom: 7, color: theme.secondaryForeground, fontFamily: 'Inter_600SemiBold', fontSize: 11 },
-  input: { minHeight: 52, paddingHorizontal: 15, borderRadius: 15, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.elevated, color: theme.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 },
+  brandName: { marginTop: 12, color: theme.foreground, fontFamily: 'Inter_700Bold', fontSize: typography.titleSmall, letterSpacing: -0.5 },
+  eyebrow: { marginTop: 5, color: theme.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: typography.micro, letterSpacing: 1.5 },
+  title: { color: theme.foreground, fontFamily: 'Inter_700Bold', fontSize: typography.titleLarge, letterSpacing: -1, lineHeight: 34 },
+  subtitle: { marginTop: 10, color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: typography.body, lineHeight: 20 },
+  label: { marginTop: 24, marginBottom: 7, color: theme.secondaryForeground, fontFamily: 'Inter_600SemiBold', fontSize: typography.caption },
+  input: { minHeight: 52, paddingHorizontal: 15, borderRadius: 15, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.elevated, color: theme.foreground, fontFamily: 'Inter_400Regular', fontSize: typography.bodyLarge },
   codeInput: { marginTop: 24, letterSpacing: 5, textAlign: 'center' },
-  fieldError: { marginTop: 6, color: theme.accentForeground, fontFamily: 'Inter_400Regular', fontSize: 11 },
-  error: { marginTop: 12, color: theme.accentForeground, fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 17 },
+  fieldError: { marginTop: 6, color: theme.accentForeground, fontFamily: 'Inter_400Regular', fontSize: typography.caption },
+  error: { marginTop: 12, color: theme.accentForeground, fontFamily: 'Inter_500Medium', fontSize: typography.body, lineHeight: 17 },
   primaryButton: { minHeight: 52, marginTop: 20, borderRadius: 16, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' },
-  primaryButtonText: { color: theme.primaryForeground, fontFamily: 'Inter_600SemiBold', fontSize: 13 },
+  primaryButtonText: { color: theme.primaryForeground, fontFamily: 'Inter_600SemiBold', fontSize: typography.body },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.78 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24 },
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.border },
-  dividerText: { color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 11 },
+  dividerText: { color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: typography.caption },
   googleButton: { minHeight: 52, marginTop: 14, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
-  googleText: { color: theme.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 },
+  googleText: { color: theme.foreground, fontFamily: 'Inter_600SemiBold', fontSize: typography.body },
   textButton: { alignSelf: 'center', marginTop: 17 },
-  link: { color: theme.tint, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
-  mutedButton: { color: theme.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12 },
+  link: { color: theme.tint, fontFamily: 'Inter_600SemiBold', fontSize: typography.body },
+  mutedButton: { color: theme.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: typography.body },
   footer: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 'auto', paddingTop: 34 },
-  footerText: { color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 },
+  footerText: { color: theme.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: typography.body },
 });
 
 const mark = require('../../assets/images/meduha-mark.png');

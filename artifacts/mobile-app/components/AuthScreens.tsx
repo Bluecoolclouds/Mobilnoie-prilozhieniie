@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
+import { typography } from '@/constants/typography';
 
 const theme = colors.dark;
 const meduhaMark = require('../assets/images/meduha-mark.png');
@@ -315,23 +316,23 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   markWrap: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: theme.secondary },
   mark: { width: 19, height: 19, tintColor: theme.success },
-  brand: { color: theme.foreground, letterSpacing: 2, fontSize: 10, fontFamily: 'Inter_700Bold' },
+  brand: { color: theme.foreground, letterSpacing: 2, fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
   hero: { marginTop: 48 },
-  eyebrow: { color: theme.success, letterSpacing: 1.2, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
-  title: { marginTop: 10, color: theme.foreground, fontSize: 36, lineHeight: 39, letterSpacing: -1.5, fontFamily: 'Inter_700Bold' },
-  subtitle: { marginTop: 12, maxWidth: 300, color: theme.mutedForeground, fontSize: 14, lineHeight: 21, fontFamily: 'Inter_400Regular' },
+  eyebrow: { color: theme.success, letterSpacing: 1.2, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  title: { marginTop: 10, color: theme.foreground, fontSize: typography.display, lineHeight: 36, letterSpacing: -1.5, fontFamily: 'Inter_700Bold' },
+  subtitle: { marginTop: 12, maxWidth: 300, color: theme.mutedForeground, fontSize: typography.bodyLarge, lineHeight: 21, fontFamily: 'Inter_400Regular' },
   form: { marginTop: 38, gap: 15 },
   field: { gap: 7 },
-  label: { color: theme.secondaryForeground, fontSize: 11, fontFamily: 'Inter_600SemiBold' },
-  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: theme.input, borderRadius: 16, backgroundColor: theme.elevated, color: theme.foreground, fontSize: 15, fontFamily: 'Inter_400Regular' },
+  label: { color: theme.secondaryForeground, fontSize: typography.caption, fontFamily: 'Inter_600SemiBold' },
+  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: theme.input, borderRadius: 16, backgroundColor: theme.elevated, color: theme.foreground, fontSize: typography.bodyLarge, fontFamily: 'Inter_400Regular' },
   submit: { minHeight: 54, marginTop: 8, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: theme.primary },
   submitDisabled: { opacity: 0.5 },
-  submitText: { color: theme.primaryForeground, fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  submitText: { color: theme.primaryForeground, fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   textButton: { alignSelf: 'flex-start', paddingVertical: 4 },
-  textButtonText: { color: theme.success, fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  textButtonText: { color: theme.success, fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   error: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 13, backgroundColor: theme.destructive },
-  errorText: { flex: 1, color: theme.destructiveForeground, fontSize: 11, lineHeight: 16, fontFamily: 'Inter_500Medium' },
+  errorText: { flex: 1, color: theme.destructiveForeground, fontSize: typography.caption, lineHeight: 16, fontFamily: 'Inter_500Medium' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10 },
-  footerText: { color: theme.mutedForeground, fontSize: 12, fontFamily: 'Inter_400Regular' },
-  footerLink: { color: theme.success, fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  footerText: { color: theme.mutedForeground, fontSize: typography.body, fontFamily: 'Inter_400Regular' },
+  footerLink: { color: theme.success, fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
 });
