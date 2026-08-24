@@ -106,22 +106,27 @@ router.delete("/assets/:assetId", requireAuth, async (req, res, next) => {
   try {
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
     const assetId = Array.isArray(req.params.assetId) ? req.params.assetId[0] : req.params.assetId;
-    const [asset] = await db.select().from(mediaAssets)
+    const [deletedAsset] = await db.delete(mediaAssets)
+      .where(and(
+        eq(mediaAssets.id, assetId),
+        eq(mediaAssets.ownerId, user.id),
+        notExists(db.select({ id: generationJobs.id }).from(generationJobs)
+          .where(eq(generationJobs.resultAssetId, mediaAssets.id))),
+      ))
+      .returning({ id: mediaAssets.id, objectPath: mediaAssets.objectPath });
+    if (deletedAsset) {
+      await deleteObject(deletedAsset.objectPath);
+      res.status(204).send();
+      return;
+    }
+
+    const [asset] = await db.select({ id: mediaAssets.id }).from(mediaAssets)
       .where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerId, user.id))).limit(1);
     if (!asset) {
       res.status(404).json({ error: "Файл не найден" });
       return;
     }
-    const [resultReference] = await db.select({ id: generationJobs.id }).from(generationJobs)
-      .where(eq(generationJobs.resultAssetId, asset.id))
-      .limit(1);
-    if (resultReference) {
-      res.status(409).json({ error: "Готовый результат нельзя удалить как исходный материал" });
-      return;
-    }
-    await deleteObject(asset.objectPath);
-    await db.delete(mediaAssets).where(eq(mediaAssets.id, asset.id));
-    res.status(204).send();
+    res.status(409).json({ error: "Готовый результат нельзя удалить как исходный материал" });
   } catch (error) {
     next(error);
   }

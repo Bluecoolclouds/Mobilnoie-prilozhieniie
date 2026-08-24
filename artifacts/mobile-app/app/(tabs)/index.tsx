@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -254,7 +254,7 @@ function AuthenticatedMeduhaApp() {
   const projectsQuery = useListProjects();
   const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), refetchInterval: 10_000 } });
   const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), refetchInterval: 10_000 } });
-  const assetsQuery = useListAssets();
+  const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), refetchInterval: 10_000 } });
   const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), refetchInterval: 10_000 } });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
@@ -291,6 +291,12 @@ function AuthenticatedMeduhaApp() {
   const toggleTheme = () => {
     setIsDark((value) => !value);
   };
+
+  useEffect(() => {
+    if (screen === 'profile') {
+      void assetsQuery.refetch();
+    }
+  }, [assetsQuery.refetch, screen]);
 
   const generate = async () => {
     const cost = mode === 'Фото' ? 2 : 3;
