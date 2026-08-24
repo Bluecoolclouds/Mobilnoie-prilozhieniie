@@ -12,6 +12,7 @@ tags:
   - name: media
   - name: generations
   - name: credits
+  - name: admin
 paths:
   /healthz:
     get:
@@ -141,6 +142,80 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Credit balance and ledger, content: { application/json: { schema: { $ref: "#/components/schemas/CreditLedgerResponse" } } } }
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Admin overview, content: { application/json: { schema: { $ref: "#/components/schemas/AdminOverview" } } } }
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: number, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 80 } }
+      responses:
+        "200": { description: Admin users, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUserList" } } } }
+  /admin/generations:
+    get:
+      operationId: listAdminGenerations
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: number, minimum: 1, maximum: 100, default: 25 } }
+        - { name: status, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: kind, in: query, schema: { type: string, enum: [image, video, music] } }
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200": { description: Admin generations, content: { application/json: { schema: { $ref: "#/components/schemas/AdminGenerationList" } } } }
+  /admin/assets:
+    get:
+      operationId: listAdminAssets
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: number, minimum: 1, maximum: 100, default: 25 } }
+        - { name: status, in: query, schema: { type: string, maxLength: 30 } }
+        - { name: kind, in: query, schema: { type: string, enum: [image, video, audio] } }
+      responses:
+        "200": { description: Admin assets, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAssetList" } } } }
+  /admin/projects:
+    get:
+      operationId: listAdminProjects
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: number, minimum: 1, maximum: 100, default: 25 } }
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200": { description: Admin projects, content: { application/json: { schema: { $ref: "#/components/schemas/AdminProjectList" } } } }
+  /admin/credits:
+    get:
+      operationId: listAdminCredits
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: number, minimum: 1, maximum: 100, default: 25 } }
+        - { name: reason, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200": { description: Admin credit ledger, content: { application/json: { schema: { $ref: "#/components/schemas/AdminCreditList" } } } }
+  /admin/activity:
+    get:
+      operationId: listAdminActivity
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: number, minimum: 1, maximum: 50, default: 12 } }
+      responses:
+        "200": { description: Recent admin activity, content: { application/json: { schema: { $ref: "#/components/schemas/AdminActivityList" } } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -290,3 +365,143 @@ components:
       type: object
       required: [data]
       properties: { data: { type: array, items: { $ref: "#/components/schemas/GenerationJob" } }, nextCursor: { type: string, nullable: true } }
+    AdminStatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status: { type: string }
+        count: { type: number }
+    AdminMetricSet:
+      type: object
+      required: [users, projects, assets, generations, credits, storageBytes]
+      properties:
+        users: { type: number }
+        projects: { type: number }
+        assets: { type: number }
+        generations: { type: number }
+        credits: { type: number }
+        storageBytes: { type: number }
+    AdminOverview:
+      type: object
+      required: [generatedAt, health, metrics, generationStatuses, assetStatuses, recentActivity]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        health: { $ref: "#/components/schemas/ReadinessStatus" }
+        metrics: { $ref: "#/components/schemas/AdminMetricSet" }
+        generationStatuses: { type: array, items: { $ref: "#/components/schemas/AdminStatusCount" } }
+        assetStatuses: { type: array, items: { $ref: "#/components/schemas/AdminStatusCount" } }
+        recentActivity: { type: array, items: { $ref: "#/components/schemas/AdminActivity" } }
+    AdminPagination:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: number }
+        pageSize: { type: number }
+        total: { type: number }
+        totalPages: { type: number }
+    AdminUser:
+      type: object
+      required: [id, displayName, creditsBalance, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        creditsBalance: { type: number }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminUserList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+        pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminGeneration:
+      type: object
+      required: [id, ownerId, ownerName, kind, prompt, status, creditsCost, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        ownerId: { type: string }
+        ownerName: { type: string }
+        projectId: { type: string, nullable: true }
+        kind: { type: string }
+        prompt: { type: string }
+        status: { type: string }
+        creditsCost: { type: string }
+        failureCode: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminGenerationList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminGeneration" } }
+        pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminAsset:
+      type: object
+      required: [id, ownerId, ownerName, originalName, contentType, sizeBytes, kind, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        ownerId: { type: string }
+        ownerName: { type: string }
+        originalName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: string }
+        kind: { type: string }
+        status: { type: string }
+        projectId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminAssetList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminAsset" } }
+        pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminProject:
+      type: object
+      required: [id, ownerId, ownerName, title, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        ownerId: { type: string }
+        ownerName: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminProjectList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminProject" } }
+        pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminCredit:
+      type: object
+      required: [id, userId, userName, amount, reason, createdAt]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        userName: { type: string }
+        amount: { type: number }
+        reason: { type: string }
+        referenceId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AdminCreditList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminCredit" } }
+        pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminActivity:
+      type: object
+      required: [id, type, title, detail, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        detail: { type: string }
+        status: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AdminActivityList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminActivity" } }

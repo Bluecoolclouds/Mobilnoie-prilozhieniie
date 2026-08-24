@@ -10,6 +10,8 @@
   },
   "private": true,
   "dependencies": {
+    "@clerk/react": "^6.14.5",
+    "@clerk/themes": "^2.4.57",
     "@replit/connectors-sdk": "^0.4.1"
   },
   "devDependencies": {

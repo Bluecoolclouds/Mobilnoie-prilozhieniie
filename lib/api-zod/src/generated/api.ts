@@ -274,3 +274,238 @@ export const GetCreditLedgerResponse = zod.object({
 })
 
 
+export const GetAdminOverviewResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "health": zod.object({
+  "status": zod.string(),
+  "database": zod.string()
+}),
+  "metrics": zod.object({
+  "users": zod.number(),
+  "projects": zod.number(),
+  "assets": zod.number(),
+  "generations": zod.number(),
+  "credits": zod.number(),
+  "storageBytes": zod.number()
+}),
+  "generationStatuses": zod.array(zod.object({
+  "status": zod.string(),
+  "count": zod.number()
+})),
+  "assetStatuses": zod.array(zod.object({
+  "status": zod.string(),
+  "count": zod.number()
+})),
+  "recentActivity": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "detail": zod.string(),
+  "status": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const listAdminUsersQueryPageDefault = 1;
+
+export const listAdminUsersQueryPageSizeDefault = 25;
+export const listAdminUsersQueryPageSizeMax = 100;
+
+export const listAdminUsersQuerySearchMax = 80;
+
+
+
+export const ListAdminUsersQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).default(listAdminUsersQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(listAdminUsersQueryPageSizeMax).default(listAdminUsersQueryPageSizeDefault),
+  "search": zod.coerce.string().max(listAdminUsersQuerySearchMax).optional()
+})
+
+export const ListAdminUsersResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "creditsBalance": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "pagination": zod.object({
+  "page": zod.number(),
+  "pageSize": zod.number(),
+  "total": zod.number(),
+  "totalPages": zod.number()
+})
+})
+
+
+export const listAdminGenerationsQueryPageDefault = 1;
+
+export const listAdminGenerationsQueryPageSizeDefault = 25;
+export const listAdminGenerationsQueryPageSizeMax = 100;
+
+export const listAdminGenerationsQueryStatusMax = 30;
+
+export const listAdminGenerationsQuerySearchMax = 200;
+
+
+
+export const ListAdminGenerationsQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).default(listAdminGenerationsQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(listAdminGenerationsQueryPageSizeMax).default(listAdminGenerationsQueryPageSizeDefault),
+  "status": zod.coerce.string().max(listAdminGenerationsQueryStatusMax).optional(),
+  "kind": zod.enum(['image', 'video', 'music']).optional(),
+  "search": zod.coerce.string().max(listAdminGenerationsQuerySearchMax).optional()
+})
+
+export const ListAdminGenerationsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "ownerId": zod.string(),
+  "ownerName": zod.string(),
+  "projectId": zod.string().nullish(),
+  "kind": zod.string(),
+  "prompt": zod.string(),
+  "status": zod.string(),
+  "creditsCost": zod.string(),
+  "failureCode": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "pagination": zod.object({
+  "page": zod.number(),
+  "pageSize": zod.number(),
+  "total": zod.number(),
+  "totalPages": zod.number()
+})
+})
+
+
+export const listAdminAssetsQueryPageDefault = 1;
+
+export const listAdminAssetsQueryPageSizeDefault = 25;
+export const listAdminAssetsQueryPageSizeMax = 100;
+
+export const listAdminAssetsQueryStatusMax = 30;
+
+
+
+export const ListAdminAssetsQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).default(listAdminAssetsQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(listAdminAssetsQueryPageSizeMax).default(listAdminAssetsQueryPageSizeDefault),
+  "status": zod.coerce.string().max(listAdminAssetsQueryStatusMax).optional(),
+  "kind": zod.enum(['image', 'video', 'audio']).optional()
+})
+
+export const ListAdminAssetsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "ownerId": zod.string(),
+  "ownerName": zod.string(),
+  "originalName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.string(),
+  "kind": zod.string(),
+  "status": zod.string(),
+  "projectId": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "pagination": zod.object({
+  "page": zod.number(),
+  "pageSize": zod.number(),
+  "total": zod.number(),
+  "totalPages": zod.number()
+})
+})
+
+
+export const listAdminProjectsQueryPageDefault = 1;
+
+export const listAdminProjectsQueryPageSizeDefault = 25;
+export const listAdminProjectsQueryPageSizeMax = 100;
+
+export const listAdminProjectsQuerySearchMax = 120;
+
+
+
+export const ListAdminProjectsQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).default(listAdminProjectsQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(listAdminProjectsQueryPageSizeMax).default(listAdminProjectsQueryPageSizeDefault),
+  "search": zod.coerce.string().max(listAdminProjectsQuerySearchMax).optional()
+})
+
+export const ListAdminProjectsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "ownerId": zod.string(),
+  "ownerName": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "pagination": zod.object({
+  "page": zod.number(),
+  "pageSize": zod.number(),
+  "total": zod.number(),
+  "totalPages": zod.number()
+})
+})
+
+
+export const listAdminCreditsQueryPageDefault = 1;
+
+export const listAdminCreditsQueryPageSizeDefault = 25;
+export const listAdminCreditsQueryPageSizeMax = 100;
+
+export const listAdminCreditsQueryReasonMax = 100;
+
+
+
+export const ListAdminCreditsQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).default(listAdminCreditsQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(listAdminCreditsQueryPageSizeMax).default(listAdminCreditsQueryPageSizeDefault),
+  "reason": zod.coerce.string().max(listAdminCreditsQueryReasonMax).optional()
+})
+
+export const ListAdminCreditsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "userId": zod.string(),
+  "userName": zod.string(),
+  "amount": zod.number(),
+  "reason": zod.string(),
+  "referenceId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "pagination": zod.object({
+  "page": zod.number(),
+  "pageSize": zod.number(),
+  "total": zod.number(),
+  "totalPages": zod.number()
+})
+})
+
+
+export const listAdminActivityQueryLimitDefault = 12;
+export const listAdminActivityQueryLimitMax = 50;
+
+
+
+export const ListAdminActivityQueryParams = zod.object({
+  "limit": zod.coerce.number().min(1).max(listAdminActivityQueryLimitMax).default(listAdminActivityQueryLimitDefault)
+})
+
+export const ListAdminActivityResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "detail": zod.string(),
+  "status": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+

@@ -170,3 +170,239 @@ export interface FeedResponse {
   nextCursor?: string | null;
 }
 
+export interface AdminStatusCount {
+  status: string;
+  count: number;
+}
+
+export interface AdminMetricSet {
+  users: number;
+  projects: number;
+  assets: number;
+  generations: number;
+  credits: number;
+  storageBytes: number;
+}
+
+export interface AdminActivity {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  status?: string | null;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  generatedAt: string;
+  health: ReadinessStatus;
+  metrics: AdminMetricSet;
+  generationStatuses: AdminStatusCount[];
+  assetStatuses: AdminStatusCount[];
+  recentActivity: AdminActivity[];
+}
+
+export interface AdminPagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminUser {
+  id: string;
+  displayName: string;
+  creditsBalance: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminUserList {
+  data: AdminUser[];
+  pagination: AdminPagination;
+}
+
+export interface AdminGeneration {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  projectId?: string | null;
+  kind: string;
+  prompt: string;
+  status: string;
+  creditsCost: string;
+  failureCode?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminGenerationList {
+  data: AdminGeneration[];
+  pagination: AdminPagination;
+}
+
+export interface AdminAsset {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  originalName: string;
+  contentType: string;
+  sizeBytes: string;
+  kind: string;
+  status: string;
+  projectId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminAssetList {
+  data: AdminAsset[];
+  pagination: AdminPagination;
+}
+
+export interface AdminProject {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  title: string;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminProjectList {
+  data: AdminProject[];
+  pagination: AdminPagination;
+}
+
+export interface AdminCredit {
+  id: string;
+  userId: string;
+  userName: string;
+  amount: number;
+  reason: string;
+  referenceId?: string | null;
+  createdAt: string;
+}
+
+export interface AdminCreditList {
+  data: AdminCredit[];
+  pagination: AdminPagination;
+}
+
+export interface AdminActivityList {
+  data: AdminActivity[];
+}
+
+export type ListAdminUsersParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 80
+ */
+search?: string;
+};
+
+export type ListAdminGenerationsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 30
+ */
+status?: string;
+kind?: ListAdminGenerationsKind;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type ListAdminGenerationsKind = typeof ListAdminGenerationsKind[keyof typeof ListAdminGenerationsKind];
+
+
+export const ListAdminGenerationsKind = {
+  image: 'image',
+  video: 'video',
+  music: 'music',
+} as const;
+
+export type ListAdminAssetsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 30
+ */
+status?: string;
+kind?: ListAdminAssetsKind;
+};
+
+export type ListAdminAssetsKind = typeof ListAdminAssetsKind[keyof typeof ListAdminAssetsKind];
+
+
+export const ListAdminAssetsKind = {
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+} as const;
+
+export type ListAdminProjectsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
+};
+
+export type ListAdminCreditsParams = {
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 100
+ */
+reason?: string;
+};
+
+export type ListAdminActivityParams = {
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+};
+

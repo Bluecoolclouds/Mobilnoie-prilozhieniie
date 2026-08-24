@@ -20,6 +20,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminActivityList,
+  AdminAssetList,
+  AdminCreditList,
+  AdminGenerationList,
+  AdminOverview,
+  AdminProjectList,
+  AdminUserList,
   Asset,
   AssetList,
   AssetUploadTarget,
@@ -32,6 +39,12 @@ import type {
   GenerationJob,
   GenerationList,
   HealthStatus,
+  ListAdminActivityParams,
+  ListAdminAssetsParams,
+  ListAdminCreditsParams,
+  ListAdminGenerationsParams,
+  ListAdminProjectsParams,
+  ListAdminUsersParams,
   PlaybackUrl,
   Project,
   ProjectList,
@@ -1155,6 +1168,545 @@ export function useGetCreditLedger<TData = Awaited<ReturnType<typeof getCreditLe
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetCreditLedgerQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminOverviewUrl = () => {
+
+
+
+
+  return `/api/admin/overview`
+}
+
+export const getAdminOverview = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminOverview> => {
+
+  return customFetch<AdminOverview>(getGetAdminOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOverviewQueryKey = () => {
+    return [
+    `/api/admin/overview`
+    ] as const;
+    }
+
+
+export const getGetAdminOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOverview>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOverview>>> = ({ signal }) => getAdminOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
+export type GetAdminOverviewQueryError = ErrorType<unknown>
+
+
+
+export function useGetAdminOverview<TData = Awaited<ReturnType<typeof getAdminOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminUsersUrl = (params?: ListAdminUsersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/users?${stringifiedParams}` : `/api/admin/users`
+}
+
+export const listAdminUsers = async (params?: ListAdminUsersParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminUserList> => {
+
+  return customFetch<AdminUserList>(getListAdminUsersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminUsersQueryKey = (params?: ListAdminUsersParams,) => {
+    return [
+    `/api/admin/users`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminUsersQueryOptions = <TData = Awaited<ReturnType<typeof listAdminUsers>>, TError = ErrorType<unknown>>(params?: ListAdminUsersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminUsersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminUsers>>> = ({ signal }) => listAdminUsers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
+export type ListAdminUsersQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminUsers<TData = Awaited<ReturnType<typeof listAdminUsers>>, TError = ErrorType<unknown>>(
+ params?: ListAdminUsersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminUsersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminGenerationsUrl = (params?: ListAdminGenerationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/generations?${stringifiedParams}` : `/api/admin/generations`
+}
+
+export const listAdminGenerations = async (params?: ListAdminGenerationsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminGenerationList> => {
+
+  return customFetch<AdminGenerationList>(getListAdminGenerationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminGenerationsQueryKey = (params?: ListAdminGenerationsParams,) => {
+    return [
+    `/api/admin/generations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminGenerationsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminGenerations>>, TError = ErrorType<unknown>>(params?: ListAdminGenerationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminGenerations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminGenerationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminGenerations>>> = ({ signal }) => listAdminGenerations(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminGenerations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminGenerationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminGenerations>>>
+export type ListAdminGenerationsQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminGenerations<TData = Awaited<ReturnType<typeof listAdminGenerations>>, TError = ErrorType<unknown>>(
+ params?: ListAdminGenerationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminGenerations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminGenerationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminAssetsUrl = (params?: ListAdminAssetsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/assets?${stringifiedParams}` : `/api/admin/assets`
+}
+
+export const listAdminAssets = async (params?: ListAdminAssetsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminAssetList> => {
+
+  return customFetch<AdminAssetList>(getListAdminAssetsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminAssetsQueryKey = (params?: ListAdminAssetsParams,) => {
+    return [
+    `/api/admin/assets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminAssetsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminAssets>>, TError = ErrorType<unknown>>(params?: ListAdminAssetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminAssets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminAssetsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminAssets>>> = ({ signal }) => listAdminAssets(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminAssets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminAssetsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminAssets>>>
+export type ListAdminAssetsQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminAssets<TData = Awaited<ReturnType<typeof listAdminAssets>>, TError = ErrorType<unknown>>(
+ params?: ListAdminAssetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminAssets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminAssetsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminProjectsUrl = (params?: ListAdminProjectsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/projects?${stringifiedParams}` : `/api/admin/projects`
+}
+
+export const listAdminProjects = async (params?: ListAdminProjectsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminProjectList> => {
+
+  return customFetch<AdminProjectList>(getListAdminProjectsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminProjectsQueryKey = (params?: ListAdminProjectsParams,) => {
+    return [
+    `/api/admin/projects`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminProjects>>, TError = ErrorType<unknown>>(params?: ListAdminProjectsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminProjects>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminProjectsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminProjects>>> = ({ signal }) => listAdminProjects(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminProjects>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminProjects>>>
+export type ListAdminProjectsQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminProjects<TData = Awaited<ReturnType<typeof listAdminProjects>>, TError = ErrorType<unknown>>(
+ params?: ListAdminProjectsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminProjects>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminProjectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminCreditsUrl = (params?: ListAdminCreditsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/credits?${stringifiedParams}` : `/api/admin/credits`
+}
+
+export const listAdminCredits = async (params?: ListAdminCreditsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminCreditList> => {
+
+  return customFetch<AdminCreditList>(getListAdminCreditsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminCreditsQueryKey = (params?: ListAdminCreditsParams,) => {
+    return [
+    `/api/admin/credits`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminCreditsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminCredits>>, TError = ErrorType<unknown>>(params?: ListAdminCreditsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminCredits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminCreditsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminCredits>>> = ({ signal }) => listAdminCredits(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminCredits>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminCreditsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminCredits>>>
+export type ListAdminCreditsQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminCredits<TData = Awaited<ReturnType<typeof listAdminCredits>>, TError = ErrorType<unknown>>(
+ params?: ListAdminCreditsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminCredits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminCreditsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAdminActivityUrl = (params?: ListAdminActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/activity?${stringifiedParams}` : `/api/admin/activity`
+}
+
+export const listAdminActivity = async (params?: ListAdminActivityParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminActivityList> => {
+
+  return customFetch<AdminActivityList>(getListAdminActivityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminActivityQueryKey = (params?: ListAdminActivityParams,) => {
+    return [
+    `/api/admin/activity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAdminActivityQueryOptions = <TData = Awaited<ReturnType<typeof listAdminActivity>>, TError = ErrorType<unknown>>(params?: ListAdminActivityParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminActivity>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminActivityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminActivity>>> = ({ signal }) => listAdminActivity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminActivity>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminActivity>>>
+export type ListAdminActivityQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminActivity<TData = Awaited<ReturnType<typeof listAdminActivity>>, TError = ErrorType<unknown>>(
+ params?: ListAdminActivityParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminActivity>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminActivityQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
