@@ -5,10 +5,12 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
+import type { UserPreferences } from './userPreferences';
 
 export interface User {
   id: string;
   displayName: string;
+  preferences: UserPreferences;
   creditsBalance: number;
   createdAt: Date;
 }

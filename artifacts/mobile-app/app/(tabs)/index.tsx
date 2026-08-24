@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useClerk, useUser } from '@clerk/expo';
 import {
   Image,
   ImageBackground,
@@ -19,7 +21,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
+import { getGetCurrentUserQueryKey, useGetCurrentUser, useUpdateCurrentUser } from '@workspace/api-client-react';
 
 type AppScreen = 'feed' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
@@ -205,19 +209,31 @@ function SectionTitle({
 
 export default function MeduhaApp() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { signOut } = useClerk();
+  const { user: clerkUser } = useUser();
+  const { data: account } = useGetCurrentUser();
+  const updateProfile = useUpdateCurrentUser({
+    mutation: {
+      onSuccess: (updated) => queryClient.setQueryData(getGetCurrentUserQueryKey(), updated),
+    },
+  });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<CreationMode>('Фото');
-  const [credits, setCredits] = useState(8);
   const [selectedPreset, setSelectedPreset] = useState(0);
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
   const [notice, setNotice] = useState('');
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const theme = isDark ? colors.dark : colors.light;
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const selected = presets[selectedPreset];
+  const credits = account?.creditsBalance ?? 0;
+  const displayName = account?.displayName ?? clerkUser?.fullName ?? 'Создатель';
 
   const toast = (message: string) => {
     setNotice(message);
@@ -236,9 +252,51 @@ export default function MeduhaApp() {
       toast('Недостаточно кредитов');
       return;
     }
-    setCredits((value) => value - cost);
     setScreen('history');
     toast(`${mode} добавлено в историю`);
+  };
+
+  const saveProfile = (nextName: string) => {
+    const displayNameValue = nextName.trim();
+    if (!displayNameValue) {
+      toast('Укажите имя профиля');
+      return;
+    }
+    updateProfile.mutate({
+      data: {
+        displayName: displayNameValue,
+        preferences: {
+          ...account?.preferences,
+          theme: isDark ? 'dark' : 'light',
+          language: 'ru',
+        },
+      },
+    }, {
+      onSuccess: () => {
+        setProfileEditing(false);
+        toast('Профиль сохранён');
+      },
+      onError: () => toast('Не удалось сохранить профиль'),
+    });
+  };
+
+  const toggleTheme = () => {
+    const nextIsDark = !isDark;
+    setIsDark(nextIsDark);
+    updateProfile.mutate({
+      data: {
+        preferences: {
+          ...account?.preferences,
+          theme: nextIsDark ? 'dark' : 'light',
+          language: 'ru',
+        },
+      },
+    }, { onError: () => toast('Не удалось сохранить настройку') });
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    queryClient.clear();
   };
 
   const content = useMemo(() => {
@@ -280,8 +338,18 @@ export default function MeduhaApp() {
           credits={credits}
           profileTab={profileTab}
           isDark={isDark}
-          onToggleTheme={() => setIsDark((value) => !value)}
+          displayName={displayName}
+          avatarUrl={clerkUser?.imageUrl}
+          editing={profileEditing}
+          settingsOpen={settingsOpen}
+          saving={updateProfile.isPending}
+          onToggleTheme={toggleTheme}
           onProfileTabChange={setProfileTab}
+          onEdit={() => setProfileEditing(true)}
+          onSave={saveProfile}
+          onCancelEdit={() => setProfileEditing(false)}
+          onToggleSettings={() => setSettingsOpen((value) => !value)}
+          onSignOut={handleSignOut}
           onToast={toast}
         />
       );
@@ -293,6 +361,7 @@ export default function MeduhaApp() {
       <StudioScreen
         theme={theme}
         credits={credits}
+        displayName={displayName}
         onOpenSheet={() => setSheetOpen(true)}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
@@ -301,7 +370,7 @@ export default function MeduhaApp() {
         onToast={toast}
       />
     );
-  }, [credits, isDark, mode, profileTab, prompt, screen, selected, selectedPreset, theme]);
+  }, [account?.preferences, clerkUser?.imageUrl, credits, displayName, isDark, mode, profileEditing, profileTab, prompt, screen, selected, selectedPreset, settingsOpen, theme, updateProfile.isPending]);
 
   const showsNav = screen === 'feed' || screen === 'history' || screen === 'studio' || screen === 'profile';
 
@@ -327,6 +396,7 @@ export default function MeduhaApp() {
 function StudioScreen({
   theme,
   credits,
+  displayName,
   onOpenSheet,
   onCreator,
   onPreset,
@@ -336,6 +406,7 @@ function StudioScreen({
 }: {
   theme: Theme;
   credits: number;
+  displayName: string;
   onOpenSheet: () => void;
   onCreator: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
@@ -354,7 +425,7 @@ function StudioScreen({
       <View style={styles.pagePadding}>
         <View style={styles.heroRow}>
           <View style={styles.heroCopy}>
-            <Text style={[styles.greeting, { color: theme.tint }]}>Доброе утро, Мара</Text>
+            <Text style={[styles.greeting, { color: theme.tint }]}>Доброе утро, {displayName}</Text>
             <Text style={[styles.heroTitle, { color: theme.foreground }]}>Создавайте{'\n'}без лишнего.</Text>
             <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Фото, видео, музыка и готовые стили — в одном месте.</Text>
           </View>
@@ -472,19 +543,57 @@ function CreatorScreen({ theme, mode, credits, prompt, onPromptChange, onBack, o
   );
 }
 
-function ProfileScreen({ theme, credits, profileTab, isDark, onToggleTheme, onProfileTabChange, onToast }: { theme: Theme; credits: number; profileTab: 'Все' | 'Проекты' | 'Генерации'; isDark: boolean; onToggleTheme: () => void; onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void; onToast: (message: string) => void }) {
+function ProfileScreen({
+  theme,
+  credits,
+  profileTab,
+  isDark,
+  displayName,
+  avatarUrl,
+  editing,
+  settingsOpen,
+  saving,
+  onToggleTheme,
+  onProfileTabChange,
+  onEdit,
+  onSave,
+  onCancelEdit,
+  onToggleSettings,
+  onSignOut,
+  onToast,
+}: {
+  theme: Theme;
+  credits: number;
+  profileTab: 'Все' | 'Проекты' | 'Генерации';
+  isDark: boolean;
+  displayName: string;
+  avatarUrl?: string;
+  editing: boolean;
+  settingsOpen: boolean;
+  saving: boolean;
+  onToggleTheme: () => void;
+  onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void;
+  onEdit: () => void;
+  onSave: (name: string) => void;
+  onCancelEdit: () => void;
+  onToggleSettings: () => void;
+  onSignOut: () => void;
+  onToast: (message: string) => void;
+}) {
+  const [draftName, setDraftName] = useState(displayName);
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => onToast('Настройки профиля открыты')} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
+    <KeyboardAwareScrollViewCompat showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} bottomOffset={70}>
+      <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={onToggleSettings} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
       <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><View style={[styles.planButton, { backgroundColor: theme.primary }]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
-        <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}><Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" /></LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>Мара Вейл</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>@maravale · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
+        <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}>{editing ? <TextInput value={draftName} onChangeText={setDraftName} style={[styles.profileNameInput, { backgroundColor: theme.elevated, color: theme.foreground, borderColor: theme.border }]} placeholder="Ваше имя" placeholderTextColor={theme.mutedForeground} /> : <Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text>}<Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>Креатор Meduha</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>28,4k </Text>просмотров</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>1,8k </Text>лайков</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['642', 'Подписчики'], ['184', 'Подписки']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
-        <Pressable onPress={() => onToast('Редактор профиля открыт')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>
+        {editing ? <View style={styles.editRow}><Pressable onPress={onCancelEdit} style={[styles.editCancel, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.editCancelText, { color: theme.secondaryForeground }]}>Отмена</Text></Pressable><Pressable disabled={saving} onPress={() => onSave(draftName)} style={[styles.editSave, { backgroundColor: theme.primary, opacity: saving ? 0.6 : 1 }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{saving ? 'Сохраняем…' : 'Сохранить'}</Text></Pressable></View> : <Pressable onPress={() => { setDraftName(displayName); onEdit(); }} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>}
+        {settingsOpen ? <View style={[styles.settingsPanel, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsTitle, { color: theme.foreground }]}>Настройки</Text><View style={styles.settingRow}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Оформление</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{isDark ? 'Тёмная тема' : 'Светлая тема'}</Text></View><Pressable onPress={onToggleTheme} style={[styles.settingAction, { backgroundColor: theme.secondary }]}><Text style={[styles.settingsText, { color: theme.secondaryForeground }]}>Изменить</Text></Pressable></View><View style={styles.settingRow}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Язык</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Русский</Text></View></View><Pressable testID="sign-out" onPress={onSignOut} style={styles.signOut}><Feather name="log-out" size={15} color={theme.tint} /><Text style={[styles.signOutText, { color: theme.tint }]}>Выйти из аккаунта</Text></Pressable></View> : null}
         <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.secondaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <View style={styles.profileGrid}>{artwork.map((item, index) => <View key={item.name} style={styles.profileArtwork}><Art theme={theme} index={index} style={styles.profileArt} /><LinearGradient colors={['transparent', theme.background]} style={styles.profileOverlay} /><Text style={[styles.profileArtworkName, { color: theme.primaryForeground }]}>{profileTab === 'Проекты' ? 'Кампания · ' : ''}{item.name}</Text></View>)}</View>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollViewCompat>
   );
 }
 
@@ -619,7 +728,9 @@ const styles = StyleSheet.create({
   profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26 },
   avatar: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 34 },
   avatarMark: { width: 42, height: 42 },
+  avatarImage: { width: 68, height: 68, borderRadius: 34 },
   profileName: { fontSize: 21, fontFamily: 'Inter_700Bold' },
+  profileNameInput: { minHeight: 38, paddingHorizontal: 9, borderWidth: 1, borderRadius: 10, fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   profileHandle: { marginTop: 4, fontSize: 11, fontFamily: 'Inter_400Regular' },
   profileBio: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_400Regular' },
   metrics: { flexDirection: 'row', gap: 18, marginTop: 18 },
@@ -637,6 +748,16 @@ const styles = StyleSheet.create({
   profileArt: { width: '100%', height: '100%' },
   profileOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
   profileArtworkName: { position: 'absolute', left: 10, right: 10, bottom: 10, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  editRow: { flexDirection: 'row', gap: 9, marginTop: 21 },
+  editCancel: { flex: 0.7, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 16 },
+  editCancelText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  editSave: { flex: 1.3, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  settingsPanel: { marginTop: 20, padding: 15, borderWidth: 1, borderRadius: 18, gap: 14 },
+  settingsTitle: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  settingAction: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
+  signOut: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, paddingTop: 5 },
+  signOutText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
   bottomNav: { position: 'absolute', left: 16, right: 16, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
   navItem: { width: 58, alignItems: 'center', gap: 4 },
   navLabel: { fontSize: 8, fontFamily: 'Inter_600SemiBold' },

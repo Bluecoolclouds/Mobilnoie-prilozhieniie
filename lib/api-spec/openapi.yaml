@@ -31,6 +31,15 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Current user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+    patch:
+      operationId: updateCurrentUser
+      tags: [account]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateUserRequest" } } }
+      responses:
+        "200": { description: Updated current user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
   /projects:
     get:
       operationId: listProjects
@@ -117,12 +126,19 @@ components:
       properties: { status: { type: string }, database: { type: string } }
     User:
       type: object
-      required: [id, displayName, creditsBalance, createdAt]
+      required: [id, displayName, preferences, creditsBalance, createdAt]
       properties:
         id: { type: string }
         displayName: { type: string }
+        preferences: { type: object, additionalProperties: true }
         creditsBalance: { type: number }
         createdAt: { type: string, format: date-time }
+    UpdateUserRequest:
+      type: object
+      minProperties: 1
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        preferences: { type: object, additionalProperties: true }
     Project:
       type: object
       required: [id, title, createdAt]

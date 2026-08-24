@@ -14,11 +14,25 @@ export interface ReadinessStatus {
   database: string;
 }
 
+export type UserPreferences = { [key: string]: unknown };
+
 export interface User {
   id: string;
   displayName: string;
+  preferences: UserPreferences;
   creditsBalance: number;
   createdAt: string;
+}
+
+export type UpdateUserRequestPreferences = { [key: string]: unknown };
+
+export interface UpdateUserRequest {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  displayName?: string;
+  preferences?: UpdateUserRequestPreferences;
 }
 
 export interface Project {

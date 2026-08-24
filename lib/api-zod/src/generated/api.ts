@@ -22,6 +22,25 @@ export const ReadinessCheckResponse = zod.object({
 export const GetCurrentUserResponse = zod.object({
   "id": zod.string(),
   "displayName": zod.string(),
+  "preferences": zod.record(zod.string(), zod.unknown()),
+  "creditsBalance": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const updateCurrentUserBodyDisplayNameMax = 80;
+
+
+
+export const UpdateCurrentUserBody = zod.object({
+  "displayName": zod.string().min(1).max(updateCurrentUserBodyDisplayNameMax).optional(),
+  "preferences": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const UpdateCurrentUserResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "preferences": zod.record(zod.string(), zod.unknown()),
   "creditsBalance": zod.number(),
   "createdAt": zod.coerce.date()
 })

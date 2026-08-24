@@ -20,4 +20,7 @@ export * from './playbackUrl';
 export * from './project';
 export * from './projectList';
 export * from './readinessStatus';
+export * from './updateUserRequest';
+export * from './updateUserRequestPreferences';
 export * from './user';
+export * from './userPreferences';
