@@ -1,0 +1,57 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap");
+
+.promptDesk {
+  --ink: #f5f0e8;
+  --muted: #a9aaa5;
+  --dim: #72756f;
+  --paper: #111312;
+  --panel: #191c19;
+  --line: #30352f;
+  --lime: #d8e783;
+  --coral: #ee796c;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 92% 14%, rgba(216,231,131,.08), transparent 26%),
+    var(--paper);
+  font-family: "DM Sans", sans-serif;
+}
+.promptDesk * { box-sizing: border-box; }
+.promptDeskFrame { width: min(100%, 402px); min-height: 100dvh; margin: 0 auto; position: relative; }
+.promptDeskHeader { height: 67px; padding: 0 17px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+.promptDeskBrand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.03em; }
+.promptDeskMark { width: 29px; height: 29px; border-radius: 10px 10px 10px 3px; background: var(--coral); color: #211b18; display: grid; place-items: center; font-weight: 700; }
+.promptDeskHeaderMeta { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 10px "Space Mono", monospace; text-transform: uppercase; letter-spacing: .06em; }
+.promptDeskStatus { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 4px rgba(216,231,131,.09); }
+.promptDeskMain { padding: 27px 17px 122px; }
+.promptDeskEyebrow { color: var(--dim); font: 10px "Space Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
+.promptDeskTitle { max-width: 315px; margin: 13px 0 0; font-size: 34px; line-height: .98; letter-spacing: -.065em; font-weight: 600; }
+.promptDeskTitle em { color: var(--lime); font-style: normal; }
+.promptDeskIntro { max-width: 300px; margin: 13px 0 25px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.promptDeskLabel { margin: 0 0 10px; color: var(--dim); font: 10px "Space Mono", monospace; text-transform: uppercase; letter-spacing: .09em; }
+.promptDeskChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.promptDeskChoice { padding: 13px 12px; text-align: left; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); background: var(--panel); cursor: pointer; transition: transform .2s ease, border-color .2s ease, color .2s ease; }
+.promptDeskChoice:hover { transform: translateY(-2px); border-color: #5c6852; }
+.promptDeskChoice.active { border-color: var(--lime); color: var(--ink); background: rgba(216,231,131,.08); }
+.promptDeskChoiceIcon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; margin-bottom: 10px; color: var(--lime); background: #283020; }
+.promptDeskChoice strong { display: block; font-size: 13px; font-weight: 600; }
+.promptDeskChoice span { display: block; margin-top: 3px; color: var(--dim); font-size: 11px; }
+.promptDeskChoice.active span { color: #afb88e; }
+.promptDeskReference { display: flex; gap: 10px; align-items: center; margin-top: 21px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: rgba(25,28,25,.72); }
+.promptDeskThumb { width: 45px; height: 45px; border-radius: 10px; object-fit: cover; }
+.promptDeskReferenceText { min-width: 0; flex: 1; }
+.promptDeskReferenceText strong { display: block; font-size: 12px; }
+.promptDeskReferenceText span { display: block; overflow: hidden; margin-top: 3px; color: var(--dim); font: 10px "Space Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
+.promptDeskClear { width: 28px; height: 28px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; }
+.promptDeskComposer { position: absolute; right: 17px; bottom: 20px; left: 17px; padding: 13px 13px 10px; border: 1px solid #454c40; border-radius: 18px; background: #1a1e19; box-shadow: 0 18px 35px rgba(0,0,0,.28); }
+.promptDeskTextarea { width: 100%; min-height: 43px; resize: none; border: 0; outline: 0; color: var(--ink); background: transparent; font: 13px/1.45 "DM Sans", sans-serif; }
+.promptDeskTextarea::placeholder { color: #777b73; }
+.promptDeskComposerBottom { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
+.promptDeskTools { display: flex; gap: 5px; color: var(--dim); }
+.promptDeskTool { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: inherit; background: transparent; cursor: pointer; }
+.promptDeskSend { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 11px; color: #202419; background: var(--lime); cursor: pointer; transition: transform .2s ease; }
+.promptDeskSend:hover { transform: translateY(-2px) rotate(-3deg); }
+.promptDeskHint { color: var(--dim); font: 9px "Space Mono", monospace; }
+@media (min-width: 403px) { .promptDesk { background-color: #171a17; } .promptDeskFrame { box-shadow: 0 0 0 1px #292e29, 0 24px 70px rgba(0,0,0,.3); } }
