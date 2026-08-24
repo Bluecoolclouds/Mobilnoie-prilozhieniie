@@ -3,7 +3,6 @@ import * as AuthSession from 'expo-auth-session';
 import { Feather } from '@expo/vector-icons';
 import { useAuth, useSignUp } from '@clerk/expo';
 import { useSSO } from '@clerk/expo/experimental';
-import { type Href, Link, router } from 'expo-router';
 import {
   ActivityIndicator,
   Image,
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { typography } from '@/constants/typography';
+import { type Href, Link, router, useLocalSearchParams } from 'expo-router';
 
 const theme = colors.dark;
 
@@ -68,6 +68,7 @@ export default function SignUpScreen() {
   const { isSignedIn } = useAuth();
   const { signUp, errors, fetchStatus } = useSignUp();
   const { startSSOFlow } = useSSO();
+  const authParams = useLocalSearchParams<{ returnTo?: string; mode?: string; prompt?: string }>();
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -79,9 +80,23 @@ export default function SignUpScreen() {
 
   if (isSignedIn || signUp.status === 'complete') return null;
 
+  const returnToStudio = () => {
+    const returnTo = firstParam(authParams.returnTo);
+    const mode = firstParam(authParams.mode);
+    const prompt = firstParam(authParams.prompt);
+    router.replace({
+      pathname: '/',
+      params: {
+        ...(returnTo ? { resume: returnTo } : {}),
+        ...(mode ? { mode } : {}),
+        ...(prompt ? { prompt } : {}),
+      },
+    });
+  };
+
   const finish = async () => {
     await signUp.finalize();
-    router.replace('/');
+    returnToStudio();
   };
 
   const handleSubmit = async () => {
@@ -125,7 +140,9 @@ export default function SignUpScreen() {
         strategy: 'oauth_google',
         redirectUrl: AuthSession.makeRedirectUri({ scheme: 'meduha' }),
       });
-      if (createdSessionId) router.replace('/');
+      if (createdSessionId) {
+        returnToStudio();
+      }
       else setFormError('Google попросил дополнительные данные. Вернитесь и попробуйте снова.');
     } catch {
       setFormError('Не удалось зарегистрироваться через Google. Попробуйте ещё раз.');
@@ -186,8 +203,23 @@ export default function SignUpScreen() {
             <View nativeID="clerk-captcha" />
           </>
         )}
-        <View style={styles.footer}><Text style={styles.footerText}>Уже есть аккаунт?</Text><Link href={"/(auth)/sign-in" as Href} asChild><Pressable><Text style={styles.link}>Войти</Text></Pressable></Link></View>
+        <View style={styles.footer}><Text style={styles.footerText}>Уже есть аккаунт?</Text><Link href={{ pathname: '/(auth)/sign-in', params: authRouteParams(authParams) } as Href} asChild><Pressable><Text style={styles.link}>Войти</Text></Pressable></Link></View>
       </KeyboardAwareScrollViewCompat>
     </View>
   );
+}
+
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function authRouteParams(params: { returnTo?: string | string[]; mode?: string | string[]; prompt?: string | string[] }) {
+  const returnTo = firstParam(params.returnTo);
+  const mode = firstParam(params.mode);
+  const prompt = firstParam(params.prompt);
+  return {
+    ...(returnTo ? { returnTo } : {}),
+    ...(mode ? { mode } : {}),
+    ...(prompt ? { prompt } : {}),
+  };
 }

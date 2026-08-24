@@ -3,7 +3,6 @@ import * as AuthSession from 'expo-auth-session';
 import { Feather } from '@expo/vector-icons';
 import { useSignIn } from '@clerk/expo';
 import { useSSO } from '@clerk/expo/experimental';
-import { type Href, Link, router } from 'expo-router';
 import {
   ActivityIndicator,
   Image,
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { typography } from '@/constants/typography';
+import { type Href, Link, router, useLocalSearchParams } from 'expo-router';
 
 const theme = colors.dark;
 
@@ -24,6 +24,7 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { signIn, errors, fetchStatus } = useSignIn();
   const { startSSOFlow } = useSSO();
+  const authParams = useLocalSearchParams<{ returnTo?: string; mode?: string; prompt?: string }>();
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -31,10 +32,24 @@ export default function SignInScreen() {
   const [formError, setFormError] = useState('');
   const isBusy = fetchStatus === 'fetching';
 
+  const returnToStudio = useCallback(() => {
+    const returnTo = firstParam(authParams.returnTo);
+    const mode = firstParam(authParams.mode);
+    const prompt = firstParam(authParams.prompt);
+    router.replace({
+      pathname: '/',
+      params: {
+        ...(returnTo ? { resume: returnTo } : {}),
+        ...(mode ? { mode } : {}),
+        ...(prompt ? { prompt } : {}),
+      },
+    });
+  }, [authParams.mode, authParams.prompt, authParams.returnTo]);
+
   const finish = useCallback(async () => {
     await signIn.finalize();
-    router.replace('/');
-  }, [signIn]);
+    returnToStudio();
+  }, [returnToStudio, signIn]);
 
   const handleSubmit = async () => {
     if (!emailAddress.trim() || !password) return;
@@ -97,7 +112,7 @@ export default function SignInScreen() {
         redirectUrl: AuthSession.makeRedirectUri({ scheme: 'meduha' }),
       });
       if (createdSessionId) {
-        router.replace('/');
+        returnToStudio();
       } else {
         setFormError('Google попросил дополнительные данные. Вернитесь и попробуйте снова.');
       }
@@ -228,7 +243,7 @@ export default function SignInScreen() {
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Нет аккаунта?</Text>
-          <Link href={"/(auth)/sign-up" as Href} asChild>
+          <Link href={{ pathname: '/(auth)/sign-up', params: authRouteParams(authParams) } as Href} asChild>
             <Pressable><Text style={styles.link}>Зарегистрироваться</Text></Pressable>
           </Link>
         </View>
@@ -280,4 +295,19 @@ function safeErrorMessage(error: unknown, fallback: string) {
     return 'Слишком много попыток. Попробуйте ещё раз немного позже.';
   }
   return fallback;
+}
+
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function authRouteParams(params: { returnTo?: string | string[]; mode?: string | string[]; prompt?: string | string[] }) {
+  const returnTo = firstParam(params.returnTo);
+  const mode = firstParam(params.mode);
+  const prompt = firstParam(params.prompt);
+  return {
+    ...(returnTo ? { returnTo } : {}),
+    ...(mode ? { mode } : {}),
+    ...(prompt ? { prompt } : {}),
+  };
 }

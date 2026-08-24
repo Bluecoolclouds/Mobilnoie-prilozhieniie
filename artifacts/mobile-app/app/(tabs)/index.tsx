@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -23,7 +23,7 @@ import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import { typography } from '@/constants/typography';
@@ -53,6 +53,9 @@ type AppScreen = 'feed' | 'history' | 'studio' | 'profile' | 'campaign' | 'prese
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
 
+type CreationIntent =
+  | { target: 'quick' }
+  | { target: 'creator'; mode: CreationMode; prompt?: string };
 const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/preset-upload.webp'),
   require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
@@ -81,6 +84,8 @@ const presets = [
 ];
 
 const HIGGSFIELD_PRICING_URL = 'https://higgsfield.ai/pricing';
+
+const STARTING_CREDITS = 8;
 const pricingPlans = [
   { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых AI-креаторов', accent: false },
   { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', accent: true },
@@ -298,6 +303,8 @@ function AuthenticatedMeduhaApp() {
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
   const [projectTitle, setProjectTitle] = useState('Новая работа');
   const [notice, setNotice] = useState('');
+  const [authGateOpen, setAuthGateOpen] = useState(false);
+  const [authIntent, setAuthIntent] = useState<CreationIntent | null>(null);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
@@ -311,18 +318,26 @@ function AuthenticatedMeduhaApp() {
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const selected = presets[selectedPreset];
+  const resumeParams = useLocalSearchParams<{
+    resume?: string;
+    mode?: string;
+    prompt?: string;
+  }>();
+  const handledResume = useRef<string | null>(null);
 
   const toast = (message: string) => {
     setNotice(message);
     setTimeout(() => setNotice(''), 1800);
   };
 
-  const openCreator = (nextMode: CreationMode) => {
+  const openCreator = (nextMode: CreationMode, nextPrompt?: string) => {
+    setMode(nextMode);
+    if (nextPrompt) setPrompt(nextPrompt);
     if (!isSignedIn) {
-      router.push('/(auth)/sign-in');
+      setAuthIntent({ target: 'creator', mode: nextMode, prompt: nextPrompt });
+      setAuthGateOpen(true);
       return;
     }
-    setMode(nextMode);
     setSheetOpen(false);
     setScreen('creator');
   };
@@ -331,12 +346,13 @@ function AuthenticatedMeduhaApp() {
     setIsDark((value) => !value);
   };
 
-  const requireAuthForAction = (action: () => void) => {
+  const openQuickCreate = () => {
     if (!isSignedIn) {
-      router.push('/(auth)/sign-in');
+      setAuthIntent({ target: 'quick' });
+      setAuthGateOpen(true);
       return;
     }
-    action();
+    setSheetOpen(true);
   };
 
   useEffect(() => {
@@ -345,14 +361,50 @@ function AuthenticatedMeduhaApp() {
     }
   }, [assetsQuery.refetch, screen]);
 
+  useEffect(() => {
+    if (!resumeParams.resume) {
+      handledResume.current = null;
+      return;
+    }
+    if (!isSignedIn) return;
+    const resumeKey = `${resumeParams.resume}:${resumeParams.mode ?? ''}:${resumeParams.prompt ?? ''}`;
+    if (handledResume.current === resumeKey) return;
+    handledResume.current = resumeKey;
+    setAuthGateOpen(false);
+    setAuthIntent(null);
+    if (resumeParams.resume === 'quick') {
+      setSheetOpen(true);
+    } else {
+      const nextMode = resumeParams.mode;
+      if (nextMode === 'Фото' || nextMode === 'Видео' || nextMode === 'Музыка') {
+        setMode(nextMode);
+      }
+      if (typeof resumeParams.prompt === 'string' && resumeParams.prompt) {
+        setPrompt(resumeParams.prompt);
+      }
+      setSheetOpen(false);
+      setScreen('creator');
+    }
+    router.setParams({ resume: undefined, mode: undefined, prompt: undefined });
+  }, [isSignedIn, resumeParams.mode, resumeParams.prompt, resumeParams.resume]);
+
+  const continueWithAuth = (path: '/(auth)/sign-in' | '/(auth)/sign-up') => {
+    const params = authIntent?.target === 'creator'
+      ? { returnTo: 'creator', mode: authIntent.mode, prompt: authIntent.prompt }
+      : { returnTo: 'quick' };
+    setAuthGateOpen(false);
+    router.push({ pathname: path, params });
+  };
+
   const generate = async () => {
     if (!isSignedIn) {
-      router.push('/(auth)/sign-in');
+      setAuthIntent({ target: 'creator', mode, prompt });
+      setAuthGateOpen(true);
       return;
     }
     const cost = mode === 'Фото' ? 2 : 3;
     if (credits < cost) {
-      toast('Недостаточно кредитов');
+      setPricingOpen(true);
       return;
     }
     if (!prompt.trim() || createGenerationMutation.isPending) return;
@@ -377,7 +429,8 @@ function AuthenticatedMeduhaApp() {
       const status = typeof error === 'object' && error !== null && 'status' in error
         ? (error as { status?: number }).status
         : undefined;
-      toast(status === 402 ? 'Недостаточно кредитов' : 'Не удалось запустить генерацию');
+      if (status === 402) setPricingOpen(true);
+      else toast('Не удалось запустить генерацию');
     }
   };
 
@@ -429,7 +482,7 @@ function AuthenticatedMeduhaApp() {
           preset={selected}
           image={presetImages[selectedPreset % presetImages.length]}
           onBack={() => setScreen('studio')}
-          onCreate={() => openCreator('Видео')}
+          onCreate={() => openCreator('Видео', selected.prompt)}
         />
       );
     }
@@ -479,6 +532,7 @@ function AuthenticatedMeduhaApp() {
           items={feedQuery.data?.data ?? []}
           loading={feedQuery.isLoading}
           onOpenMedia={openSignedMedia}
+          onCreate={openCreator}
           onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         />
       );
@@ -486,8 +540,9 @@ function AuthenticatedMeduhaApp() {
     return (
       <StudioScreen
         theme={theme}
+        isSignedIn={Boolean(isSignedIn)}
         credits={credits}
-        onOpenSheet={() => requireAuthForAction(() => setSheetOpen(true))}
+        onOpenSheet={openQuickCreate}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         onCampaign={() => setScreen('campaign')}
@@ -530,21 +585,29 @@ function AuthenticatedMeduhaApp() {
           bottom={webBottomInset}
            onNavigate={(next) => {
              if (next === 'profile' && !isSignedIn) {
-               router.push('/(auth)/sign-in');
+                router.push('/(auth)/sign-in');
                return;
              }
              setScreen(next);
            }}
-           onCreate={() => requireAuthForAction(() => setSheetOpen(true))}
+            onCreate={openQuickCreate}
         />
       ) : null}
       {notice ? <View style={[styles.toast, { bottom: webBottomInset + 92, backgroundColor: theme.secondaryForeground }]}><Text style={[styles.toastText, { color: theme.primaryForeground }]}>{notice}</Text></View> : null}
+      <AuthFirstSheet
+        theme={theme}
+        visible={authGateOpen}
+        onClose={() => setAuthGateOpen(false)}
+        onSignUp={() => continueWithAuth('/(auth)/sign-up')}
+        onSignIn={() => continueWithAuth('/(auth)/sign-in')}
+      />
       <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
       <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
       <PricingSheet
         theme={theme}
         visible={pricingOpen}
         onClose={() => setPricingOpen(false)}
+        reason={`Для этой генерации нужно ${mode === 'Фото' ? 2 : 3} кредита, а доступно ${credits}.`}
         onOpenWebsite={async () => {
           setPricingOpen(false);
           try {
@@ -560,6 +623,7 @@ function AuthenticatedMeduhaApp() {
 
 function StudioScreen({
   theme,
+  isSignedIn,
   credits,
   onOpenSheet,
   onCreator,
@@ -569,6 +633,7 @@ function StudioScreen({
   onToast,
 }: {
   theme: Theme;
+  isSignedIn: boolean;
   credits: number;
   onOpenSheet: () => void;
   onCreator: (mode: CreationMode) => void;
@@ -593,8 +658,12 @@ function StudioScreen({
             <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Фото, видео, музыка и готовые стили — в одном месте.</Text>
           </View>
           <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>Бесплатный план</Text>
-            <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+            <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>{isSignedIn ? 'Бесплатный план' : 'Гостевой просмотр'}</Text>
+            {isSignedIn ? (
+              <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+            ) : (
+              <Text style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> после регистрации</Text></Text>
+            )}
           </View>
         </View>
         <SectionTitle theme={theme} title="В студии" action="Быстрая генерация  ›" onPress={onOpenSheet} />
@@ -652,12 +721,14 @@ function FeedScreen({
   items,
   loading,
   onOpenMedia,
+  onCreate,
   onPreset,
 }: {
   theme: Theme;
   items: GenerationJob[];
   loading: boolean;
   onOpenMedia: (url: string) => void;
+  onCreate: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
 }) {
   return (
@@ -672,7 +743,7 @@ function FeedScreen({
           </View>
         </View>
         <SectionTitle theme={theme} title="Что создаём?" caption="Идея, кадр или настроение." />
-        <View style={styles.feedCreateGrid}>{['Фото', 'Видео', 'Музыка'].map((name, index) => <View key={name} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></View>)}</View>
+        <View style={styles.feedCreateGrid}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => <Pressable key={name} testID={`feed-create-${name}`} onPress={() => onCreate(name)} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title="Ваши работы" caption="Личная лента из сервера." />
         {loading ? (
           <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Обновляем ленту…</Text></View>
@@ -851,7 +922,7 @@ function ProfileScreen({
   return (
     <KeyboardAwareScrollViewCompat showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} bottomOffset={70}>
       <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => setSettingsOpen((value) => !value)} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
-      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><Pressable testID="open-pricing" accessibilityRole="button" onPress={onOpenPricing} style={({ pressed }) => [styles.planButton, { backgroundColor: theme.primary }, pressed && styles.pressed]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></Pressable><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
+      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из {STARTING_CREDITS} стартовых кредитов</Text></View><Pressable testID="open-pricing" accessibilityRole="button" onPress={onOpenPricing} style={({ pressed }) => [styles.planButton, { backgroundColor: theme.primary }, pressed && styles.pressed]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></Pressable><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${Math.min(credits, STARTING_CREDITS) / STARTING_CREDITS * 100}%` }]} /></View></View>
         <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>{handle} · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{projects.length} </Text>проектов</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{generations.length} </Text>генераций</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
@@ -899,27 +970,69 @@ function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme;
   return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => <Pressable key={item.name} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><Feather name="chevron-right" size={17} color={theme.tint} /></Pressable>)}</Pressable></Pressable></Modal>;
 }
 
+function AuthFirstSheet({
+  theme,
+  visible,
+  onClose,
+  onSignUp,
+  onSignIn,
+}: {
+  theme: Theme;
+  visible: boolean;
+  onClose: () => void;
+  onSignUp: () => void;
+  onSignIn: () => void;
+}) {
+  return (
+    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+      <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
+        <Pressable testID="auth-first-sheet" accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={[styles.authFirstSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.input }]} />
+          <Pressable testID="close-auth-first" accessibilityLabel="Закрыть предложение регистрации" onPress={onClose} style={styles.authFirstClose}>
+            <Feather name="x" size={19} color={theme.foreground} />
+          </Pressable>
+          <View style={[styles.authFirstIcon, { backgroundColor: theme.accent }]}>
+            <Feather name="star" size={21} color={theme.tint} />
+          </View>
+          <Text style={[styles.greeting, { color: theme.tint }]}>ВАША ПЕРВАЯ РАБОТА</Text>
+          <Text style={[styles.authFirstTitle, { color: theme.foreground }]}>Сначала создадим бесплатный аккаунт</Text>
+          <Text style={[styles.authFirstText, { color: theme.mutedForeground }]}>Он сохранит вашу идею и откроет {STARTING_CREDITS} стартовых кредитов для первых генераций.</Text>
+          <Pressable testID="auth-first-sign-up" accessibilityRole="button" onPress={onSignUp} style={[styles.authFirstPrimary, { backgroundColor: theme.primary }]}>
+            <Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Зарегистрироваться</Text>
+            <Feather name="arrow-right" size={16} color={theme.primaryForeground} />
+          </Pressable>
+          <Pressable testID="auth-first-sign-in" accessibilityRole="button" onPress={onSignIn} style={[styles.authFirstSecondary, { backgroundColor: theme.secondary, borderColor: theme.border }]}>
+            <Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Войти</Text>
+          </Pressable>
+          <Text style={[styles.authFirstFinePrint, { color: theme.mutedForeground }]}>Без оплаты и выбора тарифа на этом шаге.</Text>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
 function PricingSheet({
   theme,
   visible,
   onClose,
+  reason,
   onOpenWebsite,
 }: {
   theme: Theme;
   visible: boolean;
   onClose: () => void;
+  reason: string;
   onOpenWebsite: () => void;
 }) {
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
       <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
-        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.pricingSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+        <Pressable testID="pricing-sheet" accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={[styles.pricingSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
           <View style={[styles.sheetHandle, { backgroundColor: theme.input }]} />
           <View style={styles.pricingHeader}>
             <View style={styles.flexOne}>
               <Text style={[styles.greeting, { color: theme.tint }]}>ТАРИФЫ</Text>
               <Text style={[styles.sheetTitle, { color: theme.foreground }]}>Больше возможностей</Text>
-              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>Выберите план Higgsfield для новых кредитов и лимитов.</Text>
+              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>{reason} Выберите план Higgsfield для новых кредитов и лимитов.</Text>
             </View>
             <Pressable testID="close-pricing" accessibilityLabel="Закрыть тарифы" onPress={onClose} style={styles.pricingClose}>
               <Feather name="x" size={20} color={theme.foreground} />
@@ -993,7 +1106,7 @@ function DeleteAssetSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const mainStyles = StyleSheet.create({
   app: { flex: 1 },
   content: { flex: 1 },
   videoContainer: { overflow: 'hidden' },
@@ -1179,3 +1292,199 @@ const styles = StyleSheet.create({
   confirmCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   confirmDelete: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });
+const taskStyles = StyleSheet.create({
+  app: { flex: 1 },
+  content: { flex: 1 },
+  videoContainer: { overflow: 'hidden' },
+  scrollContent: { paddingBottom: 130 },
+  pagePadding: { paddingHorizontal: 20 },
+  header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
+  headerButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
+  headerTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 8, gap: 12 },
+  heroCopy: { flex: 1, maxWidth: 230 },
+  greeting: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  heroTitle: { marginTop: 9, fontSize: 31, lineHeight: 33, letterSpacing: -1.2, fontFamily: 'Inter_700Bold' },
+  heroBody: { marginTop: 9, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  creditCard: { marginTop: 2, minWidth: 100, paddingHorizontal: 10, paddingVertical: 10, borderWidth: 1, borderRadius: 17, alignItems: 'flex-end' },
+  creditLabel: { fontSize: 8, fontFamily: 'Inter_400Regular' },
+  creditValue: { marginTop: 4, fontSize: 18, fontFamily: 'Inter_700Bold' },
+  guestCreditValue: { marginTop: 5, fontSize: 15, fontFamily: 'Inter_700Bold' },
+  creditUnit: { fontSize: 8, fontFamily: 'Inter_400Regular' },
+  sectionHeader: { marginTop: 25, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  sectionTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  sectionCaption: { marginTop: 4, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  sectionAction: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  creationGrid: { flexDirection: 'row', gap: 8 },
+  creationCard: { flex: 1, minHeight: 108, padding: 12, borderWidth: 1, borderRadius: 17, justifyContent: 'space-between' },
+  cardTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  cardDetail: { marginTop: 4, fontSize: 9, lineHeight: 13, fontFamily: 'Inter_400Regular' },
+  badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: 8, fontFamily: 'Inter_600SemiBold' },
+  templateMosaic: { flexDirection: 'row', gap: 8 },
+  templateColumn: { flex: 1, gap: 8 },
+  templateCarouselContent: { gap: 8, paddingRight: 20 },
+  mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
+  mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
+  mosaicName: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  mosaicMeta: { marginTop: 3, fontSize: 8, fontFamily: 'Inter_500Medium' },
+  campaignCard: { marginTop: 24, padding: 15, borderRadius: 20, borderWidth: 1 },
+  campaignTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  eyebrow: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  campaignTitle: { marginTop: 4, fontSize: 17, lineHeight: 21, fontFamily: 'Inter_600SemiBold' },
+  campaignDetail: { marginTop: 5, fontSize: 10, lineHeight: 15, fontFamily: 'Inter_400Regular' },
+  roundIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  progressTrack: { marginTop: 15, height: 6, overflow: 'hidden', borderRadius: 6 },
+  progressValue: { width: '58%', height: '100%', borderRadius: 6 },
+  latestCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderWidth: 1, borderRadius: 16 },
+  latestArt: { width: 56, height: 56, borderRadius: 12 },
+  flexOne: { flex: 1 },
+  artwork: { overflow: 'hidden', justifyContent: 'flex-end' },
+  mediaArtwork: { overflow: 'hidden', backgroundColor: colors.dark.card },
+  artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
+  artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
+  mediaTypeIcon: { position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.36)' },
+  featuredCard: { overflow: 'hidden', borderRadius: 19 },
+  featuredVisual: { position: 'relative', height: 210, overflow: 'hidden', justifyContent: 'flex-end' },
+  featuredCopy: { padding: 16 },
+  featuredEyebrow: { fontSize: 9, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
+  featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
+  feedCreateGrid: { flexDirection: 'row', gap: 7 },
+  feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
+  feedWorkList: { marginTop: 2, gap: 9 },
+  feedWorkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, borderRadius: 15, borderWidth: 1 },
+  feedWorkArt: { width: 58, height: 58, borderRadius: 11 },
+  screenTitle: { marginTop: 10, fontSize: 27, lineHeight: 31, letterSpacing: -1, fontFamily: 'Inter_700Bold' },
+  screenSubtitle: { marginTop: 8, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  historyList: { marginTop: 24, gap: 10 },
+  historyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderRadius: 17, borderWidth: 1 },
+  historyArt: { width: 62, height: 62, borderRadius: 12 },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  stateCard: { alignItems: 'center', marginTop: 24, padding: 22, borderRadius: 17, borderWidth: 1 },
+  compactStateCard: { alignItems: 'center', gap: 6, marginTop: 2, padding: 17, borderRadius: 15, borderWidth: 1 },
+  stateTitle: { marginTop: 10, fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' },
+  stateText: { marginTop: 7, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
+  tabRow: { marginTop: 22, gap: 8, paddingBottom: 17 },
+  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, borderWidth: 1 },
+  pillText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  storyRow: { marginTop: 11, gap: 11 },
+  story: { width: 103 },
+  storyArt: { height: 130, borderRadius: 17 },
+  storyName: { marginTop: 7, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  reviewCard: { marginTop: 23, padding: 16, borderRadius: 20, borderWidth: 1 },
+  secondaryButton: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
+  secondaryButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  detailVisual: { position: 'relative', height: 448, marginTop: 22, overflow: 'hidden', borderRadius: 23 },
+  detailBadge: { position: 'absolute', top: 12, left: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, fontSize: 9, fontFamily: 'Inter_600SemiBold' },
+  uploadCard: { flexDirection: 'row', gap: 12, padding: 11, alignItems: 'center', borderRadius: 16, borderWidth: 1 },
+  uploadThumb: { width: 74, height: 74, overflow: 'hidden', borderRadius: 12 },
+  uploadImage: { borderRadius: 12 },
+  promptCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
+  promptText: { fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  modeRow: { flexDirection: 'row', gap: 8, marginTop: 23 },
+  modeButton: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, borderWidth: 1 },
+  modeButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  optionRow: { flexDirection: 'row', gap: 8 },
+  option: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  optionText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: 12, fontFamily: 'Inter_400Regular' },
+  textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  creditNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 13, borderWidth: 1 },
+  creditNoticeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  primaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 21, borderRadius: 16 },
+  primaryButtonText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  profileHeader: { height: 64, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  profileActions: { flexDirection: 'row', gap: 8 },
+  settingsButton: { paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1 },
+  settingsText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  planCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
+  planButton: { position: 'absolute', right: 14, top: 14, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 },
+  planButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  planTrack: { height: 6, marginTop: 13, overflow: 'hidden', borderRadius: 6 },
+  planValue: { height: '100%', borderRadius: 6 },
+  profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26 },
+  avatar: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 34 },
+  avatarMark: { width: 42, height: 42 },
+  avatarImage: { width: 68, height: 68, borderRadius: 34 },
+  profileName: { fontSize: 21, fontFamily: 'Inter_700Bold' },
+  profileNameInput: { minHeight: 38, paddingHorizontal: 9, borderWidth: 1, borderRadius: 10, fontSize: 17, fontFamily: 'Inter_600SemiBold' },
+  profileHandle: { marginTop: 4, fontSize: 11, fontFamily: 'Inter_400Regular' },
+  profileBio: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  metrics: { flexDirection: 'row', gap: 18, marginTop: 18 },
+  metric: { fontSize: 10, fontFamily: 'Inter_400Regular' },
+  metricNumber: { fontSize: 14, fontFamily: 'Inter_700Bold' },
+  statRow: { flexDirection: 'row', gap: 1, marginTop: 19, overflow: 'hidden', borderRadius: 14 },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  statValue: { fontSize: 14, fontFamily: 'Inter_700Bold' },
+  statLabel: { marginTop: 4, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  profileTabs: { flexDirection: 'row', gap: 3, marginTop: 23, padding: 4, borderRadius: 14, borderWidth: 1 },
+  profileTab: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 10 },
+  profileTabText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  profileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 },
+  profileArtwork: { position: 'relative', width: '48.9%', height: 160, overflow: 'hidden', borderRadius: 13 },
+  profileArt: { width: '100%', height: '100%' },
+  profileOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  profileArtworkName: { position: 'absolute', left: 10, right: 10, bottom: 10, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  editRow: { flexDirection: 'row', gap: 9, marginTop: 21 },
+  editCancel: { flex: 0.7, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 16 },
+  editCancelText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  editSave: { flex: 1.3, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  settingsPanel: { marginTop: 20, padding: 15, borderWidth: 1, borderRadius: 18, gap: 14 },
+  settingsTitle: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  settingAction: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
+  ledgerCard: { overflow: 'hidden', borderWidth: 1, borderRadius: 15 },
+  ledgerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+  ledgerAmount: { fontSize: 13, fontFamily: 'Inter_700Bold' },
+  assetList: { gap: 8 },
+  assetCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderWidth: 1, borderRadius: 15 },
+  assetIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  deleteAssetButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
+  signOutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 13, borderRadius: 14, borderWidth: 1 },
+  signOutText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  bottomNav: { position: 'absolute', left: 16, right: 16, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
+  navItem: { width: 58, alignItems: 'center', gap: 4 },
+  navLabel: { fontSize: 8, fontFamily: 'Inter_600SemiBold' },
+  plusButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
+  toast: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 15, paddingVertical: 10, borderRadius: 20 },
+  toastText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  authFirstSheet: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  authFirstClose: { position: 'absolute', right: 16, top: 14, width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  authFirstIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 15 },
+  authFirstTitle: { maxWidth: 300, marginTop: 9, fontSize: 25, lineHeight: 30, letterSpacing: -0.8, fontFamily: 'Inter_700Bold' },
+  authFirstText: { marginTop: 9, maxWidth: 315, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  authFirstPrimary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 51, marginTop: 22, borderRadius: 16 },
+  authFirstSecondary: { alignItems: 'center', justifyContent: 'center', minHeight: 49, marginTop: 9, borderWidth: 1, borderRadius: 16 },
+  authFirstFinePrint: { alignSelf: 'center', marginTop: 13, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  pricingSheet: { maxHeight: '88%', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  confirmSheet: { marginHorizontal: 20, padding: 20, borderRadius: 24, borderWidth: 1 },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
+  sheetHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 17, marginBottom: 14 },
+  sheetTitle: { marginTop: 4, fontSize: 24, letterSpacing: -0.8, fontFamily: 'Inter_700Bold' },
+  pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
+  pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  pricingList: { gap: 9, paddingTop: 17 },
+  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
+  pricingPlanName: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  pricingPlanDetail: { marginTop: 3, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  pricingCredits: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  pricingPriceBlock: { alignItems: 'flex-end' },
+  pricingDiscount: { marginBottom: 3, fontSize: 9, fontFamily: 'Inter_700Bold' },
+  pricingPrice: { fontSize: 19, fontFamily: 'Inter_700Bold' },
+  pricingPeriod: { marginTop: 2, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  pricingFootnote: { marginTop: 4, fontSize: 9, lineHeight: 14, fontFamily: 'Inter_400Regular' },
+  pricingWebsiteButton: { minHeight: 49, marginTop: 5, marginBottom: 4, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pressed: { opacity: 0.82 },
+  sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
+  sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  confirmIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 14 },
+  confirmTitle: { marginTop: 15, fontSize: 19, fontFamily: 'Inter_700Bold' },
+  confirmText: { marginTop: 8, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  confirmActions: { flexDirection: 'row', gap: 9, marginTop: 21 },
+  confirmCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  confirmDelete: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+});
+const styles = { ...taskStyles, ...mainStyles };
