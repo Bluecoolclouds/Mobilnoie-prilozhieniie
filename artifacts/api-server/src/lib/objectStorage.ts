@@ -66,6 +66,10 @@ function getPrivateFile(objectPath: string) {
   return objectStorageClient.bucket(bucketName).file(objectName);
 }
 
+export async function deleteObject(objectPath: string) {
+  await getPrivateFile(objectPath).delete({ ignoreNotFound: true });
+}
+
 export async function verifyUploadedObject(
   objectPath: string,
   expected: { contentType: string; maxBytes: number },

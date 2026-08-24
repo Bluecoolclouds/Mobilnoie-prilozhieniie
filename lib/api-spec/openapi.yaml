@@ -67,6 +67,13 @@ paths:
         content: { application/json: { schema: { $ref: "#/components/schemas/CreateAssetUploadRequest" } } }
       responses:
         "201": { description: Upload target, content: { application/json: { schema: { $ref: "#/components/schemas/AssetUploadTarget" } } } }
+  /assets:
+    get:
+      operationId: listAssets
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: User source media assets, content: { application/json: { schema: { $ref: "#/components/schemas/AssetList" } } } }
   /assets/{assetId}/confirm:
     post:
       operationId: confirmAssetUpload
@@ -83,6 +90,14 @@ paths:
       parameters: [{ $ref: "#/components/parameters/AssetId" }]
       responses:
         "200": { description: Temporary playback URL, content: { application/json: { schema: { $ref: "#/components/schemas/PlaybackUrl" } } } }
+  /assets/{assetId}:
+    delete:
+      operationId: deleteAsset
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/AssetId" }]
+      responses:
+        "204": { description: Asset deleted }
   /generations:
     get:
       operationId: listGenerations
@@ -119,6 +134,13 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Credit ledger, content: { application/json: { schema: { $ref: "#/components/schemas/CreditLedgerList" } } } }
+  /credits:
+    get:
+      operationId: getCreditLedger
+      tags: [credits]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Credit balance and ledger, content: { application/json: { schema: { $ref: "#/components/schemas/CreditLedgerResponse" } } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -166,12 +188,21 @@ components:
       properties: { title: { type: string, minLength: 1, maxLength: 120 }, description: { type: string, maxLength: 1000 } }
     Asset:
       type: object
-      required: [id, objectPath, contentType, status]
+      required: [id, objectPath, contentType, originalName, sizeBytes, kind, status, createdAt]
       properties:
         id: { type: string }
         objectPath: { type: string }
         contentType: { type: string }
+        originalName: { type: string }
+        sizeBytes: { type: string }
+        kind: { type: string }
+        projectId: { type: string, nullable: true }
         status: { type: string }
+        createdAt: { type: string, format: date-time }
+    AssetList:
+      type: object
+      required: [data]
+      properties: { data: { type: array, items: { $ref: "#/components/schemas/Asset" } } }
     CreateAssetUploadRequest:
       type: object
       required: [name, size, contentType]
@@ -193,6 +224,7 @@ components:
       required: [kind, prompt]
       properties:
         projectId: { type: string }
+        project: { $ref: "#/components/schemas/CreateProjectRequest" }
         sourceAssetId: { type: string }
         kind: { type: string, enum: [image, video, music] }
         prompt: { type: string, minLength: 3, maxLength: 2000 }
@@ -239,6 +271,21 @@ components:
       type: object
       required: [data]
       properties: { data: { type: array, items: { $ref: "#/components/schemas/CreditLedgerEntry" } } }
+    CreditEntry:
+      type: object
+      required: [id, amount, reason, createdAt]
+      properties:
+        id: { type: string }
+        amount: { type: number }
+        reason: { type: string }
+        referenceId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreditLedgerResponse:
+      type: object
+      required: [balance, data]
+      properties:
+        balance: { type: number }
+        data: { type: array, items: { $ref: "#/components/schemas/CreditEntry" } }
     FeedResponse:
       type: object
       required: [data]

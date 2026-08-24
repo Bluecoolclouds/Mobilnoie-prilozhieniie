@@ -90,9 +90,29 @@ export const CreateAssetUploadResponse = zod.object({
   "id": zod.string(),
   "objectPath": zod.string(),
   "contentType": zod.string(),
-  "status": zod.string()
+  "originalName": zod.string(),
+  "sizeBytes": zod.string(),
+  "kind": zod.string(),
+  "projectId": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
 }),
   "uploadUrl": zod.string()
+})
+
+
+export const ListAssetsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "objectPath": zod.string(),
+  "contentType": zod.string(),
+  "originalName": zod.string(),
+  "sizeBytes": zod.string(),
+  "kind": zod.string(),
+  "projectId": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
 })
 
 
@@ -104,7 +124,12 @@ export const ConfirmAssetUploadResponse = zod.object({
   "id": zod.string(),
   "objectPath": zod.string(),
   "contentType": zod.string(),
-  "status": zod.string()
+  "originalName": zod.string(),
+  "sizeBytes": zod.string(),
+  "kind": zod.string(),
+  "projectId": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
 })
 
 
@@ -117,6 +142,13 @@ export const GetAssetPlaybackUrlResponse = zod.object({
   "url": zod.string(),
   "expiresInSec": zod.number()
 })
+
+
+export const DeleteAssetParams = zod.object({
+  "assetId": zod.coerce.string()
+})
+
+export const DeleteAssetResponse = zod.void()
 
 
 export const ListGenerationsResponse = zod.object({
@@ -151,6 +183,10 @@ export const CreateGenerationHeader = zod.object({
   "Idempotency-Key": zod.string().max(createGenerationHeaderIdempotencyKeyMax)
 })
 
+export const createGenerationBodyProjectTitleMax = 120;
+
+export const createGenerationBodyProjectDescriptionMax = 1000;
+
 export const createGenerationBodyPromptMin = 3;
 export const createGenerationBodyPromptMax = 2000;
 
@@ -158,6 +194,10 @@ export const createGenerationBodyPromptMax = 2000;
 
 export const CreateGenerationBody = zod.object({
   "projectId": zod.string().optional(),
+  "project": zod.object({
+  "title": zod.string().min(1).max(createGenerationBodyProjectTitleMax),
+  "description": zod.string().max(createGenerationBodyProjectDescriptionMax).optional()
+}).optional(),
   "sourceAssetId": zod.string().optional(),
   "kind": zod.enum(['image', 'video', 'music']),
   "prompt": zod.string().min(createGenerationBodyPromptMin).max(createGenerationBodyPromptMax)
@@ -214,6 +254,18 @@ export const ListCreditLedgerResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
   "userId": zod.string(),
+  "amount": zod.number(),
+  "reason": zod.string(),
+  "referenceId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const GetCreditLedgerResponse = zod.object({
+  "balance": zod.number(),
+  "data": zod.array(zod.object({
+  "id": zod.string(),
   "amount": zod.number(),
   "reason": zod.string(),
   "referenceId": zod.string().nullish(),

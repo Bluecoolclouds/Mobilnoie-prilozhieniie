@@ -23,6 +23,9 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 const clerkPublishableKey = Constants.expoConfig?.extra?.clerkPublishableKey as string | undefined;
+const apiDomain = process.env.EXPO_PUBLIC_DOMAIN;
+
+setBaseUrl(apiDomain ? `https://${apiDomain}` : null);
 
 const tokenCache = {
   async getToken(key: string) {
@@ -37,8 +40,6 @@ function ApiAuthBridge() {
   const { getToken } = useAuth();
 
   useEffect(() => {
-    const domain = process.env.EXPO_PUBLIC_DOMAIN;
-    setBaseUrl(domain ? `https://${domain}` : null);
     setAuthTokenGetter(() => getToken());
     return () => setAuthTokenGetter(null);
   }, [getToken]);

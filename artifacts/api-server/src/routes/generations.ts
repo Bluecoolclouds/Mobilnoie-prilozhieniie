@@ -9,9 +9,16 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 const router: IRouter = Router();
 const bodySchema = z.object({
   projectId: z.string().uuid().optional(),
+  project: z.object({
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(1000).optional(),
+  }).optional(),
   sourceAssetId: z.string().uuid().optional(),
   kind: z.enum(["image", "video", "music"]),
   prompt: z.string().trim().min(3).max(2_000),
+}).refine((input) => !(input.projectId && input.project), {
+  message: "Укажите существующий проект или данные нового проекта, но не оба варианта",
+  path: ["project"],
 });
 
 class IdempotencyRaceError extends Error {}
@@ -84,9 +91,19 @@ router.post("/generations", requireAuth, async (req, res, next) => {
           .returning({ id: users.id });
         if (!reservedUser) return null;
 
+        let projectId = input.projectId;
+        if (input.project) {
+          const [project] = await tx.insert(projects).values({
+            ownerId: user.id,
+            title: input.project.title,
+            description: input.project.description,
+          }).returning({ id: projects.id });
+          projectId = project.id;
+        }
+
         const [created] = await tx.insert(generationJobs).values({
           ownerId: user.id,
-          projectId: input.projectId,
+          projectId,
           sourceAssetId: input.sourceAssetId,
           kind: input.kind,
           prompt: input.prompt,

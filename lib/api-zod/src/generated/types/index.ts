@@ -7,13 +7,16 @@
  */
 
 export * from './asset';
+export * from './assetList';
 export * from './assetUploadTarget';
 export * from './createAssetUploadRequest';
 export * from './createGenerationRequest';
 export * from './createGenerationRequestKind';
 export * from './createProjectRequest';
+export * from './creditEntry';
 export * from './creditLedgerEntry';
 export * from './creditLedgerList';
+export * from './creditLedgerResponse';
 export * from './feedResponse';
 export * from './generationJob';
 export * from './generationList';

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   ImageBackground,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -12,7 +13,6 @@ import {
   TextInput,
   View,
   type ImageSourcePropType,
-  type ImageStyle,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -23,24 +23,27 @@ import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
-import { router } from 'expo-router';
+import { type Href, Redirect } from 'expo-router';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import {
   getGetCurrentUserQueryKey,
+  getGetCreditLedgerQueryKey,
   getGetPersonalFeedQueryKey,
-  getListCreditLedgerQueryKey,
+  getListAssetsQueryKey,
   getListGenerationsQueryKey,
   getListProjectsQueryKey,
-  type CreditLedgerEntry,
+  type Asset,
+  type CreditEntry,
   type GenerationJob,
   type Project,
   type User,
   useCreateGeneration,
-  useCreateProject,
+  useDeleteAsset,
+  useGetCreditLedger,
   useGetCurrentUser,
   useGetPersonalFeed,
-  useListCreditLedger,
+  useListAssets,
   useListGenerations,
   useListProjects,
 } from '@workspace/api-client-react';
@@ -83,7 +86,7 @@ const artwork = [
   { name: 'Послесвечение', detail: 'Музыка · создаётся' },
 ];
 
-function Art({ theme, index, style }: { theme: Theme; index: number; style?: object }) {
+function Art({ theme, index, style, children }: { theme: Theme; index: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const colorPairs: [string, string][] = [
     [theme.secondary, theme.success],
     [theme.accent, theme.primary],
@@ -95,6 +98,7 @@ function Art({ theme, index, style }: { theme: Theme; index: number; style?: obj
     <LinearGradient colors={[start, end]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.artwork, style]}>
       <View style={[styles.artRing, { borderColor: theme.primaryForeground, opacity: 0.5 }]} />
       <View style={[styles.artShape, { backgroundColor: theme.background, opacity: 0.48 }]} />
+      {children}
     </LinearGradient>
   );
 }
@@ -130,18 +134,16 @@ function MosaicTemplateCard({
   preset,
   index,
   height,
-  cardStyle,
   onPress,
 }: {
   theme: Theme;
   preset: (typeof presets)[number];
   index: number;
   height: number;
-  cardStyle?: StyleProp<ViewStyle>;
   onPress: (index: number) => void;
 }) {
   return (
-    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, backgroundColor: theme.card }, cardStyle]}>
+    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, backgroundColor: theme.card }]}>
       <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
       <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
@@ -181,52 +183,6 @@ function TemplateMosaic({
           ))}
         </View>
       ))}
-    </View>
-  );
-}
-
-function TemplateCarousel({ theme, onPreset }: { theme: Theme; onPreset: (index: number) => void }) {
-  return (
-    <ScrollView
-      testID="video-template-carousel"
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={228}
-      decelerationRate="fast"
-      contentContainerStyle={styles.templateCarousel}
-    >
-      {presets.map((preset, index) => (
-        <MosaicTemplateCard
-          key={preset.name}
-          theme={theme}
-          preset={preset}
-          index={index}
-          height={286}
-          cardStyle={styles.carouselCard}
-          onPress={onPreset}
-        />
-      ))}
-    </ScrollView>
-  );
-}
-
-function FeedVideoMasonry({ theme, onPreset }: { theme: Theme; onPreset: (index: number) => void }) {
-  return (
-    <View testID="feed-video-masonry">
-      <TemplateMosaic
-        theme={theme}
-        indices={[[0, 2], [1, 3]]}
-        heights={[[174, 252], [252, 174]]}
-        onPreset={onPreset}
-      />
-      <MosaicTemplateCard
-        theme={theme}
-        preset={presets[4]}
-        index={4}
-        height={118}
-        cardStyle={styles.wideTemplateCard}
-        onPress={onPreset}
-      />
     </View>
   );
 }
@@ -280,47 +236,42 @@ function SectionTitle({
 }
 
 export default function MeduhaApp() {
+  const { isSignedIn } = useAuth();
+
+  if (!isSignedIn) {
+    return <Redirect href={"/sign-in" as Href} />;
+  }
+
   return <AuthenticatedMeduhaApp />;
 }
 
 function AuthenticatedMeduhaApp() {
   const insets = useSafeAreaInsets();
-  const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const { user: clerkUser } = useUser();
   const queryClient = useQueryClient();
-  const currentUserQuery = useGetCurrentUser({
-    query: { queryKey: getGetCurrentUserQueryKey(), enabled: isLoaded && isSignedIn === true },
-  });
-  const projectsQuery = useListProjects({
-    query: { queryKey: getListProjectsQueryKey(), enabled: isLoaded && isSignedIn === true },
-  });
-  const generationsQuery = useListGenerations({
-    query: { queryKey: getListGenerationsQueryKey(), enabled: isLoaded && isSignedIn === true },
-  });
-  const feedQuery = useGetPersonalFeed({
-    query: { queryKey: getGetPersonalFeedQueryKey(), enabled: isLoaded && isSignedIn === true },
-  });
-  const ledgerQuery = useListCreditLedger({
-    query: { queryKey: getListCreditLedgerQueryKey(), enabled: isLoaded && isSignedIn === true },
-  });
+  const currentUserQuery = useGetCurrentUser();
+  const projectsQuery = useListProjects();
+  const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), refetchInterval: 10_000 } });
+  const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), refetchInterval: 10_000 } });
+  const assetsQuery = useListAssets();
+  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), refetchInterval: 10_000 } });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<CreationMode>('Фото');
   const [selectedPreset, setSelectedPreset] = useState(0);
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
+  const [projectTitle, setProjectTitle] = useState('Новая работа');
   const [notice, setNotice] = useState('');
+  const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>();
-  const [projectComposerOpen, setProjectComposerOpen] = useState(false);
-  const [projectTitle, setProjectTitle] = useState('');
   const createGenerationMutation = useCreateGeneration({
     request: { headers: { 'Idempotency-Key': idempotencyKey } },
   });
-  const createProjectMutation = useCreateProject();
-  const credits = currentUserQuery.data?.creditsBalance ?? 0;
+  const deleteAssetMutation = useDeleteAsset();
+  const credits = creditLedgerQuery.data?.balance ?? currentUserQuery.data?.creditsBalance ?? 0;
   const theme = isDark ? colors.dark : colors.light;
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
@@ -331,28 +282,7 @@ function AuthenticatedMeduhaApp() {
     setTimeout(() => setNotice(''), 1800);
   };
 
-  const requireAuth = () => {
-    if (!isLoaded) {
-      toast('Проверяем сессию…');
-      return false;
-    }
-    if (isSignedIn === true) return true;
-    router.push('/(auth)/sign-in');
-    return false;
-  };
-
-  const openQuickCreate = () => {
-    if (!requireAuth()) return;
-    setSheetOpen(true);
-  };
-
-  const openProjectComposer = () => {
-    if (!requireAuth()) return;
-    setProjectComposerOpen(true);
-  };
-
   const openCreator = (nextMode: CreationMode) => {
-    if (!requireAuth()) return;
     setMode(nextMode);
     setSheetOpen(false);
     setScreen('creator');
@@ -362,23 +292,7 @@ function AuthenticatedMeduhaApp() {
     setIsDark((value) => !value);
   };
 
-  const createProject = async () => {
-    const title = projectTitle.trim();
-    if (!title || createProjectMutation.isPending) return;
-    try {
-      const project = await createProjectMutation.mutateAsync({ data: { title } });
-      await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
-      setSelectedProjectId(project.id);
-      setProjectTitle('');
-      setProjectComposerOpen(false);
-      toast('Проект создан');
-    } catch {
-      toast('Не удалось создать проект');
-    }
-  };
-
   const generate = async () => {
-    if (!requireAuth()) return;
     const cost = mode === 'Фото' ? 2 : 3;
     if (credits < cost) {
       toast('Недостаточно кредитов');
@@ -387,16 +301,19 @@ function AuthenticatedMeduhaApp() {
     if (!prompt.trim() || createGenerationMutation.isPending) return;
     try {
       const kind = mode === 'Фото' ? 'image' : mode === 'Видео' ? 'video' : 'music';
+      const title = projectTitle.trim() || `Новая ${mode.toLowerCase()}`;
       await createGenerationMutation.mutateAsync({
-        data: { kind, prompt: prompt.trim(), ...(selectedProjectId ? { projectId: selectedProjectId } : {}) },
+        data: { project: { title, description: prompt.trim().slice(0, 1000) }, kind, prompt: prompt.trim() },
       });
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetCreditLedgerQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getGetPersonalFeedQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListCreditLedgerQueryKey() }),
       ]);
       setIdempotencyKey(createIdempotencyKey());
+      setProjectTitle('Новая работа');
       setScreen('history');
       toast(`${mode} добавлено в историю`);
     } catch (error) {
@@ -407,6 +324,29 @@ function AuthenticatedMeduhaApp() {
     }
   };
 
+  const openSignedMedia = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      toast('Не удалось открыть результат');
+    }
+  };
+
+  const confirmDeleteSourceAsset = async () => {
+    if (!assetPendingDeletion || deleteAssetMutation.isPending) return;
+    try {
+      await deleteAssetMutation.mutateAsync({ assetId: assetPendingDeletion.id });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }),
+      ]);
+      setAssetPendingDeletion(null);
+      toast('Исходник удалён');
+    } catch {
+      toast('Не удалось удалить исходник');
+    }
+  };
+
   const content = useMemo(() => {
     if (screen === 'creator') {
       return (
@@ -414,15 +354,14 @@ function AuthenticatedMeduhaApp() {
           theme={theme}
           mode={mode}
           credits={credits}
-          projects={projectsQuery.data?.data ?? []}
-          selectedProjectId={selectedProjectId}
+          projectTitle={projectTitle}
           prompt={prompt}
+          generating={createGenerationMutation.isPending}
+          onProjectTitleChange={setProjectTitle}
           onPromptChange={setPrompt}
           onBack={() => setScreen('studio')}
           onGenerate={generate}
           onModeChange={setMode}
-          onProjectChange={setSelectedProjectId}
-          onCreateProject={openProjectComposer}
         />
       );
     }
@@ -447,6 +386,7 @@ function AuthenticatedMeduhaApp() {
           generations={generationsQuery.data?.data ?? []}
           loading={generationsQuery.isLoading}
           onOpenStudio={() => setScreen('studio')}
+          onOpenMedia={openSignedMedia}
         />
       );
     }
@@ -458,14 +398,15 @@ function AuthenticatedMeduhaApp() {
           user={currentUserQuery.data}
           projects={projectsQuery.data?.data ?? []}
           generations={generationsQuery.data?.data ?? []}
-          ledger={ledgerQuery.data?.data ?? []}
+          assets={assetsQuery.data?.data ?? []}
+          creditEntries={creditLedgerQuery.data?.data ?? []}
           profileTab={profileTab}
           isDark={isDark}
           avatarUrl={clerkUser?.imageUrl}
           onToggleTheme={toggleTheme}
           onProfileTabChange={setProfileTab}
           onToast={toast}
-          onCreateProject={openProjectComposer}
+          onDeleteAsset={setAssetPendingDeletion}
           onSignOut={async () => {
             await signOut();
             queryClient.clear();
@@ -479,8 +420,7 @@ function AuthenticatedMeduhaApp() {
           theme={theme}
           items={feedQuery.data?.data ?? []}
           loading={feedQuery.isLoading}
-          failed={feedQuery.isError}
-          onRetry={() => feedQuery.refetch()}
+          onOpenMedia={openSignedMedia}
           onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         />
       );
@@ -489,7 +429,7 @@ function AuthenticatedMeduhaApp() {
       <StudioScreen
         theme={theme}
         credits={credits}
-          onOpenSheet={openQuickCreate}
+        onOpenSheet={() => setSheetOpen(true)}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         onCampaign={() => setScreen('campaign')}
@@ -501,16 +441,17 @@ function AuthenticatedMeduhaApp() {
     credits,
     currentUserQuery.data,
     clerkUser?.imageUrl,
+    assetsQuery.data,
+    creditLedgerQuery.data,
     feedQuery.data,
-    feedQuery.isError,
     feedQuery.isLoading,
     generationsQuery.data,
-    ledgerQuery.data,
     generationsQuery.isLoading,
     isDark,
     mode,
     profileTab,
     projectsQuery.data,
+    projectTitle,
     prompt,
     screen,
     selected,
@@ -529,24 +470,13 @@ function AuthenticatedMeduhaApp() {
           theme={theme}
           active={screen}
           bottom={webBottomInset}
-          onNavigate={(next) => {
-            if (next === 'profile' && !requireAuth()) return;
-            setScreen(next);
-          }}
-          onCreate={openQuickCreate}
+          onNavigate={(next) => setScreen(next)}
+          onCreate={() => setSheetOpen(true)}
         />
       ) : null}
       {notice ? <View style={[styles.toast, { bottom: webBottomInset + 92, backgroundColor: theme.secondaryForeground }]}><Text style={[styles.toastText, { color: theme.primaryForeground }]}>{notice}</Text></View> : null}
       <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
-      <ProjectComposerModal
-        theme={theme}
-        visible={projectComposerOpen}
-        title={projectTitle}
-        loading={createProjectMutation.isPending}
-        onChangeTitle={setProjectTitle}
-        onClose={() => setProjectComposerOpen(false)}
-        onSubmit={createProject}
-      />
+      <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
     </View>
   );
 }
@@ -600,7 +530,7 @@ function StudioScreen({
           ))}
         </View>
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в ленте')} />
-        <TemplateCarousel theme={theme} onPreset={onPreset} />
+        <TemplateMosaic theme={theme} indices={[[0, 2], [1, 3]]} heights={[[188, 150], [216, 174]]} onPreset={onPreset} />
         <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.campaignTop}>
             <View><Text style={[styles.eyebrow, { color: theme.success }]}>Активная кампания</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>Долгая дорога домой</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>4 кадра · 58% готово · 2 решения</Text></View>
@@ -619,19 +549,38 @@ function StudioScreen({
   );
 }
 
+function MediaArtwork({
+  theme,
+  media,
+  index,
+  style,
+}: {
+  theme: Theme;
+  media?: { contentType: string; url: string } | null;
+  index: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (media?.contentType.startsWith('image/')) {
+    return <View style={[styles.mediaArtwork, style]}><Image source={{ uri: media.url }} resizeMode="cover" style={StyleSheet.absoluteFill} /></View>;
+  }
+  return (
+    <Art theme={theme} index={index} style={style}>
+      {media ? <View style={styles.mediaTypeIcon}><Feather name="play" size={14} color={theme.primaryForeground} /></View> : null}
+    </Art>
+  );
+}
+
 function FeedScreen({
   theme,
   items,
   loading,
-  failed,
-  onRetry,
+  onOpenMedia,
   onPreset,
 }: {
   theme: Theme;
   items: GenerationJob[];
   loading: boolean;
-  failed: boolean;
-  onRetry: () => void;
+  onOpenMedia: (url: string) => void;
   onPreset: (index: number) => void;
 }) {
   return (
@@ -645,20 +594,32 @@ function FeedScreen({
             <View style={styles.featuredCopy}><Text style={[styles.featuredEyebrow, { color: theme.primaryForeground }]}>PORCELAIN SELECTS</Text><Text style={[styles.featuredTitle, { color: theme.primaryForeground }]}>Визуальные истории{'\n'}этой недели</Text></View>
           </View>
         </View>
-        <SectionTitle theme={theme} title="Ваши работы" caption="Готовые результаты и текущие очереди." />
-        {loading ? (
-          <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Загружаем ленту…</Text></View>
-        ) : failed ? (
-          <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="wifi-off" size={22} color={theme.mutedForeground} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Не удалось обновить ленту.</Text><Pressable onPress={onRetry} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Повторить</Text></Pressable></View>
-        ) : items.length === 0 ? (
-          <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="image" size={22} color={theme.mutedForeground} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Готовые работы появятся здесь после генерации.</Text></View>
-        ) : (
-          <View style={styles.historyList}>{items.slice(0, 6).map((item, index) => <GenerationCard key={item.id} theme={theme} item={item} index={index} />)}</View>
-        )}
         <SectionTitle theme={theme} title="Что создаём?" caption="Идея, кадр или настроение." />
         <View style={styles.feedCreateGrid}>{['Фото', 'Видео', 'Музыка'].map((name, index) => <View key={name} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></View>)}</View>
-        <SectionTitle theme={theme} title="Видео-шаблоны" caption="Квадрат, 9:16 и широкие кадры в одной мозаике." />
-        <FeedVideoMasonry theme={theme} onPreset={onPreset} />
+        <SectionTitle theme={theme} title="Ваши работы" caption="Личная лента из сервера." />
+        {loading ? (
+          <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Обновляем ленту…</Text></View>
+        ) : items.length === 0 ? (
+          <View style={[styles.compactStateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="inbox" size={18} color={theme.mutedForeground} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Готовые результаты появятся здесь.</Text></View>
+        ) : (
+          <View style={styles.feedWorkList}>
+            {items.slice(0, 6).map((item, index) => (
+              <Pressable
+                key={item.id}
+                testID={`feed-item-${item.id}`}
+                disabled={!item.media}
+                onPress={() => item.media && onOpenMedia(item.media.url)}
+                style={[styles.feedWorkCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+              >
+                <MediaArtwork theme={theme} media={item.media} index={index} style={styles.feedWorkArt} />
+                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}</Text></View>
+                {item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}
+              </Pressable>
+            ))}
+          </View>
+        )}
+        <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
+        <TemplateMosaic theme={theme} indices={[[0, 2, 4], [1, 3, 5]]} heights={[[198, 156, 214], [232, 176, 194]]} onPreset={onPreset} />
       </View>
     </ScrollView>
   );
@@ -681,35 +642,8 @@ function generationStatusLabel(status: string) {
 
 function creditReasonLabel(reason: string) {
   if (reason === 'welcome_grant') return 'Стартовые кредиты';
-  if (reason === 'generation_reserved') return 'Запуск генерации';
-  if (reason === 'generation_refund') return 'Возврат за генерацию';
-  return 'Операция с кредитами';
-}
-
-function GenerationArtwork({ item, theme, index, style }: { item: GenerationJob; theme: Theme; index: number; style: StyleProp<ImageStyle> }) {
-  if (item.media?.contentType.startsWith('image/')) {
-    return <Image source={{ uri: item.media.url }} style={[style, styles.mediaArtwork]} resizeMode="cover" />;
-  }
-  return (
-    <View style={style as StyleProp<ViewStyle>}>
-      <Art theme={theme} index={index} style={StyleSheet.absoluteFill} />
-      {item.media ? <View style={styles.mediaTypeIcon}><Feather name={item.kind === 'music' ? 'music' : 'film'} size={14} color={theme.primaryForeground} /></View> : null}
-    </View>
-  );
-}
-
-function GenerationCard({ theme, item, index, onPress }: { theme: Theme; item: GenerationJob; index: number; onPress?: () => void }) {
-  const card = (
-    <>
-      <GenerationArtwork item={item} theme={theme} index={index} style={styles.historyArt} />
-      <View style={styles.flexOne}>
-        <Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text>
-        <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)} · {item.creditsCost} кр.</Text>
-      </View>
-      <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : item.status === 'completed' ? theme.success : theme.tint }]} />
-    </>
-  );
-  return onPress ? <Pressable onPress={onPress} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{card}</Pressable> : <View style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{card}</View>;
+  if (reason === 'generation_reserved') return 'Генерация';
+  return reason.replace(/_/g, ' ');
 }
 
 function HistoryScreen({
@@ -717,11 +651,13 @@ function HistoryScreen({
   generations,
   loading,
   onOpenStudio,
+  onOpenMedia,
 }: {
   theme: Theme;
   generations: GenerationJob[];
   loading: boolean;
   onOpenStudio: () => void;
+  onOpenMedia: (url: string) => void;
 }) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -732,7 +668,7 @@ function HistoryScreen({
         ) : generations.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="clock" size={22} color={theme.mutedForeground} /><Text style={[styles.stateTitle, { color: theme.foreground }]}>История пока пуста</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте первую работу в Studio — она появится здесь.</Text><Pressable onPress={onOpenStudio} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Открыть Studio</Text></Pressable></View>
         ) : (
-          <View style={styles.historyList}>{generations.map((item, index) => <GenerationCard key={item.id} theme={theme} item={item} index={index} onPress={onOpenStudio} />)}</View>
+          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
         )}
       </View>
     </ScrollView>
@@ -769,24 +705,21 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
   );
 }
 
-function CreatorScreen({ theme, mode, credits, projects, selectedProjectId, prompt, onPromptChange, onBack, onGenerate, onModeChange, onProjectChange, onCreateProject }: { theme: Theme; mode: CreationMode; credits: number; projects: Project[]; selectedProjectId?: string; prompt: string; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onProjectChange: (id: string | undefined) => void; onCreateProject: () => void }) {
+function CreatorScreen({ theme, mode, credits, projectTitle, prompt, generating, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; generating: boolean; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void }) {
   const cost = mode === 'Фото' ? 2 : 3;
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
         <View style={styles.modeRow}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.accent : theme.card, borderColor: item === mode ? theme.tint : theme.border }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.accentForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
-        <SectionTitle theme={theme} title="Проект" caption="Свяжите работу с кампанией или идеей." action="Новый" onPress={onCreateProject} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.projectPicker}>
-          <Pressable onPress={() => onProjectChange(undefined)} style={[styles.projectChip, { backgroundColor: !selectedProjectId ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.projectChipText, { color: !selectedProjectId ? theme.primaryForeground : theme.mutedForeground }]}>Без проекта</Text></Pressable>
-          {projects.map((project) => <Pressable key={project.id} onPress={() => onProjectChange(project.id)} style={[styles.projectChip, { backgroundColor: selectedProjectId === project.id ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text numberOfLines={1} style={[styles.projectChipText, { color: selectedProjectId === project.id ? theme.primaryForeground : theme.mutedForeground }]}>{project.title}</Text></Pressable>)}
-        </ScrollView>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
         <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
+        <SectionTitle theme={theme} title="Название проекта" />
+        <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
-        <Pressable testID="generate-button" onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Feather name={mode === 'Музыка' ? 'music' : 'zap'} size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Создать · {cost} кредита</Text></Pressable>
+        <Pressable testID="generate-button" disabled={generating} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating ? 0.68 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name={mode === 'Музыка' ? 'music' : 'zap'} size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : `Создать · ${cost} кредита`}</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -798,14 +731,15 @@ function ProfileScreen({
   user,
   projects,
   generations,
-  ledger,
+  assets,
+  creditEntries,
   profileTab,
   isDark,
   avatarUrl,
   onToggleTheme,
   onProfileTabChange,
   onToast,
-  onCreateProject,
+  onDeleteAsset,
   onSignOut,
 }: {
   theme: Theme;
@@ -813,14 +747,15 @@ function ProfileScreen({
   user?: User;
   projects: Project[];
   generations: GenerationJob[];
-  ledger: CreditLedgerEntry[];
+  assets: Asset[];
+  creditEntries: CreditEntry[];
   profileTab: 'Все' | 'Проекты' | 'Генерации';
   isDark: boolean;
   avatarUrl?: string;
   onToggleTheme: () => void;
   onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void;
   onToast: (message: string) => void;
-  onCreateProject: () => void;
+  onDeleteAsset: (asset: Asset) => void;
   onSignOut: () => Promise<void>;
 }) {
   const displayName = user?.displayName || 'Ваш профиль';
@@ -841,12 +776,14 @@ function ProfileScreen({
         <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>{handle} · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{projects.length} </Text>проектов</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{generations.length} </Text>генераций</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
-        <Pressable onPress={onCreateProject} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Feather name="folder-plus" size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Новый проект</Text></Pressable>
+        <Pressable onPress={() => onToast('Редактирование профиля появится в следующем обновлении')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>
         {settingsOpen ? <View style={[styles.settingsPanel, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsTitle, { color: theme.foreground }]}>Настройки</Text><View style={styles.settingRow}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Оформление</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{isDark ? 'Тёмная тема' : 'Светлая тема'}</Text></View><Pressable onPress={onToggleTheme} style={[styles.settingAction, { backgroundColor: theme.secondary }]}><Text style={[styles.settingsText, { color: theme.secondaryForeground }]}>Изменить</Text></Pressable></View></View> : null}
+        <SectionTitle theme={theme} title="Журнал кредитов" caption="Операции из вашего баланса." />
+        {creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
+        <SectionTitle theme={theme} title="Исходные материалы" caption="Удаление очищает файл из хранилища." />
+        {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{asset.status === 'ready' ? 'Готов к генерации' : 'Загружается'}</Text></View><Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
         <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.secondaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         {profileItems.length === 0 ? <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.stateTitle, { color: theme.foreground }]}>Здесь появятся ваши работы</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте проект или первую генерацию в Studio.</Text></View> : <View style={styles.profileGrid}>{profileItems.map((item, index) => <View key={item.id} style={styles.profileArtwork}><Art theme={theme} index={index} style={styles.profileArt} /><LinearGradient colors={['transparent', theme.background]} style={styles.profileOverlay} /><Text numberOfLines={2} style={[styles.profileArtworkName, { color: theme.primaryForeground }]}>{item.name}</Text></View>)}</View>}
-        <SectionTitle theme={theme} title="Кредиты" caption="Последние операции по балансу." />
-        {ledger.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={styles.ledgerList}>{ledger.slice(0, 4).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount > 0 ? theme.success : theme.tint }]}>{entry.amount > 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
         <Pressable testID="sign-out" onPress={onSignOut} style={[styles.signOutButton, { borderColor: theme.border }]}><Feather name="log-out" size={15} color={theme.tint} /><Text style={[styles.signOutText, { color: theme.tint }]}>Выйти из аккаунта</Text></Pressable>
       </View>
     </KeyboardAwareScrollViewCompat>
@@ -883,32 +820,31 @@ function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme;
   return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => <Pressable key={item.name} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><Feather name="chevron-right" size={17} color={theme.tint} /></Pressable>)}</Pressable></Pressable></Modal>;
 }
 
-function ProjectComposerModal({
+function DeleteAssetSheet({
   theme,
-  visible,
-  title,
-  loading,
-  onChangeTitle,
-  onClose,
-  onSubmit,
+  asset,
+  deleting,
+  onCancel,
+  onConfirm,
 }: {
   theme: Theme;
-  visible: boolean;
-  title: string;
-  loading: boolean;
-  onChangeTitle: (value: string) => void;
-  onClose: () => void;
-  onSubmit: () => void;
+  asset: Asset | null;
+  deleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
 }) {
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={[styles.modalBackdrop, { backgroundColor: theme.overlay }]}>
-        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.projectModal, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
-          <View style={styles.projectModalHeader}><View><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Новый проект</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Соберите генерации и материалы в одном месте.</Text></View><Pressable onPress={onClose}><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>
-          <TextInput testID="project-title" value={title} onChangeText={onChangeTitle} autoFocus placeholder="Например, Кампания осень" placeholderTextColor={theme.mutedForeground} style={[styles.projectInput, { backgroundColor: theme.card, borderColor: theme.border, color: theme.foreground }]} />
-          <Pressable testID="create-project" disabled={loading || !title.trim()} onPress={onSubmit} style={[styles.primaryButton, { backgroundColor: theme.primary }, (loading || !title.trim()) && styles.submitDisabled]}>
-            {loading ? <ActivityIndicator color={theme.primaryForeground} /> : <><Feather name="folder-plus" size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Создать проект</Text></>}
-          </Pressable>
+    <Modal transparent visible={Boolean(asset)} animationType="fade" onRequestClose={onCancel}>
+      <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={deleting ? undefined : onCancel}>
+        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.confirmSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.input }]} />
+          <View style={[styles.confirmIcon, { backgroundColor: theme.accent }]}><Feather name="trash-2" size={19} color={theme.tint} /></View>
+          <Text style={[styles.confirmTitle, { color: theme.foreground }]}>Удалить исходник?</Text>
+          <Text style={[styles.confirmText, { color: theme.mutedForeground }]}>«{asset?.originalName}» будет удалён из хранилища без возможности восстановления.</Text>
+          <View style={styles.confirmActions}>
+            <Pressable testID="cancel-delete-asset" disabled={deleting} onPress={onCancel} style={[styles.confirmCancel, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Отмена</Text></Pressable>
+            <Pressable testID="confirm-delete-asset" disabled={deleting} onPress={onConfirm} style={[styles.confirmDelete, { backgroundColor: theme.primary, opacity: deleting ? 0.68 : 1 }]}>{deleting ? <ActivityIndicator color={theme.primaryForeground} /> : <Text style={[styles.secondaryButtonText, { color: theme.primaryForeground }]}>Удалить</Text>}</Pressable>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -945,9 +881,6 @@ const styles = StyleSheet.create({
   templateMosaic: { flexDirection: 'row', gap: 8 },
   templateColumn: { flex: 1, gap: 8 },
   mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
-  templateCarousel: { gap: 8, paddingRight: 20 },
-  carouselCard: { width: 220 },
-  wideTemplateCard: { width: '100%', marginTop: 8 },
   mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
   mosaicName: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
@@ -964,8 +897,10 @@ const styles = StyleSheet.create({
   latestArt: { width: 56, height: 56, borderRadius: 12 },
   flexOne: { flex: 1 },
   artwork: { overflow: 'hidden', justifyContent: 'flex-end' },
+  mediaArtwork: { overflow: 'hidden', backgroundColor: colors.dark.card },
   artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
   artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
+  mediaTypeIcon: { position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.36)' },
   featuredCard: { overflow: 'hidden', borderRadius: 19 },
   featuredVisual: { position: 'relative', height: 210, overflow: 'hidden', justifyContent: 'flex-end' },
   featuredCopy: { padding: 16 },
@@ -973,15 +908,17 @@ const styles = StyleSheet.create({
   featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
   feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
+  feedWorkList: { marginTop: 2, gap: 9 },
+  feedWorkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, borderRadius: 15, borderWidth: 1 },
+  feedWorkArt: { width: 58, height: 58, borderRadius: 11 },
   screenTitle: { marginTop: 10, fontSize: 27, lineHeight: 31, letterSpacing: -1, fontFamily: 'Inter_700Bold' },
   screenSubtitle: { marginTop: 8, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   historyList: { marginTop: 24, gap: 10 },
   historyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderRadius: 17, borderWidth: 1 },
   historyArt: { width: 62, height: 62, borderRadius: 12 },
-  mediaArtwork: { overflow: 'hidden' },
-  mediaTypeIcon: { position: 'absolute', right: 6, bottom: 6, width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: 'rgba(9, 10, 10, 0.7)' },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   stateCard: { alignItems: 'center', marginTop: 24, padding: 22, borderRadius: 17, borderWidth: 1 },
+  compactStateCard: { alignItems: 'center', gap: 6, marginTop: 2, padding: 17, borderRadius: 15, borderWidth: 1 },
   stateTitle: { marginTop: 10, fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' },
   stateText: { marginTop: 7, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   tabRow: { marginTop: 22, gap: 8, paddingBottom: 17 },
@@ -1004,18 +941,15 @@ const styles = StyleSheet.create({
   modeRow: { flexDirection: 'row', gap: 8, marginTop: 23 },
   modeButton: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, borderWidth: 1 },
   modeButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
-  projectPicker: { gap: 8, paddingRight: 20 },
-  projectChip: { maxWidth: 175, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, borderWidth: 1 },
-  projectChipText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   optionRow: { flexDirection: 'row', gap: 8 },
   option: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
   optionText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: 12, fontFamily: 'Inter_400Regular' },
   textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   creditNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 13, borderWidth: 1 },
   creditNoticeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
   primaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 21, borderRadius: 16 },
   primaryButtonText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
-  submitDisabled: { opacity: 0.5 },
   profileHeader: { height: 64, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   profileActions: { flexDirection: 'row', gap: 8 },
   settingsButton: { paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1 },
@@ -1056,9 +990,13 @@ const styles = StyleSheet.create({
   settingsTitle: { fontSize: 15, fontFamily: 'Inter_700Bold' },
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   settingAction: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
-  ledgerList: { marginTop: 2, gap: 8 },
-  ledgerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 14, borderWidth: 1 },
-  ledgerAmount: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  ledgerCard: { overflow: 'hidden', borderWidth: 1, borderRadius: 15 },
+  ledgerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+  ledgerAmount: { fontSize: 13, fontFamily: 'Inter_700Bold' },
+  assetList: { gap: 8 },
+  assetCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderWidth: 1, borderRadius: 15 },
+  assetIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  deleteAssetButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
   signOutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 13, borderRadius: 14, borderWidth: 1 },
   signOutText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
   bottomNav: { position: 'absolute', left: 16, right: 16, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
@@ -1069,13 +1007,16 @@ const styles = StyleSheet.create({
   toastText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  confirmSheet: { marginHorizontal: 20, padding: 20, borderRadius: 24, borderWidth: 1 },
   sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
   sheetHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 17, marginBottom: 14 },
   sheetTitle: { marginTop: 4, fontSize: 24, letterSpacing: -0.8, fontFamily: 'Inter_700Bold' },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  modalBackdrop: { flex: 1, padding: 20, justifyContent: 'center' },
-  projectModal: { padding: 20, borderWidth: 1, borderRadius: 22 },
-  projectModalHeader: { flexDirection: 'row', gap: 15, alignItems: 'flex-start', justifyContent: 'space-between' },
-  projectInput: { minHeight: 52, marginTop: 22, paddingHorizontal: 13, borderWidth: 1, borderRadius: 14, fontSize: 13, fontFamily: 'Inter_400Regular' },
+  confirmIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 14 },
+  confirmTitle: { marginTop: 15, fontSize: 19, fontFamily: 'Inter_700Bold' },
+  confirmText: { marginTop: 8, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  confirmActions: { flexDirection: 'row', gap: 9, marginTop: 21 },
+  confirmCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  confirmDelete: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });

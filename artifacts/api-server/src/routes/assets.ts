@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, notExists } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
-import { db, mediaAssets, projects } from "@workspace/db";
-import { createReadUrl, createUploadUrl, verifyUploadedObject } from "../lib/objectStorage";
+import { db, generationJobs, mediaAssets, projects } from "@workspace/db";
+import { createReadUrl, createUploadUrl, deleteObject, verifyUploadedObject } from "../lib/objectStorage";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -12,6 +12,22 @@ const uploadSchema = z.object({
   size: z.number().int().positive().max(500 * 1024 * 1024),
   contentType: z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "audio/mpeg"]),
   projectId: z.string().uuid().optional(),
+});
+
+router.get("/assets", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
+    const data = await db.select().from(mediaAssets)
+      .where(and(
+        eq(mediaAssets.ownerId, user.id),
+        notExists(db.select({ id: generationJobs.id }).from(generationJobs)
+          .where(eq(generationJobs.resultAssetId, mediaAssets.id))),
+      ))
+      .orderBy(desc(mediaAssets.createdAt));
+    res.json({ data });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.post("/assets/upload-url", requireAuth, async (req, res, next) => {
@@ -81,6 +97,31 @@ router.get("/assets/:assetId/url", requireAuth, async (req, res, next) => {
       return;
     }
     res.json({ assetId: asset.id, url: await createReadUrl(asset.objectPath), expiresInSec: 600 });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/assets/:assetId", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
+    const assetId = Array.isArray(req.params.assetId) ? req.params.assetId[0] : req.params.assetId;
+    const [asset] = await db.select().from(mediaAssets)
+      .where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerId, user.id))).limit(1);
+    if (!asset) {
+      res.status(404).json({ error: "Файл не найден" });
+      return;
+    }
+    const [resultReference] = await db.select({ id: generationJobs.id }).from(generationJobs)
+      .where(eq(generationJobs.resultAssetId, asset.id))
+      .limit(1);
+    if (resultReference) {
+      res.status(409).json({ error: "Готовый результат нельзя удалить как исходный материал" });
+      return;
+    }
+    await deleteObject(asset.objectPath);
+    await db.delete(mediaAssets).where(eq(mediaAssets.id, asset.id));
+    res.status(204).send();
   } catch (error) {
     next(error);
   }

@@ -6,9 +6,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { CreateGenerationRequestKind } from './createGenerationRequestKind';
+import type { CreateProjectRequest } from './createProjectRequest';
 
 export interface CreateGenerationRequest {
   projectId?: string;
+  project?: CreateProjectRequest;
   sourceAssetId?: string;
   kind: CreateGenerationRequestKind;
   /**

@@ -60,7 +60,16 @@ export interface Asset {
   id: string;
   objectPath: string;
   contentType: string;
+  originalName: string;
+  sizeBytes: string;
+  kind: string;
+  projectId?: string | null;
   status: string;
+  createdAt: string;
+}
+
+export interface AssetList {
+  data: Asset[];
 }
 
 export interface CreateAssetUploadRequest {
@@ -93,6 +102,7 @@ export const CreateGenerationRequestKind = {
 
 export interface CreateGenerationRequest {
   projectId?: string;
+  project?: CreateProjectRequest;
   sourceAssetId?: string;
   kind: CreateGenerationRequestKind;
   /**
@@ -140,6 +150,19 @@ export interface CreditLedgerEntry {
 
 export interface CreditLedgerList {
   data: CreditLedgerEntry[];
+}
+
+export interface CreditEntry {
+  id: string;
+  amount: number;
+  reason: string;
+  referenceId?: string | null;
+  createdAt: string;
+}
+
+export interface CreditLedgerResponse {
+  balance: number;
+  data: CreditEntry[];
 }
 
 export interface FeedResponse {

@@ -10,5 +10,10 @@ export interface Asset {
   id: string;
   objectPath: string;
   contentType: string;
+  originalName: string;
+  sizeBytes: string;
+  kind: string;
+  projectId?: string | null;
   status: string;
+  createdAt: Date;
 }
