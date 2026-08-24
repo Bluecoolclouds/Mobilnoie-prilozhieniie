@@ -140,6 +140,7 @@ const presets = [
   { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], aspectRatio: 4 / 3, prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
   { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
 ];
+const feedPresetIndices: [number[], number[]] = [[0, 3, 4], [1, 2, 5]];
 
 const STARTING_CREDITS = 8;
 const BOTTOM_NAV_HEIGHT = 64;
@@ -1066,7 +1067,7 @@ function FeedScreen({
           </View>
         )}
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
-        <TemplateMosaic theme={theme} indices={[[0, 2, 4], [1, 3, 5]]} heights={[[198, 156, 214], [232, 176, 194]]} fitMedia onPreset={onPreset} />
+        <TemplateMosaic theme={theme} indices={feedPresetIndices} heights={[[198, 156, 214], [232, 176, 194]]} fitMedia onPreset={onPreset} />
       </View>
     </ScrollView>
   );
