@@ -1,0 +1,2 @@
+ALTER TABLE "generation_jobs" DROP CONSTRAINT IF EXISTS "generation_jobs_idempotency_key_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "generation_jobs_owner_idempotency_idx" ON "generation_jobs" USING btree ("owner_id","idempotency_key");

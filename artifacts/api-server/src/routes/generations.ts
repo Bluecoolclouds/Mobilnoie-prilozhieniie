@@ -1,0 +1,121 @@
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { Router, type IRouter } from "express";
+import { z } from "zod";
+import { creditLedger, db, generationJobs, mediaAssets, projects, users } from "@workspace/db";
+import { getOrCreateUser } from "../lib/users";
+import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+const bodySchema = z.object({
+  projectId: z.string().uuid().optional(),
+  sourceAssetId: z.string().uuid().optional(),
+  kind: z.enum(["image", "video", "music"]),
+  prompt: z.string().trim().min(3).max(2_000),
+});
+
+class IdempotencyRaceError extends Error {}
+
+function costFor(kind: "image" | "video" | "music") {
+  return kind === "image" ? 2 : 3;
+}
+
+router.get("/generations", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
+    const data = await db.select().from(generationJobs)
+      .where(eq(generationJobs.ownerId, user.id))
+      .orderBy(desc(generationJobs.createdAt));
+    res.json({ data });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/generations", requireAuth, async (req, res, next) => {
+  try {
+    const input = bodySchema.parse(req.body);
+    const idempotencyKey = req.header("idempotency-key");
+    if (!idempotencyKey || idempotencyKey.length > 128) {
+      res.status(400).json({ error: "Для запуска требуется Idempotency-Key" });
+      return;
+    }
+    const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
+    const [existing] = await db.select().from(generationJobs)
+      .where(and(
+        eq(generationJobs.ownerId, user.id),
+        eq(generationJobs.idempotencyKey, idempotencyKey),
+      )).limit(1);
+    if (existing) {
+      res.status(200).json(existing);
+      return;
+    }
+    if (input.projectId) {
+      const [project] = await db.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, input.projectId), eq(projects.ownerId, user.id))).limit(1);
+      if (!project) {
+        res.status(404).json({ error: "Проект не найден" });
+        return;
+      }
+    }
+    if (input.sourceAssetId) {
+      const [asset] = await db.select({ id: mediaAssets.id }).from(mediaAssets)
+        .where(and(eq(mediaAssets.id, input.sourceAssetId), eq(mediaAssets.ownerId, user.id), eq(mediaAssets.status, "ready"))).limit(1);
+      if (!asset) {
+        res.status(404).json({ error: "Исходный файл не готов" });
+        return;
+      }
+    }
+    const creditsCost = costFor(input.kind);
+    let job;
+    try {
+      job = await db.transaction(async (tx) => {
+        const [reservedUser] = await tx.update(users)
+          .set({
+            creditsBalance: sql`${users.creditsBalance} - ${creditsCost}`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(users.id, user.id), gte(users.creditsBalance, creditsCost)))
+          .returning({ id: users.id });
+        if (!reservedUser) return null;
+
+        const [created] = await tx.insert(generationJobs).values({
+          ownerId: user.id,
+          projectId: input.projectId,
+          sourceAssetId: input.sourceAssetId,
+          kind: input.kind,
+          prompt: input.prompt,
+          creditsCost: String(creditsCost),
+          idempotencyKey,
+        }).onConflictDoNothing().returning();
+        if (!created) throw new IdempotencyRaceError();
+
+        await tx.insert(creditLedger).values({
+          userId: user.id,
+          amount: -creditsCost,
+          reason: "generation_reserved",
+          referenceId: created.id,
+        });
+        return created;
+      });
+    } catch (error) {
+      if (!(error instanceof IdempotencyRaceError)) throw error;
+      const [racingJob] = await db.select().from(generationJobs)
+        .where(and(
+          eq(generationJobs.ownerId, user.id),
+          eq(generationJobs.idempotencyKey, idempotencyKey),
+        )).limit(1);
+      if (!racingJob) throw error;
+      res.status(200).json(racingJob);
+      return;
+    }
+    if (!job) {
+      res.status(402).json({ error: "Недостаточно кредитов" });
+      return;
+    }
+    res.status(202).json(job);
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default router;

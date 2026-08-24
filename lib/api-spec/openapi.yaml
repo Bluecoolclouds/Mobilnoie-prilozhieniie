@@ -1,36 +1,190 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 1.0.0
+  description: Meduha mobile production API.
 servers:
   - url: /api
-    description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: account
+  - name: projects
+  - name: media
+  - name: generations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
-      summary: Health check
-      description: Returns server health status
       responses:
-        "200":
-          description: Healthy
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HealthStatus"
+        "200": { description: Healthy, content: { application/json: { schema: { $ref: "#/components/schemas/HealthStatus" } } } }
+  /readyz:
+    get:
+      operationId: readinessCheck
+      tags: [health]
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { $ref: "#/components/schemas/ReadinessStatus" } } } }
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [account]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Current user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Projects, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectList" } } } }
+    post:
+      operationId: createProject
+      tags: [projects]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateProjectRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+  /assets/upload-url:
+    post:
+      operationId: createAssetUpload
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateAssetUploadRequest" } } }
+      responses:
+        "201": { description: Upload target, content: { application/json: { schema: { $ref: "#/components/schemas/AssetUploadTarget" } } } }
+  /assets/{assetId}/confirm:
+    post:
+      operationId: confirmAssetUpload
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/AssetId" }]
+      responses:
+        "200": { description: Asset ready, content: { application/json: { schema: { $ref: "#/components/schemas/Asset" } } } }
+  /assets/{assetId}/url:
+    get:
+      operationId: getAssetPlaybackUrl
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/AssetId" }]
+      responses:
+        "200": { description: Temporary playback URL, content: { application/json: { schema: { $ref: "#/components/schemas/PlaybackUrl" } } } }
+  /generations:
+    get:
+      operationId: listGenerations
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Jobs, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationList" } } } }
+    post:
+      operationId: createGeneration
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateGenerationRequest" } } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationJob" } } } }
+  /feed:
+    get:
+      operationId: getPersonalFeed
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedResponse" } } } }
 components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  parameters:
+    AssetId: { name: assetId, in: path, required: true, schema: { type: string } }
   schemas:
     HealthStatus:
       type: object
+      required: [status]
+      properties: { status: { type: string } }
+    ReadinessStatus:
+      type: object
+      required: [status, database]
+      properties: { status: { type: string }, database: { type: string } }
+    User:
+      type: object
+      required: [id, displayName, creditsBalance, createdAt]
       properties:
-        status:
-          type: string
-      required:
-        - status
-
+        id: { type: string }
+        displayName: { type: string }
+        creditsBalance: { type: number }
+        createdAt: { type: string, format: date-time }
+    Project:
+      type: object
+      required: [id, title, createdAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ProjectList:
+      type: object
+      required: [data]
+      properties: { data: { type: array, items: { $ref: "#/components/schemas/Project" } } }
+    CreateProjectRequest:
+      type: object
+      required: [title]
+      properties: { title: { type: string, minLength: 1, maxLength: 120 }, description: { type: string, maxLength: 1000 } }
+    Asset:
+      type: object
+      required: [id, objectPath, contentType, status]
+      properties:
+        id: { type: string }
+        objectPath: { type: string }
+        contentType: { type: string }
+        status: { type: string }
+    CreateAssetUploadRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string }
+        size: { type: number, minimum: 1 }
+        contentType: { type: string }
+        projectId: { type: string }
+    AssetUploadTarget:
+      type: object
+      required: [asset, uploadUrl]
+      properties: { asset: { $ref: "#/components/schemas/Asset" }, uploadUrl: { type: string } }
+    PlaybackUrl:
+      type: object
+      required: [assetId, url, expiresInSec]
+      properties: { assetId: { type: string }, url: { type: string }, expiresInSec: { type: number } }
+    CreateGenerationRequest:
+      type: object
+      required: [kind, prompt]
+      properties:
+        projectId: { type: string }
+        sourceAssetId: { type: string }
+        kind: { type: string, enum: [image, video, music] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+    GenerationJob:
+      type: object
+      required: [id, kind, prompt, status, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        prompt: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+    GenerationList:
+      type: object
+      required: [data]
+      properties: { data: { type: array, items: { $ref: "#/components/schemas/GenerationJob" } } }
+    FeedResponse:
+      type: object
+      required: [data]
+      properties: { data: { type: array, items: { $ref: "#/components/schemas/GenerationJob" } }, nextCursor: { type: string, nullable: true } }

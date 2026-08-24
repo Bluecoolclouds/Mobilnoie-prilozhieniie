@@ -1,0 +1,90 @@
+import { randomUUID } from "crypto";
+import { Storage } from "@google-cloud/storage";
+
+const sidecarEndpoint = "http://127.0.0.1:1106";
+const objectStorageClient = new Storage({
+  credentials: {
+    audience: "replit",
+    subject_token_type: "access_token",
+    token_url: `${sidecarEndpoint}/token`,
+    type: "external_account",
+    credential_source: {
+      url: `${sidecarEndpoint}/credential`,
+      format: { type: "json", subject_token_field_name: "access_token" },
+    },
+    universe_domain: "googleapis.com",
+  },
+  projectId: "",
+});
+
+function privateDir(): string {
+  const value = process.env.PRIVATE_OBJECT_DIR;
+  if (!value) throw new Error("PRIVATE_OBJECT_DIR is not configured");
+  return value.replace(/\/+$/, "");
+}
+
+async function signObject(
+  objectName: string,
+  method: "GET" | "PUT" | "HEAD",
+  ttlSec: number,
+): Promise<string> {
+  const [bucketName, ...parts] = privateDir().replace(/^\//, "").split("/");
+  const response = await fetch(`${sidecarEndpoint}/object-storage/signed-object-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      bucket_name: bucketName,
+      object_name: `${parts.join("/")}/${objectName}`.replace(/^\//, ""),
+      method,
+      expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`Object Storage signing failed: ${response.status}`);
+  const body = (await response.json()) as { signed_url: string };
+  return body.signed_url;
+}
+
+export async function createUploadUrl(userId: string, contentType: string) {
+  const objectKey = `media/${userId}/${randomUUID()}`;
+  return {
+    objectPath: `/objects/${objectKey}`,
+    uploadUrl: await signObject(objectKey, "PUT", 15 * 60),
+    contentType,
+  };
+}
+
+export async function createReadUrl(objectPath: string) {
+  if (!objectPath.startsWith("/objects/")) throw new Error("Invalid object path");
+  return signObject(objectPath.slice("/objects/".length), "GET", 10 * 60);
+}
+
+function getPrivateFile(objectPath: string) {
+  if (!objectPath.startsWith("/objects/")) throw new Error("Invalid object path");
+  const [bucketName, ...prefix] = privateDir().replace(/^\//, "").split("/");
+  const objectName = `${prefix.join("/")}/${objectPath.slice("/objects/".length)}`.replace(/^\//, "");
+  return objectStorageClient.bucket(bucketName).file(objectName);
+}
+
+export async function verifyUploadedObject(
+  objectPath: string,
+  expected: { contentType: string; maxBytes: number },
+) {
+  const file = getPrivateFile(objectPath);
+  const [exists] = await file.exists();
+  if (!exists) return { valid: false as const, reason: "missing" };
+
+  const [metadata] = await file.getMetadata();
+  const size = Number(metadata.size ?? 0);
+  const contentType = metadata.contentType ?? "";
+  if (
+    !Number.isSafeInteger(size) ||
+    size < 1 ||
+    size > expected.maxBytes ||
+    contentType !== expected.contentType
+  ) {
+    await file.delete({ ignoreNotFound: true });
+    return { valid: false as const, reason: "metadata_mismatch" };
+  }
+  return { valid: true as const, size, contentType };
+}

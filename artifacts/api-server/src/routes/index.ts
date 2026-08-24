@@ -1,8 +1,18 @@
 import { Router, type IRouter } from "express";
+import assetsRouter from "./assets";
+import feedRouter from "./feed";
+import generationsRouter from "./generations";
 import healthRouter from "./health";
+import meRouter from "./me";
+import projectsRouter from "./projects";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(meRouter);
+router.use(projectsRouter);
+router.use(assetsRouter);
+router.use(generationsRouter);
+router.use(feedRouter);
 
 export default router;
