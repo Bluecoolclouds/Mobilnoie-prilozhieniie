@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   ImageBackground,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -111,6 +112,10 @@ const presets = [
 const HIGGSFIELD_PRICING_URL = 'https://higgsfield.ai/pricing';
 
 const STARTING_CREDITS = 8;
+const BOTTOM_NAV_HEIGHT = 64;
+const BOTTOM_NAV_BOTTOM_OFFSET = 12;
+const CHAT_NAV_GAP = 12;
+const CHAT_NAV_RESERVED_BOTTOM = BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BOTTOM_OFFSET + CHAT_NAV_GAP;
 const pricingPlans = [
   { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых AI-креаторов', accent: false },
   { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', accent: true },
@@ -653,6 +658,7 @@ function AuthenticatedMeduhaApp() {
         <ChatScreen
           theme={theme}
           isSignedIn={Boolean(isSignedIn)}
+          bottomInset={webBottomInset}
           messages={chatMessages}
           input={chatInput}
           selectedMode={chatMode}
@@ -1004,6 +1010,7 @@ function HistoryScreen({
 function ChatScreen({
   theme,
   isSignedIn,
+  bottomInset,
   messages,
   input,
   selectedMode,
@@ -1020,6 +1027,7 @@ function ChatScreen({
 }: {
   theme: Theme;
   isSignedIn: boolean;
+  bottomInset: number;
   messages: ChatMessage[];
   input: string;
   selectedMode: CreationMode | null;
@@ -1034,18 +1042,23 @@ function ChatScreen({
   onSend: () => void;
   onOpenCreator: (mode: CreationMode, prompt: string) => void;
 }) {
+  const chatBottomSpace = bottomInset + CHAT_NAV_RESERVED_BOTTOM;
   const quickActions: { mode: CreationMode; icon: keyof typeof Feather.glyphMap; title: string; detail: string }[] = [
     { mode: 'Фото', icon: 'image', title: 'Фото', detail: 'Кадр, стиль, свет' },
     { mode: 'Видео', icon: 'film', title: 'Видео', detail: 'Движение и сцена' },
     { mode: 'Музыка', icon: 'music', title: 'Музыка', detail: 'Трек и настроение' },
   ];
   return (
-    <View style={styles.chatScreen}>
+    <KeyboardAvoidingView
+      style={styles.chatScreen}
+      behavior={Platform.OS === 'web' ? undefined : Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <Header theme={theme} title="ИИ-чат" onBell={() => undefined} />
       <KeyboardAwareScrollViewCompat
+        style={styles.chatScroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.chatContent}
-        bottomOffset={86}
+        bottomOffset={chatBottomSpace}
       >
         <View style={styles.pagePadding}>
           <View style={[styles.chatWelcome, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1102,7 +1115,7 @@ function ChatScreen({
           {!isSignedIn ? <Text testID="chat-auth-hint" style={[styles.chatAuthHint, { color: theme.mutedForeground }]}>Войдите, чтобы получить ответ агента и продолжить к созданию.</Text> : null}
         </View>
       </KeyboardAwareScrollViewCompat>
-      <View style={[styles.chatComposer, { backgroundColor: theme.elevated, borderTopColor: theme.border }]}>
+      <View style={[styles.chatComposer, { marginBottom: chatBottomSpace, backgroundColor: theme.elevated, borderTopColor: theme.border }]}>
         {reference || uploadingReference ? (
           <View testID="chat-reference-preview" style={[styles.chatReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {reference?.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.chatReferenceImage} /> : <View style={[styles.chatReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={16} color={theme.tint} /></View>}
@@ -1117,7 +1130,7 @@ function ChatScreen({
           <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.5 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1247,7 +1260,7 @@ function BottomNav({ theme, active, bottom, onNavigate, onCreate }: { theme: The
     { id: 'profile', label: 'Профиль', icon: 'user' },
   ];
   return (
-    <View style={[styles.bottomNav, { bottom: bottom + 12, backgroundColor: theme.card, borderColor: theme.border }]}>
+    <View style={[styles.bottomNav, { bottom: bottom + BOTTOM_NAV_BOTTOM_OFFSET, backgroundColor: theme.card, borderColor: theme.border }]}>
       {items.slice(0, 2).map((item) => <NavItem key={item.id} item={item} theme={theme} active={active === item.id} onPress={() => onNavigate(item.id)} />)}
       <Pressable testID="open-quick-create" onPress={onCreate} style={[styles.plusButton, { backgroundColor: theme.primary }]}><Feather name="plus" size={22} color={theme.primaryForeground} /></Pressable>
       {items.slice(2).map((item) => <NavItem key={item.id} item={item} theme={theme} active={active === item.id} onPress={() => onNavigate(item.id)} />)}
@@ -1554,7 +1567,7 @@ const mainStyles = StyleSheet.create({
   deleteAssetButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
   signOutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 13, borderRadius: 14, borderWidth: 1 },
   signOutText: { fontSize: typography.caption, fontFamily: 'Inter_600SemiBold' },
-  bottomNav: { position: 'absolute', left: 16, right: 16, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
+  bottomNav: { position: 'absolute', left: 16, right: 16, height: BOTTOM_NAV_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, borderRadius: 32, borderWidth: 1 },
   navItem: { width: 58, alignItems: 'center', gap: 4 },
   navLabel: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
   plusButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
@@ -1788,7 +1801,8 @@ const taskStyles = StyleSheet.create({
 });
 const chatStyles = StyleSheet.create({
   chatScreen: { flex: 1 },
-  chatContent: { paddingBottom: 14 },
+  chatScroll: { flex: 1 },
+  chatContent: { paddingBottom: 16 },
   chatWelcome: { marginTop: 14, padding: 17, borderRadius: 20, borderWidth: 1 },
   chatWelcomeIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   chatWelcomeText: { marginTop: 8, fontSize: typography.caption, lineHeight: 18, fontFamily: 'Inter_400Regular' },
