@@ -2,6 +2,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { creditLedger, db, generationJobs, mediaAssets, projects, users } from "@workspace/db";
+import { serializeGenerationJob } from "../lib/generationResponse";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -22,9 +23,12 @@ function costFor(kind: "image" | "video" | "music") {
 router.get("/generations", requireAuth, async (req, res, next) => {
   try {
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const data = await db.select().from(generationJobs)
+    const rows = await db.select({ job: generationJobs, asset: mediaAssets })
+      .from(generationJobs)
+      .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
       .where(eq(generationJobs.ownerId, user.id))
       .orderBy(desc(generationJobs.createdAt));
+    const data = await Promise.all(rows.map(({ job, asset }) => serializeGenerationJob(job, asset)));
     res.json({ data });
   } catch (error) {
     next(error);
@@ -40,13 +44,15 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const [existing] = await db.select().from(generationJobs)
+    const [existing] = await db.select({ job: generationJobs, asset: mediaAssets })
+      .from(generationJobs)
+      .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
       .where(and(
         eq(generationJobs.ownerId, user.id),
         eq(generationJobs.idempotencyKey, idempotencyKey),
       )).limit(1);
     if (existing) {
-      res.status(200).json(existing);
+      res.status(200).json(await serializeGenerationJob(existing.job, existing.asset));
       return;
     }
     if (input.projectId) {
@@ -99,20 +105,22 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       });
     } catch (error) {
       if (!(error instanceof IdempotencyRaceError)) throw error;
-      const [racingJob] = await db.select().from(generationJobs)
+      const [racingJob] = await db.select({ job: generationJobs, asset: mediaAssets })
+        .from(generationJobs)
+        .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
         .where(and(
           eq(generationJobs.ownerId, user.id),
           eq(generationJobs.idempotencyKey, idempotencyKey),
         )).limit(1);
       if (!racingJob) throw error;
-      res.status(200).json(racingJob);
+      res.status(200).json(await serializeGenerationJob(racingJob.job, racingJob.asset));
       return;
     }
     if (!job) {
       res.status(402).json({ error: "Недостаточно кредитов" });
       return;
     }
-    res.status(202).json(job);
+    res.status(202).json(await serializeGenerationJob(job, null));
   } catch (error) {
     next(error);
   }

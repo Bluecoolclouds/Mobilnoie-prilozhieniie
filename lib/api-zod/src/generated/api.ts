@@ -122,10 +122,23 @@ export const GetAssetPlaybackUrlResponse = zod.object({
 export const ListGenerationsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
+  "ownerId": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceAssetId": zod.string().nullish(),
+  "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date()
+  "creditsCost": zod.string(),
+  "failureCode": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "media": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullish()
 }))
 })
 
@@ -152,22 +165,60 @@ export const CreateGenerationBody = zod.object({
 
 export const CreateGenerationResponse = zod.object({
   "id": zod.string(),
+  "ownerId": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceAssetId": zod.string().nullish(),
+  "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date()
+  "creditsCost": zod.string(),
+  "failureCode": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "media": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullish()
 })
 
 
 export const GetPersonalFeedResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
+  "ownerId": zod.string(),
+  "projectId": zod.string().nullish(),
+  "sourceAssetId": zod.string().nullish(),
+  "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date()
+  "creditsCost": zod.string(),
+  "failureCode": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "media": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullish()
 })),
   "nextCursor": zod.string().nullish()
+})
+
+
+export const ListCreditLedgerResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "userId": zod.string(),
+  "amount": zod.number(),
+  "reason": zod.string(),
+  "referenceId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
 })
 
 

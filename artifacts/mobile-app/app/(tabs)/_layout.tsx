@@ -1,11 +1,7 @@
 import React from 'react';
-import { Redirect, Tabs } from 'expo-router';
-import { useAuth } from '@clerk/expo';
+import { Tabs } from 'expo-router';
 
 export default function TabLayout() {
-  const { isSignedIn } = useAuth();
-  if (!isSignedIn) return <Redirect href="/(auth)/sign-in" />;
-
   return (
     <Tabs
       screenOptions={{

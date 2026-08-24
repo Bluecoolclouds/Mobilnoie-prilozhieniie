@@ -11,6 +11,7 @@ tags:
   - name: projects
   - name: media
   - name: generations
+  - name: credits
 paths:
   /healthz:
     get:
@@ -102,6 +103,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/CreateGenerationRequest" } } }
       responses:
+        "200": { description: Existing job for idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationJob" } } } }
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationJob" } } } }
   /feed:
     get:
@@ -110,6 +112,13 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedResponse" } } } }
+  /credits/ledger:
+    get:
+      operationId: listCreditLedger
+      tags: [credits]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Credit ledger, content: { application/json: { schema: { $ref: "#/components/schemas/CreditLedgerList" } } } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -189,17 +198,47 @@ components:
         prompt: { type: string, minLength: 3, maxLength: 2000 }
     GenerationJob:
       type: object
-      required: [id, kind, prompt, status, createdAt]
+      required: [id, ownerId, kind, prompt, status, creditsCost, createdAt, updatedAt]
       properties:
         id: { type: string }
+        ownerId: { type: string }
+        projectId: { type: string, nullable: true }
+        sourceAssetId: { type: string, nullable: true }
+        resultAssetId: { type: string, nullable: true }
         kind: { type: string }
         prompt: { type: string }
         status: { type: string }
+        creditsCost: { type: string }
+        failureCode: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        media: { $ref: "#/components/schemas/MediaPreview", nullable: true }
     GenerationList:
       type: object
       required: [data]
       properties: { data: { type: array, items: { $ref: "#/components/schemas/GenerationJob" } } }
+    MediaPreview:
+      type: object
+      required: [assetId, contentType, url, expiresInSec]
+      properties:
+        assetId: { type: string }
+        contentType: { type: string }
+        url: { type: string }
+        expiresInSec: { type: number }
+    CreditLedgerEntry:
+      type: object
+      required: [id, userId, amount, reason, createdAt]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        amount: { type: number }
+        reason: { type: string }
+        referenceId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    CreditLedgerList:
+      type: object
+      required: [data]
+      properties: { data: { type: array, items: { $ref: "#/components/schemas/CreditLedgerEntry" } } }
     FeedResponse:
       type: object
       required: [data]

@@ -25,6 +25,7 @@ import type {
   CreateAssetUploadRequest,
   CreateGenerationRequest,
   CreateProjectRequest,
+  CreditLedgerList,
   FeedResponse,
   GenerationJob,
   GenerationList,
@@ -874,6 +875,77 @@ export function useGetPersonalFeed<TData = Awaited<ReturnType<typeof getPersonal
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetPersonalFeedQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCreditLedgerUrl = () => {
+
+
+
+
+  return `/api/credits/ledger`
+}
+
+export const listCreditLedger = async ( options?: Parameters<typeof customFetch>[1]): Promise<CreditLedgerList> => {
+
+  return customFetch<CreditLedgerList>(getListCreditLedgerUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCreditLedgerQueryKey = () => {
+    return [
+    `/api/credits/ledger`
+    ] as const;
+    }
+
+
+export const getListCreditLedgerQueryOptions = <TData = Awaited<ReturnType<typeof listCreditLedger>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCreditLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCreditLedgerQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCreditLedger>>> = ({ signal }) => listCreditLedger({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCreditLedger>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCreditLedgerQueryResult = NonNullable<Awaited<ReturnType<typeof listCreditLedger>>>
+export type ListCreditLedgerQueryError = ErrorType<unknown>
+
+
+
+export function useListCreditLedger<TData = Awaited<ReturnType<typeof listCreditLedger>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCreditLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCreditLedgerQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

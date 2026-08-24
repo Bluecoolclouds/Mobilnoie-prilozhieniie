@@ -102,16 +102,44 @@ export interface CreateGenerationRequest {
   prompt: string;
 }
 
+export interface MediaPreview {
+  assetId: string;
+  contentType: string;
+  url: string;
+  expiresInSec: number;
+}
+
 export interface GenerationJob {
   id: string;
+  ownerId: string;
+  projectId?: string | null;
+  sourceAssetId?: string | null;
+  resultAssetId?: string | null;
   kind: string;
   prompt: string;
   status: string;
+  creditsCost: string;
+  failureCode?: string | null;
   createdAt: string;
+  updatedAt: string;
+  media?: MediaPreview | null;
 }
 
 export interface GenerationList {
   data: GenerationJob[];
+}
+
+export interface CreditLedgerEntry {
+  id: string;
+  userId: string;
+  amount: number;
+  reason: string;
+  referenceId?: string | null;
+  createdAt: string;
+}
+
+export interface CreditLedgerList {
+  data: CreditLedgerEntry[];
 }
 
 export interface FeedResponse {

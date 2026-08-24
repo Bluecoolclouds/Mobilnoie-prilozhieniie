@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import assetsRouter from "./assets";
 import feedRouter from "./feed";
 import generationsRouter from "./generations";
+import creditsRouter from "./credits";
 import healthRouter from "./health";
 import meRouter from "./me";
 import projectsRouter from "./projects";
@@ -14,5 +15,6 @@ router.use(projectsRouter);
 router.use(assetsRouter);
 router.use(generationsRouter);
 router.use(feedRouter);
+router.use(creditsRouter);
 
 export default router;
