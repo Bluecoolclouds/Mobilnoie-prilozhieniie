@@ -91,25 +91,134 @@ export interface PlaybackUrl {
   expiresInSec: number;
 }
 
-export type CreateGenerationRequestKind = typeof CreateGenerationRequestKind[keyof typeof CreateGenerationRequestKind];
+export type CreateImageGenerationRequestKind = typeof CreateImageGenerationRequestKind[keyof typeof CreateImageGenerationRequestKind];
 
 
-export const CreateGenerationRequestKind = {
+export const CreateImageGenerationRequestKind = {
   image: 'image',
-  video: 'video',
-  music: 'music',
 } as const;
 
-export interface CreateGenerationRequest {
+export type ImageGenerationSettingsQuality = typeof ImageGenerationSettingsQuality[keyof typeof ImageGenerationSettingsQuality];
+
+
+export const ImageGenerationSettingsQuality = {
+  standard: 'standard',
+  hd: 'hd',
+} as const;
+
+export interface ImageGenerationSettings {
+  quality: ImageGenerationSettingsQuality;
+}
+
+export interface CreateImageGenerationRequest {
   projectId?: string;
   project?: CreateProjectRequest;
   sourceAssetId?: string;
-  kind: CreateGenerationRequestKind;
+  kind: CreateImageGenerationRequestKind;
   /**
      * @minLength 3
      * @maxLength 2000
      */
   prompt: string;
+  settings?: ImageGenerationSettings;
+}
+
+export type CreateVideoGenerationRequestKind = typeof CreateVideoGenerationRequestKind[keyof typeof CreateVideoGenerationRequestKind];
+
+
+export const CreateVideoGenerationRequestKind = {
+  video: 'video',
+} as const;
+
+export type VideoGenerationSettingsDurationSeconds = typeof VideoGenerationSettingsDurationSeconds[keyof typeof VideoGenerationSettingsDurationSeconds];
+
+
+export const VideoGenerationSettingsDurationSeconds = {
+  NUMBER_5: 5,
+  NUMBER_10: 10,
+} as const;
+
+export interface VideoGenerationSettings {
+  durationSeconds: VideoGenerationSettingsDurationSeconds;
+}
+
+export interface CreateVideoGenerationRequest {
+  projectId?: string;
+  project?: CreateProjectRequest;
+  sourceAssetId?: string;
+  kind: CreateVideoGenerationRequestKind;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  prompt: string;
+  settings?: VideoGenerationSettings;
+}
+
+export type CreateMusicGenerationRequestKind = typeof CreateMusicGenerationRequestKind[keyof typeof CreateMusicGenerationRequestKind];
+
+
+export const CreateMusicGenerationRequestKind = {
+  music: 'music',
+} as const;
+
+export type MusicGenerationSettingsGenre = typeof MusicGenerationSettingsGenre[keyof typeof MusicGenerationSettingsGenre];
+
+
+export const MusicGenerationSettingsGenre = {
+  'cinematic-pop': 'cinematic-pop',
+  electronic: 'electronic',
+  'lo-fi': 'lo-fi',
+} as const;
+
+export interface MusicGenerationSettings {
+  genre: MusicGenerationSettingsGenre;
+}
+
+export interface CreateMusicGenerationRequest {
+  projectId?: string;
+  project?: CreateProjectRequest;
+  sourceAssetId?: string;
+  kind: CreateMusicGenerationRequestKind;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  prompt: string;
+  settings?: MusicGenerationSettings;
+}
+
+export type CreateGenerationRequest = CreateImageGenerationRequest | CreateVideoGenerationRequest | CreateMusicGenerationRequest;
+
+export type GenerationSettingsQuality = typeof GenerationSettingsQuality[keyof typeof GenerationSettingsQuality];
+
+
+export const GenerationSettingsQuality = {
+  standard: 'standard',
+  hd: 'hd',
+} as const;
+
+export type GenerationSettingsDurationSeconds = typeof GenerationSettingsDurationSeconds[keyof typeof GenerationSettingsDurationSeconds];
+
+
+export const GenerationSettingsDurationSeconds = {
+  NUMBER_5: 5,
+  NUMBER_10: 10,
+} as const;
+
+export type GenerationSettingsGenre = typeof GenerationSettingsGenre[keyof typeof GenerationSettingsGenre];
+
+
+export const GenerationSettingsGenre = {
+  'cinematic-pop': 'cinematic-pop',
+  electronic: 'electronic',
+  'lo-fi': 'lo-fi',
+} as const;
+
+export interface GenerationSettings {
+  quality?: GenerationSettingsQuality;
+  durationSeconds?: GenerationSettingsDurationSeconds;
+  genre?: GenerationSettingsGenre;
 }
 
 export interface MediaPreview {
@@ -127,6 +236,7 @@ export interface GenerationJob {
   resultAssetId?: string | null;
   kind: string;
   prompt: string;
+  settings: GenerationSettings;
   status: string;
   creditsCost: string;
   failureCode?: string | null;

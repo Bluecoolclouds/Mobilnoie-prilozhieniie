@@ -5,17 +5,8 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
-import type { CreateGenerationRequestKind } from './createGenerationRequestKind';
-import type { CreateProjectRequest } from './createProjectRequest';
+import type { CreateImageGenerationRequest } from './createImageGenerationRequest';
+import type { CreateMusicGenerationRequest } from './createMusicGenerationRequest';
+import type { CreateVideoGenerationRequest } from './createVideoGenerationRequest';
 
-export interface CreateGenerationRequest {
-  projectId?: string;
-  project?: CreateProjectRequest;
-  sourceAssetId?: string;
-  kind: CreateGenerationRequestKind;
-  /**
-     * @minLength 3
-     * @maxLength 2000
-     */
-  prompt: string;
-}
+export type CreateGenerationRequest = CreateImageGenerationRequest | CreateVideoGenerationRequest | CreateMusicGenerationRequest;

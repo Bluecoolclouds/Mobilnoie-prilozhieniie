@@ -160,6 +160,11 @@ export const ListGenerationsResponse = zod.object({
   "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
+  "settings": zod.object({
+  "quality": zod.enum(['standard', 'hd']).optional(),
+  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
+}),
   "status": zod.string(),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),
@@ -183,25 +188,66 @@ export const CreateGenerationHeader = zod.object({
   "Idempotency-Key": zod.string().max(createGenerationHeaderIdempotencyKeyMax)
 })
 
-export const createGenerationBodyProjectTitleMax = 120;
+export const createGenerationBodyOneProjectTitleMax = 120;
 
-export const createGenerationBodyProjectDescriptionMax = 1000;
+export const createGenerationBodyOneProjectDescriptionMax = 1000;
 
-export const createGenerationBodyPromptMin = 3;
-export const createGenerationBodyPromptMax = 2000;
+export const createGenerationBodyOnePromptMin = 3;
+export const createGenerationBodyOnePromptMax = 2000;
+
+export const createGenerationBodyTwoProjectTitleMax = 120;
+
+export const createGenerationBodyTwoProjectDescriptionMax = 1000;
+
+export const createGenerationBodyTwoPromptMin = 3;
+export const createGenerationBodyTwoPromptMax = 2000;
+
+export const createGenerationBodyThreeProjectTitleMax = 120;
+
+export const createGenerationBodyThreeProjectDescriptionMax = 1000;
+
+export const createGenerationBodyThreePromptMin = 3;
+export const createGenerationBodyThreePromptMax = 2000;
 
 
 
-export const CreateGenerationBody = zod.object({
+export const CreateGenerationBody = zod.union([zod.object({
   "projectId": zod.string().optional(),
   "project": zod.object({
-  "title": zod.string().min(1).max(createGenerationBodyProjectTitleMax),
-  "description": zod.string().max(createGenerationBodyProjectDescriptionMax).optional()
+  "title": zod.string().min(1).max(createGenerationBodyOneProjectTitleMax),
+  "description": zod.string().max(createGenerationBodyOneProjectDescriptionMax).optional()
 }).optional(),
   "sourceAssetId": zod.string().optional(),
-  "kind": zod.enum(['image', 'video', 'music']),
-  "prompt": zod.string().min(createGenerationBodyPromptMin).max(createGenerationBodyPromptMax)
-})
+  "kind": zod.enum(['image']),
+  "prompt": zod.string().min(createGenerationBodyOnePromptMin).max(createGenerationBodyOnePromptMax),
+  "settings": zod.object({
+  "quality": zod.enum(['standard', 'hd'])
+}).optional()
+}),zod.object({
+  "projectId": zod.string().optional(),
+  "project": zod.object({
+  "title": zod.string().min(1).max(createGenerationBodyTwoProjectTitleMax),
+  "description": zod.string().max(createGenerationBodyTwoProjectDescriptionMax).optional()
+}).optional(),
+  "sourceAssetId": zod.string().optional(),
+  "kind": zod.enum(['video']),
+  "prompt": zod.string().min(createGenerationBodyTwoPromptMin).max(createGenerationBodyTwoPromptMax),
+  "settings": zod.object({
+  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)])
+}).optional()
+}),zod.object({
+  "projectId": zod.string().optional(),
+  "project": zod.object({
+  "title": zod.string().min(1).max(createGenerationBodyThreeProjectTitleMax),
+  "description": zod.string().max(createGenerationBodyThreeProjectDescriptionMax).optional()
+}).optional(),
+  "sourceAssetId": zod.string().optional(),
+  "kind": zod.enum(['music']),
+  "prompt": zod.string().min(createGenerationBodyThreePromptMin).max(createGenerationBodyThreePromptMax),
+  "settings": zod.object({
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi'])
+}).optional()
+})])
 
 export const CreateGenerationResponse = zod.object({
   "id": zod.string(),
@@ -211,6 +257,11 @@ export const CreateGenerationResponse = zod.object({
   "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
+  "settings": zod.object({
+  "quality": zod.enum(['standard', 'hd']).optional(),
+  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
+}),
   "status": zod.string(),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),
@@ -234,6 +285,11 @@ export const GetPersonalFeedResponse = zod.object({
   "resultAssetId": zod.string().nullish(),
   "kind": zod.string(),
   "prompt": zod.string(),
+  "settings": zod.object({
+  "quality": zod.enum(['standard', 'hd']).optional(),
+  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
+}),
   "status": zod.string(),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),

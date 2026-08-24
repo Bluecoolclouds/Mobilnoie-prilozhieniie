@@ -5,6 +5,7 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
+import type { GenerationSettings } from './generationSettings';
 import type { MediaPreview } from './mediaPreview';
 
 export interface GenerationJob {
@@ -15,6 +16,7 @@ export interface GenerationJob {
   resultAssetId?: string | null;
   kind: string;
   prompt: string;
+  settings: GenerationSettings;
   status: string;
   creditsCost: string;
   failureCode?: string | null;

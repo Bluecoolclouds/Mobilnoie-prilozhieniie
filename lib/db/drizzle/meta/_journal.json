@@ -29,6 +29,13 @@
       "when": 1787573049601,
       "tag": "0003_petite_nekra",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1787593658275,
+      "tag": "0004_curved_valkyrie",
+      "breakpoints": true
     }
   ]
 }

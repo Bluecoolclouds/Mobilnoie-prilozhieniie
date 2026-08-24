@@ -7,6 +7,18 @@ import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
+const generationSettingsSchema = z.object({
+  quality: z.enum(["standard", "hd"]).optional(),
+  durationSeconds: z.union([z.literal(5), z.literal(10)]).optional(),
+  genre: z.enum(["cinematic-pop", "electronic", "lo-fi"]).optional(),
+}).strict();
+
+function defaultSettingsFor(kind: "image" | "video" | "music") {
+  if (kind === "image") return { quality: "standard" as const };
+  if (kind === "video") return { durationSeconds: 5 as const };
+  return { genre: "cinematic-pop" as const };
+}
+
 const bodySchema = z.object({
   projectId: z.string().uuid().optional(),
   project: z.object({
@@ -16,9 +28,25 @@ const bodySchema = z.object({
   sourceAssetId: z.string().uuid().optional(),
   kind: z.enum(["image", "video", "music"]),
   prompt: z.string().trim().min(3).max(2_000),
+  settings: generationSettingsSchema.optional(),
 }).refine((input) => !(input.projectId && input.project), {
   message: "Укажите существующий проект или данные нового проекта, но не оба варианта",
   path: ["project"],
+}).superRefine((input, ctx) => {
+  if (!input.settings) return;
+  const requiredSetting = input.kind === "image"
+    ? "quality"
+    : input.kind === "video"
+      ? "durationSeconds"
+      : "genre";
+  const providedSettings = Object.keys(input.settings);
+  if (providedSettings.length !== 1 || providedSettings[0] !== requiredSetting) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["settings"],
+      message: `Для ${input.kind} укажите только параметр ${requiredSetting}`,
+    });
+  }
 });
 
 class IdempotencyRaceError extends Error {}
@@ -44,7 +72,13 @@ router.get("/generations", requireAuth, async (req, res, next) => {
 
 router.post("/generations", requireAuth, async (req, res, next) => {
   try {
-    const input = bodySchema.parse(req.body);
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Некорректные параметры генерации", details: parsed.error.flatten() });
+      return;
+    }
+    const input = parsed.data;
+    const settings = input.settings ?? defaultSettingsFor(input.kind);
     const idempotencyKey = req.header("idempotency-key");
     if (!idempotencyKey || idempotencyKey.length > 128) {
       res.status(400).json({ error: "Для запуска требуется Idempotency-Key" });
@@ -107,6 +141,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
           sourceAssetId: input.sourceAssetId,
           kind: input.kind,
           prompt: input.prompt,
+          settings,
           creditsCost: String(creditsCost),
           idempotencyKey,
         }).onConflictDoNothing().returning();

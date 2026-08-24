@@ -41,6 +41,7 @@ import {
   type Asset,
   type CreditEntry,
   type GenerationJob,
+  type GenerationSettings,
   type Project,
   type User,
   useCreateGeneration,
@@ -59,6 +60,7 @@ import {
 type AppScreen = 'feed' | 'chat' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
+type CreatorOption = { label: string; settings: GenerationSettings };
 type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -121,6 +123,22 @@ const pricingPlans = [
   { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', discount: '−20%' as string | null, tag: 'Популярный' as string | null, features: ['Все режимы и стили', 'HD-качество', 'Приоритетная очередь'] },
   { name: 'Ultra', price: '$99', credits: '3 000 кредитов / месяц', detail: 'Для амбициозных проектов', discount: '−23%' as string | null, tag: 'Максимум' as string | null, features: ['Максимальные лимиты', 'Лучшее качество', 'Ранний доступ к новинкам'] },
 ];
+
+const creatorOptionsByMode: Record<CreationMode, CreatorOption[]> = {
+  Фото: [
+    { label: 'Стандарт', settings: { quality: 'standard' } },
+    { label: 'HD', settings: { quality: 'hd' } },
+  ],
+  Видео: [
+    { label: '5 сек', settings: { durationSeconds: 5 } },
+    { label: '10 сек', settings: { durationSeconds: 10 } },
+  ],
+  Музыка: [
+    { label: 'Cinematic pop', settings: { genre: 'cinematic-pop' } },
+    { label: 'Electronic', settings: { genre: 'electronic' } },
+    { label: 'Lo-fi', settings: { genre: 'lo-fi' } },
+  ],
+};
 
 const artwork = [
   { name: 'Первый свет', detail: 'Видео · готово' },
@@ -329,6 +347,7 @@ function AuthenticatedMeduhaApp() {
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<CreationMode>('Фото');
+  const [selectedOptionIndex, setSelectedOptionIndex] = useState(0);
   const [selectedPreset, setSelectedPreset] = useState(0);
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
   const [projectTitle, setProjectTitle] = useState('Новая работа');
@@ -357,6 +376,11 @@ function AuthenticatedMeduhaApp() {
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const selected = presets[selectedPreset];
+  const selectedCreatorOption = creatorOptionsByMode[mode][selectedOptionIndex] ?? creatorOptionsByMode[mode][0];
+  const selectCreationMode = (nextMode: CreationMode) => {
+    setMode(nextMode);
+    setSelectedOptionIndex(0);
+  };
   const resumeParams = useLocalSearchParams<{
     resume?: string;
     mode?: string;
@@ -370,7 +394,7 @@ function AuthenticatedMeduhaApp() {
   };
 
   const openCreator = (nextMode: CreationMode, nextPrompt?: string, nextReference?: SourceReference | null) => {
-    setMode(nextMode);
+    selectCreationMode(nextMode);
     if (nextPrompt) setPrompt(nextPrompt);
     setSourceReference(nextReference ?? null);
     if (!isSignedIn) {
@@ -419,7 +443,7 @@ function AuthenticatedMeduhaApp() {
     } else {
       const nextMode = resumeParams.mode;
       if (nextMode === 'Фото' || nextMode === 'Видео' || nextMode === 'Музыка') {
-        setMode(nextMode);
+        selectCreationMode(nextMode);
       }
       if (typeof resumeParams.prompt === 'string' && resumeParams.prompt) {
         setPrompt(resumeParams.prompt);
@@ -453,16 +477,18 @@ function AuthenticatedMeduhaApp() {
     }
     if (!prompt.trim() || createGenerationMutation.isPending) return;
     try {
-      const kind = mode === 'Фото' ? 'image' : mode === 'Видео' ? 'video' : 'music';
       const title = projectTitle.trim() || `Новая ${mode.toLowerCase()}`;
-      await createGenerationMutation.mutateAsync({
-        data: {
-          project: { title, description: prompt.trim().slice(0, 1000) },
-          kind,
-          prompt: prompt.trim(),
-          ...(sourceReference ? { sourceAssetId: sourceReference.asset.id } : {}),
-        },
-      });
+      const sharedRequest = {
+        project: { title, description: prompt.trim().slice(0, 1000) },
+        prompt: prompt.trim(),
+        ...(sourceReference ? { sourceAssetId: sourceReference.asset.id } : {}),
+      };
+      const generationRequest = mode === 'Фото'
+        ? { ...sharedRequest, kind: 'image' as const, settings: { quality: selectedCreatorOption.settings.quality ?? 'standard' as const } }
+        : mode === 'Видео'
+          ? { ...sharedRequest, kind: 'video' as const, settings: { durationSeconds: selectedCreatorOption.settings.durationSeconds ?? 5 as const } }
+          : { ...sharedRequest, kind: 'music' as const, settings: { genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const } };
+      await createGenerationMutation.mutateAsync({ data: generationRequest });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }),
@@ -619,11 +645,13 @@ function AuthenticatedMeduhaApp() {
           prompt={prompt}
           reference={sourceReference}
           generating={createGenerationMutation.isPending}
+          selectedOptionIndex={selectedOptionIndex}
+          onOptionChange={setSelectedOptionIndex}
           onProjectTitleChange={setProjectTitle}
           onPromptChange={setPrompt}
           onBack={() => setScreen('studio')}
           onGenerate={generate}
-          onModeChange={setMode}
+          onModeChange={selectCreationMode}
           onRemoveReference={clearReference}
         />
       );
@@ -753,6 +781,7 @@ function AuthenticatedMeduhaApp() {
     screen,
     selected,
     selectedPreset,
+    selectedOptionIndex,
     theme,
   ]);
 
@@ -942,7 +971,7 @@ function FeedScreen({
                 style={[styles.feedWorkCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               >
                 <MediaArtwork theme={theme} media={item.media} index={index} style={styles.feedWorkArt} />
-                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}</Text></View>
+                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationSettingsLabel(item.settings)} · {generationStatusLabel(item.status)}</Text></View>
                 {item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}
               </Pressable>
             ))}
@@ -960,6 +989,16 @@ function generationKindLabel(kind: string) {
   if (kind === 'video') return 'Видео';
   if (kind === 'music') return 'Музыка';
   return 'Генерация';
+}
+
+function generationSettingsLabel(settings: GenerationSettings) {
+  if (settings.quality === 'hd') return 'HD';
+  if (settings.quality === 'standard') return 'Стандарт';
+  if (settings.durationSeconds) return `${settings.durationSeconds} сек`;
+  if (settings.genre === 'cinematic-pop') return 'Cinematic pop';
+  if (settings.genre === 'electronic') return 'Electronic';
+  if (settings.genre === 'lo-fi') return 'Lo-fi';
+  return '';
 }
 
 function generationStatusLabel(status: string) {
@@ -998,7 +1037,7 @@ function HistoryScreen({
         ) : generations.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="clock" size={22} color={theme.mutedForeground} /><Text style={[styles.stateTitle, { color: theme.foreground }]}>История пока пуста</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте первую работу в Studio — она появится здесь.</Text><Pressable onPress={onOpenStudio} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Открыть Studio</Text></Pressable></View>
         ) : (
-          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
+          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationSettingsLabel(item.settings)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
         )}
       </View>
     </ScrollView>
@@ -1177,20 +1216,16 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
   );
 }
 
-function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
+function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, selectedOptionIndex, onOptionChange, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; selectedOptionIndex: number; onOptionChange: (index: number) => void; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
   const cost = mode === 'Фото' ? 2 : 3;
-  const creatorOptions = mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD'];
-  const [optionIndex, setOptionIndex] = useState(0);
-  useEffect(() => {
-    setOptionIndex(0);
-  }, [mode]);
+  const creatorOptions = creatorOptionsByMode[mode];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
         <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === mode }} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent' }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
-        <View style={styles.optionRow}>{creatorOptions.map((item, index) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: index === optionIndex }} onPress={() => setOptionIndex(index)} style={[styles.option, { backgroundColor: index === optionIndex ? theme.secondaryForeground : theme.card, borderColor: index === optionIndex ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === optionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} testID={`creator-option-${index}`} accessibilityRole="button" accessibilityState={{ selected: index === selectedOptionIndex }} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}

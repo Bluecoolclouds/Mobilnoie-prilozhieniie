@@ -12,6 +12,7 @@ import {
   projects,
   users,
 } from "@workspace/db";
+import feedRouter from "./feed";
 import generationsRouter from "./generations";
 
 const clerkUserId = `test_${randomUUID()}`;
@@ -24,6 +25,7 @@ type GenerationResponse = {
   id: string;
   projectId: string | null;
   creditsCost: string;
+  settings: { quality?: "standard" | "hd"; durationSeconds?: 5 | 10; genre?: "cinematic-pop" | "electronic" | "lo-fi" };
 };
 
 function attachTestAuth(req: Request, _res: Response, next: NextFunction) {
@@ -66,6 +68,7 @@ async function requestGeneration() {
       },
       kind: "image",
       prompt: "Создай обложку для теста",
+      settings: { quality: "hd" },
     }),
   });
 }
@@ -73,7 +76,7 @@ async function requestGeneration() {
 before(async () => {
   const [user] = await db
     .insert(users)
-    .values({ clerkUserId, creditsBalance: 8 })
+    .values({ clerkUserId, creditsBalance: 20 })
     .returning({ id: users.id });
   databaseUserId = user.id;
 
@@ -81,6 +84,7 @@ before(async () => {
   app.use(express.json());
   app.use(attachTestAuth);
   app.use("/api", generationsRouter);
+  app.use("/api", feedRouter);
 
   server = createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -119,6 +123,7 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(bodies[0].id, bodies[1].id);
   assert.equal(bodies[0].projectId, bodies[1].projectId);
   assert.equal(bodies[0].creditsCost, "2");
+  assert.deepEqual(bodies[0].settings, { quality: "hd" });
 
   const storedProjects = await db
     .select()
@@ -149,5 +154,122 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(storedLedger[0].reason, "generation_reserved");
   assert.equal(storedLedger[0].referenceId, storedJobs[0].id);
   assert.equal(storedJobs[0].projectId, storedProjects[0].id);
-  assert.equal(storedUser.creditsBalance, 6);
+  assert.deepEqual(storedJobs[0].settings, { quality: "hd" });
+  assert.equal(storedUser.creditsBalance, 18);
+});
+
+test("persists the selected duration and music genre", async () => {
+  const cases = [
+    { kind: "video" as const, settings: { durationSeconds: 10 as const }, prompt: "Сделай короткий динамичный ролик" },
+    { kind: "music" as const, settings: { genre: "lo-fi" as const }, prompt: "Создай мягкий вечерний трек" },
+  ];
+
+  for (const entry of cases) {
+    const idempotencyKey = `generation_${randomUUID()}`;
+    const response = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": idempotencyKey,
+      },
+      body: JSON.stringify({
+        project: { title: `Настройки ${entry.kind}` },
+        kind: entry.kind,
+        prompt: entry.prompt,
+        settings: entry.settings,
+      }),
+    });
+    const body = await response.json() as GenerationResponse;
+    assert.equal(response.status, 202);
+    assert.deepEqual(body.settings, entry.settings);
+
+    const [storedJob] = await db
+      .select({ settings: generationJobs.settings })
+      .from(generationJobs)
+      .where(eq(generationJobs.id, body.id));
+    assert.deepEqual(storedJob.settings, entry.settings);
+  }
+});
+
+test("keeps legacy requests working and rejects invalid setting combinations", async () => {
+  const legacyResponse = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      project: { title: "Совместимый запуск" },
+      kind: "video",
+      prompt: "Создай совместимый короткий ролик",
+    }),
+  });
+  const legacyBody = await legacyResponse.json() as GenerationResponse;
+  assert.equal(legacyResponse.status, 202);
+  assert.deepEqual(legacyBody.settings, { durationSeconds: 5 });
+
+  const invalidSettings = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "image",
+      prompt: "Неверное сочетание параметров",
+      settings: { durationSeconds: 10 },
+    }),
+  });
+  assert.equal(invalidSettings.status, 400);
+
+  const unknownSettingsKey = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "image",
+      prompt: "Неизвестный параметр не должен игнорироваться",
+      settings: { quality: "hd", unexpected: true },
+    }),
+  });
+  assert.equal(unknownSettingsKey.status, 400);
+
+  const bothProjectForms = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      projectId: randomUUID(),
+      project: { title: "Нельзя передать оба варианта" },
+      kind: "image",
+      prompt: "Проверка исключающего выбора проекта",
+      settings: { quality: "standard" },
+    }),
+  });
+  assert.equal(bothProjectForms.status, 400);
+});
+
+test("normalizes empty legacy settings in generation history and feed", async () => {
+  const [legacyJob] = await db.insert(generationJobs).values({
+    ownerId: databaseUserId,
+    kind: "video",
+    prompt: "Старый ролик без сохранённой длительности",
+    settings: {},
+    creditsCost: "3",
+    idempotencyKey: `legacy_${randomUUID()}`,
+  }).returning({ id: generationJobs.id });
+
+  const generationsResponse = await fetch(`${baseUrl}/api/generations`);
+  const generationsBody = await generationsResponse.json() as { data: Array<GenerationResponse> };
+  assert.equal(generationsResponse.status, 200);
+  assert.deepEqual(generationsBody.data.find((job) => job.id === legacyJob.id)?.settings, { durationSeconds: 5 });
+
+  const feedResponse = await fetch(`${baseUrl}/api/feed`);
+  const feedBody = await feedResponse.json() as { data: Array<GenerationResponse> };
+  assert.equal(feedResponse.status, 200);
+  assert.deepEqual(feedBody.data.find((job) => job.id === legacyJob.id)?.settings, { durationSeconds: 5 });
 });

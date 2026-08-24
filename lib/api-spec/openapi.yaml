@@ -355,17 +355,71 @@ components:
       required: [assetId, url, expiresInSec]
       properties: { assetId: { type: string }, url: { type: string }, expiresInSec: { type: number } }
     CreateGenerationRequest:
+      oneOf:
+        - $ref: "#/components/schemas/CreateImageGenerationRequest"
+        - $ref: "#/components/schemas/CreateVideoGenerationRequest"
+        - $ref: "#/components/schemas/CreateMusicGenerationRequest"
+    CreateImageGenerationRequest:
       type: object
       required: [kind, prompt]
+      not: { required: [projectId, project] }
       properties:
         projectId: { type: string }
         project: { $ref: "#/components/schemas/CreateProjectRequest" }
         sourceAssetId: { type: string }
-        kind: { type: string, enum: [image, video, music] }
+        kind: { type: string, enum: [image] }
         prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings: { $ref: "#/components/schemas/ImageGenerationSettings" }
+    CreateVideoGenerationRequest:
+      type: object
+      required: [kind, prompt]
+      not: { required: [projectId, project] }
+      properties:
+        projectId: { type: string }
+        project: { $ref: "#/components/schemas/CreateProjectRequest" }
+        sourceAssetId: { type: string }
+        kind: { type: string, enum: [video] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings: { $ref: "#/components/schemas/VideoGenerationSettings" }
+    CreateMusicGenerationRequest:
+      type: object
+      required: [kind, prompt]
+      not: { required: [projectId, project] }
+      properties:
+        projectId: { type: string }
+        project: { $ref: "#/components/schemas/CreateProjectRequest" }
+        sourceAssetId: { type: string }
+        kind: { type: string, enum: [music] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings: { $ref: "#/components/schemas/MusicGenerationSettings" }
+    ImageGenerationSettings:
+      type: object
+      required: [quality]
+      additionalProperties: false
+      properties:
+        quality: { type: string, enum: [standard, hd] }
+    VideoGenerationSettings:
+      type: object
+      required: [durationSeconds]
+      additionalProperties: false
+      properties:
+        durationSeconds: { type: integer, enum: [5, 10] }
+    MusicGenerationSettings:
+      type: object
+      required: [genre]
+      additionalProperties: false
+      properties:
+        genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
+    GenerationSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        quality: { type: string, enum: [standard, hd] }
+        durationSeconds: { type: integer, enum: [5, 10] }
+        genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
     GenerationJob:
       type: object
-      required: [id, ownerId, kind, prompt, status, creditsCost, createdAt, updatedAt]
+      required: [id, ownerId, kind, prompt, settings, status, creditsCost, createdAt, updatedAt]
       properties:
         id: { type: string }
         ownerId: { type: string }
@@ -374,6 +428,7 @@ components:
         resultAssetId: { type: string, nullable: true }
         kind: { type: string }
         prompt: { type: string }
+        settings: { $ref: "#/components/schemas/GenerationSettings" }
         status: { type: string }
         creditsCost: { type: string }
         failureCode: { type: string, nullable: true }
