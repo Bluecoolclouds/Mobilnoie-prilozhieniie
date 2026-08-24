@@ -2,3 +2,4 @@
 - [Mobile auth SDK compatibility](mobile-auth-sdk-compatibility.md) — Expo’s React constraint takes precedence; installed Clerk SSO self-activates completed sessions.
 - [Expo auth route guard](expo-auth-route-guard.md) — Protect the tabs entry, not the root stack; route groups are unreliable as web guard predicates.
 - [Generation response contract](generation-response-contract.md) — Feed, history, and creation responses share one complete job shape with explicit media.
+- [Development admin access](development-admin-access.md) — Development permits all authenticated users by explicit owner choice; production remains allowlist-only.
