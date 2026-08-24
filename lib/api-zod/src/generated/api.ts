@@ -274,6 +274,30 @@ export const GetCreditLedgerResponse = zod.object({
 })
 
 
+export const sendAiChatBodyMessageMax = 1200;
+
+export const sendAiChatBodyHistoryItemMessageMax = 1200;
+
+export const sendAiChatBodyHistoryMax = 12;
+
+
+
+export const SendAiChatBody = zod.object({
+  "message": zod.string().min(1).max(sendAiChatBodyMessageMax),
+  "mode": zod.enum(['Фото', 'Видео', 'Музыка']).optional(),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "message": zod.string().min(1).max(sendAiChatBodyHistoryItemMessageMax)
+})).max(sendAiChatBodyHistoryMax).optional()
+})
+
+export const SendAiChatResponse = zod.object({
+  "reply": zod.string(),
+  "mode": zod.enum(['Фото', 'Видео', 'Музыка']),
+  "nextAction": zod.string()
+})
+
+
 export const GetAdminOverviewResponse = zod.object({
   "generatedAt": zod.coerce.date(),
   "health": zod.object({

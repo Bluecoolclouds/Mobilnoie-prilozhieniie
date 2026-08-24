@@ -27,6 +27,8 @@ import type {
   AdminOverview,
   AdminProjectList,
   AdminUserList,
+  AiChatRequest,
+  AiChatResponse,
   Asset,
   AssetList,
   AssetUploadTarget,
@@ -1179,6 +1181,71 @@ export function useGetCreditLedger<TData = Awaited<ReturnType<typeof getCreditLe
 
 
 
+
+export const getSendAiChatUrl = () => {
+
+
+
+
+  return `/api/ai/chat`
+}
+
+export const sendAiChat = async (aiChatRequest: AiChatRequest, options?: Parameters<typeof customFetch>[1]): Promise<AiChatResponse> => {
+
+  return customFetch<AiChatResponse>(getSendAiChatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(aiChatRequest)
+  }
+);}
+
+
+
+
+
+export const getSendAiChatMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiChat>>, TError,{data: BodyType<AiChatRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendAiChat>>, TError,{data: BodyType<AiChatRequest>}, TContext> => {
+
+const mutationKey = ['sendAiChat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendAiChat>>, {data: BodyType<AiChatRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendAiChat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendAiChatMutationResult = NonNullable<Awaited<ReturnType<typeof sendAiChat>>>
+    export type SendAiChatMutationBody = BodyType<AiChatRequest>
+    export type SendAiChatMutationError = ErrorType<void>
+
+    export const useSendAiChat = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAiChat>>, TError,{data: BodyType<AiChatRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendAiChat>>,
+        TError,
+        {data: BodyType<AiChatRequest>},
+        TContext
+      > => {
+      return useMutation(getSendAiChatMutationOptions(options));
+    }
 
 export const getGetAdminOverviewUrl = () => {
 

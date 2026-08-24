@@ -16,11 +16,6 @@ export function requireAdmin(
   next: NextFunction,
 ): void {
   requireAuth(req, res, () => {
-    if (process.env.ADMIN_ACCESS_MODE === "all-authenticated") {
-      next();
-      return;
-    }
-
     const admins = configuredAdminIds();
     if (admins.size === 0) {
       req.log.error("Admin access was requested before ADMIN_CLERK_USER_IDS was configured");

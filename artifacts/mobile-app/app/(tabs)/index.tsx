@@ -21,6 +21,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -40,21 +41,36 @@ import {
   type Project,
   type User,
   useCreateGeneration,
+  useCreateAssetUpload,
   useDeleteAsset,
+  useConfirmAssetUpload,
   useGetCreditLedger,
   useGetCurrentUser,
   useGetPersonalFeed,
   useListAssets,
   useListGenerations,
   useListProjects,
+  useSendAiChat,
 } from '@workspace/api-client-react';
 
-type AppScreen = 'feed' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
+type AppScreen = 'feed' | 'chat' | 'history' | 'studio' | 'profile' | 'campaign' | 'preset' | 'creator';
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
+type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  mode?: CreationMode;
+  nextAction?: string;
+};
+type SourceReference = {
+  asset: Asset;
+  previewUri: string;
+};
 
 type CreationIntent =
   | { target: 'quick' }
+  | { target: 'chat' }
   | { target: 'creator'; mode: CreationMode; prompt?: string };
 const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/preset-upload.webp'),
@@ -72,6 +88,15 @@ const presetPosters: ImageSourcePropType[] = [
 
 function createIdempotencyKey() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function inferReferenceContentType(uri: string) {
+  const extension = uri.split('?')[0].split('.').pop()?.toLowerCase();
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
+  if (extension === 'png') return 'image/png';
+  if (extension === 'webp') return 'image/webp';
+  if (extension === 'mp4') return 'video/mp4';
+  return null;
 }
 
 const presets = [
@@ -308,11 +333,20 @@ function AuthenticatedMeduhaApp() {
   const [pricingOpen, setPricingOpen] = useState(false);
   const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
+  const [sourceReference, setSourceReference] = useState<SourceReference | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatMode, setChatMode] = useState<CreationMode | null>(null);
+  const [chatStatus, setChatStatus] = useState<'idle' | 'provider-unavailable' | 'error'>('idle');
+  const [referenceUploading, setReferenceUploading] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const createGenerationMutation = useCreateGeneration({
     request: { headers: { 'Idempotency-Key': idempotencyKey } },
   });
   const deleteAssetMutation = useDeleteAsset();
+  const createAssetUploadMutation = useCreateAssetUpload();
+  const confirmAssetUploadMutation = useConfirmAssetUpload();
+  const sendAiChatMutation = useSendAiChat();
   const credits = creditLedgerQuery.data?.balance ?? currentUserQuery.data?.creditsBalance ?? 0;
   const theme = isDark ? colors.dark : colors.light;
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
@@ -330,9 +364,10 @@ function AuthenticatedMeduhaApp() {
     setTimeout(() => setNotice(''), 1800);
   };
 
-  const openCreator = (nextMode: CreationMode, nextPrompt?: string) => {
+  const openCreator = (nextMode: CreationMode, nextPrompt?: string, nextReference?: SourceReference | null) => {
     setMode(nextMode);
     if (nextPrompt) setPrompt(nextPrompt);
+    setSourceReference(nextReference ?? null);
     if (!isSignedIn) {
       setAuthIntent({ target: 'creator', mode: nextMode, prompt: nextPrompt });
       setAuthGateOpen(true);
@@ -374,6 +409,8 @@ function AuthenticatedMeduhaApp() {
     setAuthIntent(null);
     if (resumeParams.resume === 'quick') {
       setSheetOpen(true);
+    } else if (resumeParams.resume === 'chat') {
+      setScreen('chat');
     } else {
       const nextMode = resumeParams.mode;
       if (nextMode === 'Фото' || nextMode === 'Видео' || nextMode === 'Музыка') {
@@ -391,7 +428,9 @@ function AuthenticatedMeduhaApp() {
   const continueWithAuth = (path: '/(auth)/sign-in' | '/(auth)/sign-up') => {
     const params = authIntent?.target === 'creator'
       ? { returnTo: 'creator', mode: authIntent.mode, prompt: authIntent.prompt }
-      : { returnTo: 'quick' };
+      : authIntent?.target === 'chat'
+        ? { returnTo: 'chat' }
+        : { returnTo: 'quick' };
     setAuthGateOpen(false);
     router.push({ pathname: path, params });
   };
@@ -412,7 +451,12 @@ function AuthenticatedMeduhaApp() {
       const kind = mode === 'Фото' ? 'image' : mode === 'Видео' ? 'video' : 'music';
       const title = projectTitle.trim() || `Новая ${mode.toLowerCase()}`;
       await createGenerationMutation.mutateAsync({
-        data: { project: { title, description: prompt.trim().slice(0, 1000) }, kind, prompt: prompt.trim() },
+        data: {
+          project: { title, description: prompt.trim().slice(0, 1000) },
+          kind,
+          prompt: prompt.trim(),
+          ...(sourceReference ? { sourceAssetId: sourceReference.asset.id } : {}),
+        },
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
@@ -423,6 +467,7 @@ function AuthenticatedMeduhaApp() {
       ]);
       setIdempotencyKey(createIdempotencyKey());
       setProjectTitle('Новая работа');
+      setSourceReference(null);
       setScreen('history');
       toast(`${mode} добавлено в историю`);
     } catch (error) {
@@ -431,6 +476,107 @@ function AuthenticatedMeduhaApp() {
         : undefined;
       if (status === 402) setPricingOpen(true);
       else toast('Не удалось запустить генерацию');
+    }
+  };
+
+  const clearReference = () => {
+    setSourceReference(null);
+  };
+
+  const pickReference = async () => {
+    if (!isSignedIn) {
+      setAuthIntent({ target: 'creator', mode: chatMode ?? 'Фото', prompt: chatInput || undefined });
+      setAuthGateOpen(true);
+      return;
+    }
+    if (referenceUploading) return;
+    const pickerResult = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images', 'videos'],
+      allowsMultipleSelection: false,
+      quality: 0.9,
+    });
+    if (pickerResult.canceled) return;
+    const selectedAsset = pickerResult.assets[0];
+    const contentType = selectedAsset.mimeType ?? inferReferenceContentType(selectedAsset.uri);
+    if (!contentType || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4'].includes(contentType)) {
+      toast('Поддерживаются JPG, PNG, WebP и MP4');
+      return;
+    }
+    setReferenceUploading(true);
+    try {
+      const fileResponse = await fetch(selectedAsset.uri);
+      const fileBody = await fileResponse.blob();
+      const size = selectedAsset.fileSize ?? fileBody.size;
+      if (!size || size > 500 * 1024 * 1024) {
+        toast('Файл должен быть не больше 500 МБ');
+        return;
+      }
+      const upload = await createAssetUploadMutation.mutateAsync({
+        data: {
+          name: selectedAsset.fileName ?? `reference-${Date.now()}.${contentType === 'video/mp4' ? 'mp4' : contentType.split('/')[1]}`,
+          size,
+          contentType,
+        },
+      });
+      const uploadResponse = await fetch(upload.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: fileBody,
+      });
+      if (!uploadResponse.ok) throw new Error('Reference upload failed');
+      const readyAsset = await confirmAssetUploadMutation.mutateAsync({ assetId: upload.asset.id });
+      setSourceReference({ asset: readyAsset, previewUri: selectedAsset.uri });
+      await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
+    } catch {
+      toast('Не удалось загрузить референс');
+    } finally {
+      setReferenceUploading(false);
+    }
+  };
+
+  const sendChatMessage = async (message = chatInput, nextMode?: CreationMode) => {
+    const normalizedMessage = message.trim();
+    const effectiveMode = nextMode ?? chatMode;
+    if (!normalizedMessage || sendAiChatMutation.isPending) return;
+    if (!isSignedIn) {
+      setAuthIntent({ target: 'chat' });
+      setAuthGateOpen(true);
+      return;
+    }
+    const userMessage: ChatMessage = {
+      id: createIdempotencyKey(),
+      role: 'user',
+      text: normalizedMessage,
+    };
+    setChatMessages((messages) => [...messages, userMessage]);
+    setChatInput('');
+    setChatStatus('idle');
+    try {
+      const response = await sendAiChatMutation.mutateAsync({
+        data: {
+          message: normalizedMessage,
+          ...(effectiveMode ? { mode: effectiveMode } : {}),
+          ...(chatMessages.length ? {
+            history: chatMessages.slice(-12).map((chatMessage) => ({
+              role: chatMessage.role,
+              message: chatMessage.text.slice(0, 1_200),
+            })),
+          } : {}),
+        },
+      });
+      setChatMode(response.mode);
+      setChatMessages((messages) => [...messages, {
+        id: createIdempotencyKey(),
+        role: 'assistant',
+        text: response.reply,
+        mode: response.mode,
+        nextAction: response.nextAction,
+      }]);
+    } catch (error) {
+      const status = typeof error === 'object' && error !== null && 'status' in error
+        ? (error as { status?: number }).status
+        : undefined;
+      setChatStatus(status === 503 ? 'provider-unavailable' : 'error');
     }
   };
 
@@ -466,12 +612,14 @@ function AuthenticatedMeduhaApp() {
           credits={credits}
           projectTitle={projectTitle}
           prompt={prompt}
+          reference={sourceReference}
           generating={createGenerationMutation.isPending}
           onProjectTitleChange={setProjectTitle}
           onPromptChange={setPrompt}
           onBack={() => setScreen('studio')}
           onGenerate={generate}
           onModeChange={setMode}
+          onRemoveReference={clearReference}
         />
       );
     }
@@ -497,6 +645,30 @@ function AuthenticatedMeduhaApp() {
           loading={generationsQuery.isLoading}
           onOpenStudio={() => setScreen('studio')}
           onOpenMedia={openSignedMedia}
+        />
+      );
+    }
+    if (screen === 'chat') {
+      return (
+        <ChatScreen
+          theme={theme}
+          isSignedIn={Boolean(isSignedIn)}
+          messages={chatMessages}
+          input={chatInput}
+          selectedMode={chatMode}
+          reference={sourceReference}
+          uploadingReference={referenceUploading}
+          sending={sendAiChatMutation.isPending}
+          status={chatStatus}
+          onInputChange={setChatInput}
+          onQuickAction={(nextMode) => {
+            setChatMode(nextMode);
+            void sendChatMessage(`Хочу создать ${nextMode.toLowerCase()}. Помоги составить идею и подготовить запуск.`, nextMode);
+          }}
+          onAttach={pickReference}
+          onRemoveReference={clearReference}
+          onSend={() => { void sendChatMessage(); }}
+          onOpenCreator={(nextMode, nextPrompt) => openCreator(nextMode, nextPrompt, sourceReference)}
         />
       );
     }
@@ -566,13 +738,19 @@ function AuthenticatedMeduhaApp() {
     projectsQuery.data,
     projectTitle,
     prompt,
+    sourceReference,
+    chatMessages,
+    chatInput,
+    chatMode,
+    chatStatus,
+    referenceUploading,
     screen,
     selected,
     selectedPreset,
     theme,
   ]);
 
-  const showsNav = screen === 'feed' || screen === 'history' || screen === 'studio' || screen === 'profile';
+  const showsNav = screen === 'feed' || screen === 'chat' || screen === 'studio' || screen === 'profile';
 
   return (
     <View style={[styles.app, { backgroundColor: theme.background, paddingTop: webTopInset }]}>
@@ -685,7 +863,7 @@ function StudioScreen({
           <View style={[styles.progressTrack, { backgroundColor: theme.input }]}><View style={[styles.progressValue, { backgroundColor: theme.tint }]} /></View>
         </Pressable>
         <SectionTitle theme={theme} title="Последнее" action="Вся история" onPress={onHistory} />
-        <Pressable onPress={onHistory} style={[styles.latestCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Pressable testID="studio-open-history" accessibilityRole="button" accessibilityLabel="Открыть историю генераций" onPress={onHistory} style={[styles.latestCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Art theme={theme} index={3} style={styles.latestArt} />
           <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Послесвечение</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Видео · связано с кампанией</Text></View>
           <Feather name="chevron-right" size={18} color={theme.mutedForeground} />
@@ -809,7 +987,7 @@ function HistoryScreen({
 }) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <Header theme={theme} title="История" onBell={() => undefined} />
+      <Header theme={theme} title="История" onBack={onOpenStudio} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>Ваши генерации</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Результаты, черновики и работа в очереди.</Text>
         {loading ? (
           <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Загружаем историю…</Text></View>
@@ -820,6 +998,126 @@ function HistoryScreen({
         )}
       </View>
     </ScrollView>
+  );
+}
+
+function ChatScreen({
+  theme,
+  isSignedIn,
+  messages,
+  input,
+  selectedMode,
+  reference,
+  uploadingReference,
+  sending,
+  status,
+  onInputChange,
+  onQuickAction,
+  onAttach,
+  onRemoveReference,
+  onSend,
+  onOpenCreator,
+}: {
+  theme: Theme;
+  isSignedIn: boolean;
+  messages: ChatMessage[];
+  input: string;
+  selectedMode: CreationMode | null;
+  reference: SourceReference | null;
+  uploadingReference: boolean;
+  sending: boolean;
+  status: 'idle' | 'provider-unavailable' | 'error';
+  onInputChange: (value: string) => void;
+  onQuickAction: (mode: CreationMode) => void;
+  onAttach: () => void;
+  onRemoveReference: () => void;
+  onSend: () => void;
+  onOpenCreator: (mode: CreationMode, prompt: string) => void;
+}) {
+  const quickActions: { mode: CreationMode; icon: keyof typeof Feather.glyphMap; title: string; detail: string }[] = [
+    { mode: 'Фото', icon: 'image', title: 'Фото', detail: 'Кадр, стиль, свет' },
+    { mode: 'Видео', icon: 'film', title: 'Видео', detail: 'Движение и сцена' },
+    { mode: 'Музыка', icon: 'music', title: 'Музыка', detail: 'Трек и настроение' },
+  ];
+  return (
+    <View style={styles.chatScreen}>
+      <Header theme={theme} title="ИИ-чат" onBell={() => undefined} />
+      <KeyboardAwareScrollViewCompat
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.chatContent}
+        bottomOffset={86}
+      >
+        <View style={styles.pagePadding}>
+          <View style={[styles.chatWelcome, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={[styles.chatWelcomeIcon, { backgroundColor: theme.accent }]}>
+              <Feather name="zap" size={19} color={theme.tint} />
+            </View>
+            <Text style={[styles.screenTitle, { color: theme.foreground }]}>Начнём с замысла</Text>
+            <Text style={[styles.chatWelcomeText, { color: theme.mutedForeground }]}>Опишите сцену или прикрепите референс для шага создания. Я помогу выбрать фото, видео или музыку и подготовить создание.</Text>
+          </View>
+          {messages.length === 0 ? (
+            <>
+              <SectionTitle theme={theme} title="Быстрый старт" caption="Выберите, что хотите сделать." />
+              <View style={styles.chatQuickActions}>
+                {quickActions.map((action) => (
+                  <Pressable
+                    key={action.mode}
+                    testID={`chat-quick-${action.mode.toLowerCase()}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Помочь создать ${action.mode.toLowerCase()}`}
+                    disabled={sending}
+                    onPress={() => onQuickAction(action.mode)}
+                    style={[styles.chatQuickAction, { backgroundColor: theme.card, borderColor: theme.border }]}
+                  >
+                    <Feather name={action.icon} size={17} color={theme.tint} />
+                    <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{action.title}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{action.detail}</Text></View>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
+          <View style={styles.chatMessages} accessibilityLabel="Сообщения чата">
+            {messages.map((message) => (
+              <View key={message.id} style={[styles.chatBubble, message.role === 'user' ? styles.chatBubbleUser : styles.chatBubbleAssistant, { backgroundColor: message.role === 'user' ? theme.primary : theme.card, borderColor: message.role === 'user' ? theme.primary : theme.border }]}>
+                <Text style={[styles.chatBubbleLabel, { color: message.role === 'user' ? theme.primaryForeground : theme.tint }]}>{message.role === 'user' ? 'ВЫ' : 'MEDUHA AI'}</Text>
+                <Text style={[styles.chatBubbleText, { color: message.role === 'user' ? theme.primaryForeground : theme.foreground }]}>{message.text}</Text>
+                {message.role === 'assistant' && message.mode ? (
+                  <Pressable testID={`chat-open-creator-${message.id}`} accessibilityRole="button" onPress={() => onOpenCreator(message.mode!, message.text)} style={[styles.chatCreateAction, { backgroundColor: theme.secondary }]}>
+                    <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction ?? `Открыть создание ${message.mode.toLowerCase()}`}</Text>
+                    <Feather name="arrow-right" size={14} color={theme.tint} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+            {sending ? <View testID="chat-loading" style={[styles.chatTyping, { backgroundColor: theme.card, borderColor: theme.border }]}><ActivityIndicator size="small" color={theme.tint} /><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Агент подбирает следующий шаг…</Text></View> : null}
+          </View>
+          {status === 'provider-unavailable' ? (
+            <View testID="chat-provider-setup" style={[styles.chatStatus, { backgroundColor: theme.accent, borderColor: theme.border }]}>
+              <Feather name="settings" size={17} color={theme.tint} />
+              <View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>ИИ-провайдер ещё не подключён</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Подключите AI-провайдера к окружению, затем попробуйте снова. Сообщение и референс останутся в чате.</Text></View>
+            </View>
+          ) : status === 'error' ? (
+            <View testID="chat-error" style={[styles.chatStatus, { backgroundColor: theme.accent, borderColor: theme.border }]}><Feather name="alert-circle" size={17} color={theme.tint} /><Text style={[styles.cardDetail, styles.flexOne, { color: theme.mutedForeground }]}>Не удалось получить ответ. Проверьте подключение и повторите попытку.</Text></View>
+          ) : null}
+          {!isSignedIn ? <Text testID="chat-auth-hint" style={[styles.chatAuthHint, { color: theme.mutedForeground }]}>Войдите, чтобы получить ответ агента и продолжить к созданию.</Text> : null}
+        </View>
+      </KeyboardAwareScrollViewCompat>
+      <View style={[styles.chatComposer, { backgroundColor: theme.elevated, borderTopColor: theme.border }]}>
+        {reference || uploadingReference ? (
+          <View testID="chat-reference-preview" style={[styles.chatReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {reference?.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.chatReferenceImage} /> : <View style={[styles.chatReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={16} color={theme.tint} /></View>}
+            <View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{uploadingReference ? 'Загружаем референс…' : reference?.asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{uploadingReference ? 'Подождите перед отправкой сообщения' : 'Референс будет передан в создание'}</Text></View>
+            {!uploadingReference ? <Pressable testID="chat-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable> : <ActivityIndicator size="small" color={theme.tint} />}
+          </View>
+        ) : null}
+        {selectedMode ? <Text style={[styles.chatModeHint, { color: theme.mutedForeground }]}>Режим: {selectedMode}</Text> : null}
+        <View style={styles.chatInputRow}>
+          <Pressable testID="chat-attach-reference" accessibilityRole="button" accessibilityLabel="Прикрепить фото или видео референс" disabled={uploadingReference || sending} onPress={onAttach} style={[styles.chatAttachButton, { backgroundColor: theme.secondary }]}><Feather name="paperclip" size={18} color={theme.tint} /></Pressable>
+          <TextInput testID="chat-input" value={input} onChangeText={onInputChange} editable={!sending && !uploadingReference} multiline placeholder="Опишите задачу…" placeholderTextColor={theme.mutedForeground} style={[styles.chatInput, { backgroundColor: theme.card, borderColor: theme.border, color: theme.foreground }]} />
+          <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.5 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -853,7 +1151,7 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
   );
 }
 
-function CreatorScreen({ theme, mode, credits, projectTitle, prompt, generating, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; generating: boolean; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void }) {
+function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
   const cost = mode === 'Фото' ? 2 : 3;
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -864,6 +1162,7 @@ function CreatorScreen({ theme, mode, credits, projectTitle, prompt, generating,
         <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
+        {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
@@ -943,7 +1242,7 @@ function ProfileScreen({
 function BottomNav({ theme, active, bottom, onNavigate, onCreate }: { theme: Theme; active: AppScreen; bottom: number; onNavigate: (screen: AppScreen) => void; onCreate: () => void }) {
   const items: { id: AppScreen; label: string; icon: keyof typeof Feather.glyphMap }[] = [
     { id: 'feed', label: 'Лента', icon: 'rss' },
-    { id: 'history', label: 'История', icon: 'clock' },
+    { id: 'chat', label: 'ИИ-чат', icon: 'message-circle' },
     { id: 'studio', label: 'Студия', icon: 'star' },
     { id: 'profile', label: 'Профиль', icon: 'user' },
   ];
@@ -1487,4 +1786,37 @@ const taskStyles = StyleSheet.create({
   confirmCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   confirmDelete: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
 });
-const styles = { ...taskStyles, ...mainStyles };
+const chatStyles = StyleSheet.create({
+  chatScreen: { flex: 1 },
+  chatContent: { paddingBottom: 14 },
+  chatWelcome: { marginTop: 14, padding: 17, borderRadius: 20, borderWidth: 1 },
+  chatWelcomeIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  chatWelcomeText: { marginTop: 8, fontSize: typography.caption, lineHeight: 18, fontFamily: 'Inter_400Regular' },
+  chatQuickActions: { gap: 8 },
+  chatQuickAction: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingHorizontal: 14, borderWidth: 1, borderRadius: 16 },
+  chatMessages: { gap: 9, marginTop: 18 },
+  chatBubble: { maxWidth: '92%', padding: 13, borderWidth: 1, borderRadius: 17 },
+  chatBubbleUser: { alignSelf: 'flex-end', borderBottomRightRadius: 5 },
+  chatBubbleAssistant: { alignSelf: 'flex-start', borderBottomLeftRadius: 5 },
+  chatBubbleLabel: { fontSize: typography.micro, letterSpacing: 0.7, fontFamily: 'Inter_700Bold' },
+  chatBubbleText: { marginTop: 5, fontSize: typography.caption, lineHeight: 18, fontFamily: 'Inter_400Regular' },
+  chatTyping: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 8, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderRadius: 16 },
+  chatCreateAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 38, paddingHorizontal: 11, borderRadius: 11 },
+  chatCreateActionText: { flex: 1, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  chatStatus: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: 13, borderWidth: 1, borderRadius: 15 },
+  chatAuthHint: { marginTop: 13, fontSize: typography.micro, lineHeight: 16, fontFamily: 'Inter_500Medium' },
+  chatComposer: { paddingHorizontal: 16, paddingTop: 9, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  chatReference: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 8, padding: 8, borderWidth: 1, borderRadius: 13 },
+  chatReferenceImage: { width: 42, height: 42, borderRadius: 9 },
+  chatReferenceVideo: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  chatReferenceRemove: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
+  chatModeHint: { marginBottom: 5, fontSize: typography.micro, fontFamily: 'Inter_500Medium' },
+  chatInputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  chatAttachButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  chatInput: { flex: 1, minHeight: 42, maxHeight: 96, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: 14, fontSize: typography.caption, fontFamily: 'Inter_400Regular' },
+  chatSendButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
+  creatorReferenceImage: { width: 46, height: 46, borderRadius: 10 },
+  creatorReferenceVideo: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+});
+const styles = { ...taskStyles, ...mainStyles, ...chatStyles };

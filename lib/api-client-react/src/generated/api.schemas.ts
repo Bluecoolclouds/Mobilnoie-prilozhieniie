@@ -165,6 +165,58 @@ export interface CreditLedgerResponse {
   data: CreditEntry[];
 }
 
+export type AiChatRequestMode = typeof AiChatRequestMode[keyof typeof AiChatRequestMode];
+
+
+export const AiChatRequestMode = {
+  Фото: 'Фото',
+  Видео: 'Видео',
+  Музыка: 'Музыка',
+} as const;
+
+export type AiChatHistoryMessageRole = typeof AiChatHistoryMessageRole[keyof typeof AiChatHistoryMessageRole];
+
+
+export const AiChatHistoryMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface AiChatHistoryMessage {
+  role: AiChatHistoryMessageRole;
+  /**
+     * @minLength 1
+     * @maxLength 1200
+     */
+  message: string;
+}
+
+export interface AiChatRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1200
+     */
+  message: string;
+  mode?: AiChatRequestMode;
+  /** @maxItems 12 */
+  history?: AiChatHistoryMessage[];
+}
+
+export type AiChatResponseMode = typeof AiChatResponseMode[keyof typeof AiChatResponseMode];
+
+
+export const AiChatResponseMode = {
+  Фото: 'Фото',
+  Видео: 'Видео',
+  Музыка: 'Музыка',
+} as const;
+
+export interface AiChatResponse {
+  reply: string;
+  mode: AiChatResponseMode;
+  nextAction: string;
+}
+
 export interface FeedResponse {
   data: GenerationJob[];
   nextCursor?: string | null;

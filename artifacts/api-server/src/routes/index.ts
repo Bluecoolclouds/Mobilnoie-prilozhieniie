@@ -7,12 +7,14 @@ import adminRouter from "./admin";
 import healthRouter from "./health";
 import meRouter from "./me";
 import projectsRouter from "./projects";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(meRouter);
 router.use(projectsRouter);
+router.use(aiRouter);
 router.use(assetsRouter);
 router.use(generationsRouter);
 router.use(feedRouter);
