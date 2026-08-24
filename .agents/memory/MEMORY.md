@@ -1,2 +1,3 @@
 - [Approved mobile design direction](approved-mobile-design.md) — Porcelain Studio is the chosen visual base; Russian localization and floating oval navigation are required.
 - [Mobile auth SDK compatibility](mobile-auth-sdk-compatibility.md) — Expo’s pinned React release takes precedence over Clerk’s narrower peer declaration.
+- [Expo auth route guard](expo-auth-route-guard.md) — Protect the tabs entry, not the root stack; route groups are unreliable as web guard predicates.
