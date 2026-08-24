@@ -141,16 +141,18 @@ function MosaicTemplateCard({
   preset,
   index,
   height,
+  width,
   onPress,
 }: {
   theme: Theme;
   preset: (typeof presets)[number];
   index: number;
   height: number;
+  width?: number;
   onPress: (index: number) => void;
 }) {
   return (
-    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, backgroundColor: theme.card }]}>
+    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, width, backgroundColor: theme.card }]}>
       <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
       <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
@@ -191,6 +193,35 @@ function TemplateMosaic({
         </View>
       ))}
     </View>
+  );
+}
+
+function TemplateCarousel({
+  theme,
+  onPreset,
+}: {
+  theme: Theme;
+  onPreset: (index: number) => void;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.templateCarouselContent}
+      decelerationRate="fast"
+    >
+      {presets.map((preset, index) => (
+        <MosaicTemplateCard
+          key={preset.name}
+          theme={theme}
+          preset={preset}
+          index={index}
+          height={220}
+          width={160}
+          onPress={onPreset}
+        />
+      ))}
+    </ScrollView>
   );
 }
 
@@ -575,7 +606,7 @@ function StudioScreen({
           ))}
         </View>
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в ленте')} />
-        <TemplateMosaic theme={theme} indices={[[0, 2], [1, 3]]} heights={[[188, 150], [216, 174]]} onPreset={onPreset} />
+        <TemplateCarousel theme={theme} onPreset={onPreset} />
         <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.campaignTop}>
             <View><Text style={[styles.eyebrow, { color: theme.success }]}>Активная кампания</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>Долгая дорога домой</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>4 кадра · 58% готово · 2 решения</Text></View>
@@ -990,6 +1021,7 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: 8, fontFamily: 'Inter_600SemiBold' },
   templateMosaic: { flexDirection: 'row', gap: 8 },
   templateColumn: { flex: 1, gap: 8 },
+  templateCarouselContent: { gap: 8, paddingRight: 20 },
   mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
   mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
