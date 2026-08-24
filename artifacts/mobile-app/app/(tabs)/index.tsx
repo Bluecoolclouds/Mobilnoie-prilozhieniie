@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Image,
   ImageBackground,
   Modal,
   Platform,
@@ -25,6 +26,7 @@ const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/preset-upload.webp'),
   require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
 ];
+const meduhaMark: ImageSourcePropType = require('../../assets/images/meduha-mark.png');
 
 const presets = [
   { name: 'Viral Presets', tag: 'Популярное', prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
@@ -56,6 +58,10 @@ function Art({ theme, index, style }: { theme: Theme; index: number; style?: obj
   );
 }
 
+function BrandMark({ theme, size = 24 }: { theme: Theme; size?: number }) {
+  return <Image source={meduhaMark} style={{ width: size, height: size, tintColor: theme.success }} resizeMode="contain" />;
+}
+
 function Header({
   theme,
   title,
@@ -69,8 +75,8 @@ function Header({
 }) {
   return (
     <View style={[styles.header, { borderBottomColor: onBack ? theme.border : 'transparent' }]}>
-      <Pressable onPress={onBack} disabled={!onBack} accessibilityRole="button" accessibilityLabel={onBack ? 'Назад' : 'Porcelain'} style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        {onBack ? <Feather name="arrow-left" size={17} color={theme.foreground} /> : <Text style={[styles.brandMark, { color: theme.foreground }]}>P</Text>}
+      <Pressable onPress={onBack} disabled={!onBack} accessibilityRole="button" accessibilityLabel={onBack ? 'Назад' : 'Meduha'} style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {onBack ? <Feather name="arrow-left" size={17} color={theme.foreground} /> : <BrandMark theme={theme} />}
       </Pressable>
       <Text style={[styles.headerTitle, { color: theme.secondaryForeground }]}>{title}</Text>
       <Pressable onPress={onBell} accessibilityRole="button" accessibilityLabel="Уведомления" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -104,7 +110,7 @@ function SectionTitle({
   );
 }
 
-export default function PorcelainStudioApp() {
+export default function MeduhaApp() {
   const insets = useSafeAreaInsets();
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
@@ -251,7 +257,7 @@ function StudioScreen({
   ];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <Header theme={theme} title="Porcelain" onBell={() => onToast('Новых уведомлений нет')} />
+      <Header theme={theme} title="Meduha" onBell={() => onToast('Новых уведомлений нет')} />
       <View style={styles.pagePadding}>
         <View style={styles.heroRow}>
           <View style={styles.heroCopy}>
@@ -388,7 +394,7 @@ function ProfileScreen({ theme, credits, profileTab, isDark, onToggleTheme, onPr
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => onToast('Настройки профиля открыты')} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
       <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><View style={[styles.planButton, { backgroundColor: theme.primary }]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
-        <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}><Text style={[styles.avatarText, { color: theme.primaryForeground }]}>M</Text></LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>Мара Вейл</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>@maravale · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
+        <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}><Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" /></LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>Мара Вейл</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>@maravale · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>28,4k </Text>просмотров</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>1,8k </Text>лайков</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['642', 'Подписчики'], ['184', 'Подписки']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
         <Pressable onPress={() => onToast('Редактор профиля открыт')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>
@@ -436,7 +442,6 @@ const styles = StyleSheet.create({
   pagePadding: { paddingHorizontal: 20 },
   header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
   headerButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
-  brandMark: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
   headerTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 8, gap: 12 },
   heroCopy: { flex: 1, maxWidth: 230 },
@@ -535,7 +540,7 @@ const styles = StyleSheet.create({
   planValue: { height: '100%', borderRadius: 6 },
   profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26 },
   avatar: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 34 },
-  avatarText: { fontSize: 24, fontFamily: 'Inter_700Bold' },
+  avatarMark: { width: 42, height: 42 },
   profileName: { fontSize: 21, fontFamily: 'Inter_700Bold' },
   profileHandle: { marginTop: 4, fontSize: 11, fontFamily: 'Inter_400Regular' },
   profileBio: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_400Regular' },

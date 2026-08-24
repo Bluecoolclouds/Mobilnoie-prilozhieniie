@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Мобильное приложение",
-    "slug": "mobile-app",
+    "name": "Meduha",
+    "slug": "meduha",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile-app",
+    "scheme": "meduha",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
