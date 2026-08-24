@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "v8EqUpXD3qDNijL-skNYw"
+uri = "file://docs/meduha-rustore-release-note.md"
+type = "text"
+title = "Заметка о публикации Meduha в RuStore"
+description = "Чек-лист Android-релиза, подписи, карточки приложения и готовности к модерации."
+logical_id = "7746616f-4743-47ca-aca4-758c40aa07bc"
+content_hash = "sha256:0d2ab4c6a906c6dfd5b097386aa9ed1f353ba394a196dd112f0948afade22457"
+size = 4870
+mtime_ms = 1787538965832
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:c5e01c3a-b506-46b9-8a8b-0c475d87dcef/7746616f-4743-47ca-aca4-758c40aa07bc/23fc4e92-90a1-44d8-adc1-682d48318b71"
+storage_version_token = "1787538974419724"
+content_type = "text/markdown"
