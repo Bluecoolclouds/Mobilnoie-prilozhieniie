@@ -198,12 +198,12 @@ function TemplateVideo({ source, poster, style }: { source: VideoSource; poster:
   }, [player]);
   return (
     <View style={[styles.videoContainer, style]}>
-      <Image source={poster} resizeMode="cover" style={StyleSheet.absoluteFill} />
+      <Image source={poster} resizeMode="contain" style={StyleSheet.absoluteFill} />
       <VideoView
         player={player}
         style={[StyleSheet.absoluteFill, { opacity: firstFrameReady ? 1 : 0 }]}
         nativeControls={false}
-        contentFit="cover"
+        contentFit="contain"
         surfaceType="textureView"
         playsInline
         onFirstFrameRender={() => setFirstFrameReady(true)}
@@ -936,7 +936,7 @@ function StudioScreen({
                 <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
               </>
             ) : (
-              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS} кредитов за регистрацию</Text>
+              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS} кредитов{'\n'}за регистрацию</Text>
             )}
           </View>
         </View>
@@ -1478,13 +1478,13 @@ const mainStyles = StyleSheet.create({
   serviceBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
   serviceBannerText: { flex: 1, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_500Medium' },
   videoContainer: { overflow: 'hidden' },
-  scrollContent: { paddingBottom: 130 },
+  scrollContent: { paddingBottom: 180 },
   pagePadding: { paddingHorizontal: 20 },
   header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
   headerButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
   headerTitle: { fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 8, gap: 12 },
-  heroCopy: { flex: 1, maxWidth: 230 },
+  heroCopy: { flex: 1, minWidth: 0, maxWidth: 230 },
   greeting: { fontSize: typography.caption, fontFamily: 'Inter_500Medium' },
   heroTitle: { marginTop: 9, fontSize: typography.display, lineHeight: 33, letterSpacing: -1.2, fontFamily: 'Inter_700Bold' },
   heroBody: { marginTop: 9, fontSize: typography.body, lineHeight: 19, fontFamily: 'Inter_400Regular' },
@@ -1677,20 +1677,20 @@ const taskStyles = StyleSheet.create({
   app: { flex: 1 },
   content: { flex: 1 },
   videoContainer: { overflow: 'hidden' },
-  scrollContent: { paddingBottom: 130 },
+  scrollContent: { paddingBottom: 180 },
   pagePadding: { paddingHorizontal: 20 },
   header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
   headerButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
   headerTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   heroRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 8, gap: 12 },
-  heroCopy: { flex: 1, maxWidth: 230 },
+  heroCopy: { flex: 1, minWidth: 0, maxWidth: 230 },
   greeting: { fontSize: 11, fontFamily: 'Inter_500Medium' },
   heroTitle: { marginTop: 9, fontSize: 31, lineHeight: 33, letterSpacing: -1.2, fontFamily: 'Inter_700Bold' },
   heroBody: { marginTop: 9, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   creditCard: { marginTop: 2, minWidth: 100, paddingHorizontal: 10, paddingVertical: 10, borderWidth: 1, borderRadius: 17, alignItems: 'flex-end' },
   creditLabel: { fontSize: 8, fontFamily: 'Inter_400Regular' },
   creditValue: { marginTop: 4, fontSize: 18, fontFamily: 'Inter_700Bold' },
-  guestCreditValue: { marginTop: 5, fontSize: 15, fontFamily: 'Inter_700Bold' },
+  guestCreditValue: { maxWidth: 80, marginTop: 0, fontSize: 11, lineHeight: 14, textAlign: 'right', fontFamily: 'Inter_700Bold' },
   creditUnit: { fontSize: 8, fontFamily: 'Inter_400Regular' },
   sectionHeader: { marginTop: 25, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
