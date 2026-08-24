@@ -1,0 +1,261 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+.gcp-root {
+  --gcp-bg: #090a0a;
+  --gcp-card: #171919;
+  --gcp-elevated: #202323;
+  --gcp-foreground: #f7f5ef;
+  --gcp-secondary: #d9dedb;
+  --gcp-muted: #9da6a3;
+  --gcp-border: #2d3030;
+  --gcp-red: #e36059;
+  min-height: 100vh;
+  width: 100%;
+  background: var(--gcp-bg);
+  color: var(--gcp-foreground);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.gcp-stage {
+  box-sizing: border-box;
+  width: min(100%, 402px);
+  min-height: 100vh;
+  margin: 0 auto;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 88% 3%, rgba(227, 96, 89, .08), transparent 27%),
+    var(--gcp-bg);
+}
+
+.gcp-header {
+  height: 64px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(45, 48, 48, .42);
+  box-sizing: border-box;
+}
+
+.gcp-header-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gcp-border);
+  border-radius: 18px;
+  background: var(--gcp-card);
+  color: var(--gcp-secondary);
+}
+
+.gcp-header-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gcp-secondary);
+  letter-spacing: -.02em;
+}
+
+.gcp-page {
+  padding: 0 20px 48px;
+}
+
+.gcp-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.gcp-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 230px;
+}
+
+.gcp-eyebrow {
+  margin: 0;
+  color: var(--gcp-red);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+}
+
+.gcp-title {
+  margin: 9px 0 0;
+  color: var(--gcp-foreground);
+  font-size: 31px;
+  line-height: 33px;
+  letter-spacing: -1.2px;
+  font-weight: 700;
+}
+
+.gcp-body {
+  margin: 9px 0 0;
+  color: var(--gcp-muted);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 400;
+}
+
+.gcp-credit-card {
+  flex: 0 0 auto;
+  min-width: 100px;
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding: 10px;
+  border: 1px solid var(--gcp-border);
+  border-radius: 17px;
+  background: var(--gcp-card);
+  text-align: right;
+}
+
+.gcp-current-copy {
+  display: block;
+  max-width: 80px;
+  margin: 0;
+  color: var(--gcp-foreground);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+}
+
+.gcp-section {
+  margin-top: 25px;
+}
+
+.gcp-section-heading {
+  margin: 0;
+  color: var(--gcp-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gcp-section-caption {
+  margin: 4px 0 10px;
+  color: var(--gcp-muted);
+  font-size: 10px;
+}
+
+.gcp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gcp-tool-card {
+  min-height: 108px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  border: 1px solid var(--gcp-border);
+  border-radius: 17px;
+  background: var(--gcp-card);
+}
+
+.gcp-tool-icon {
+  color: var(--gcp-red);
+  font-size: 18px;
+}
+
+.gcp-tool-name {
+  color: var(--gcp-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gcp-tool-meta {
+  margin-top: 4px;
+  color: var(--gcp-muted);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+/* Highlight hypothesis: the reward token is the primary visual object. */
+.gcp-highlight-card {
+  min-width: 104px;
+  padding: 8px 9px 9px;
+  border-color: rgba(227, 96, 89, .52);
+  background: linear-gradient(145deg, rgba(227, 96, 89, .16), var(--gcp-card) 62%);
+}
+
+.gcp-reward-token {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  color: var(--gcp-foreground);
+  line-height: 1;
+}
+
+.gcp-reward-number {
+  font-size: 25px;
+  letter-spacing: -1.5px;
+  font-weight: 700;
+}
+
+.gcp-reward-unit {
+  color: #f0b6b1;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.gcp-condition {
+  display: block;
+  max-width: 82px;
+  margin-top: 5px;
+  color: var(--gcp-muted);
+  font-size: 9px;
+  line-height: 12px;
+  font-weight: 500;
+}
+
+/* Gift hypothesis: a welcoming icon + stacked benefit message. */
+.gcp-gift-card {
+  min-width: 111px;
+  padding: 8px 9px 9px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+
+.gcp-gift-icon {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(227, 96, 89, .14);
+  color: var(--gcp-red);
+}
+
+.gcp-gift-copy {
+  min-width: 0;
+}
+
+.gcp-gift-lead {
+  display: block;
+  color: var(--gcp-foreground);
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: 700;
+}
+
+.gcp-gift-condition {
+  display: block;
+  margin-top: 2px;
+  color: var(--gcp-muted);
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 500;
+}
+
+@media (max-width: 350px) {
+  .gcp-page { padding-left: 16px; padding-right: 16px; }
+  .gcp-title { font-size: 27px; line-height: 30px; }
+  .gcp-copy { max-width: 190px; }
+  .gcp-credit-card { min-width: 96px; }
+}

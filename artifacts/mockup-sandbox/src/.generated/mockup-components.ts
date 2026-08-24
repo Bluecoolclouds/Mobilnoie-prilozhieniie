@@ -10,5 +10,8 @@ export const modules: ModuleMap = {
   "./components/mockups/combined-creator-variants/PorcelainSocialStudioRu.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainSocialStudioRu.tsx"),
   "./components/mockups/combined-creator-variants/PorcelainStudio.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudio.tsx"),
   "./components/mockups/combined-creator-variants/PorcelainStudioRu.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRu.tsx"),
-  "./components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx")
+  "./components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx": () => import("../components/mockups/combined-creator-variants/PorcelainStudioRuAtlas.tsx"),
+  "./components/mockups/guest-credit-pill/Current.tsx": () => import("../components/mockups/guest-credit-pill/Current.tsx"),
+  "./components/mockups/guest-credit-pill/Gift.tsx": () => import("../components/mockups/guest-credit-pill/Gift.tsx"),
+  "./components/mockups/guest-credit-pill/Highlight.tsx": () => import("../components/mockups/guest-credit-pill/Highlight.tsx")
 };
