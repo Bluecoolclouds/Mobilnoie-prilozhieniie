@@ -97,11 +97,8 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     if (input.projectId) {
-          const [project] = await tx.insert(projects).values({
-            ownerId: user.id,
-            title: input.project.title,
-            description: input.project.description,
-          }).returning({ id: projects.id });
+      const [project] = await db.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, input.projectId), eq(projects.ownerId, user.id))).limit(1);
       if (!project) {
         res.status(404).json({ error: "Проект не найден" });
         return;

@@ -3,5 +3,6 @@
 - [Mobile release auth configuration](mobile-release-auth-configuration.md) — Replit preview must not use the production Clerk proxy; production must fail closed on missing public URLs.
 - [Expo auth route guard](expo-auth-route-guard.md) — Protect the tabs entry, not the root stack; route groups are unreliable as web guard predicates.
 - [Generation response contract](generation-response-contract.md) — Feed, history, and creation responses share one complete job shape with explicit media.
+- [Web template video compatibility](web-template-video-compatibility.md) — Use WebM for Expo web previews and keep MP4 for native template playback.
 - [AI chat provider setup](ai-chat-provider-setup.md) — Guided chat must expose unavailable AI configuration instead of simulating an assistant response.
 - [OpenAPI Zod UUID compatibility](openapi-zod-uuid-compatibility.md) — Avoid `format: uuid` on request parameters until the generator stack is upgraded.

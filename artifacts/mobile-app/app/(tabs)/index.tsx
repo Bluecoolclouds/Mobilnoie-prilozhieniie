@@ -93,10 +93,15 @@ const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
 ];
 const meduhaMark: ImageSourcePropType = require('../../assets/images/meduha-mark.png');
-const presetVideos: VideoSource[] = [
+const presetMp4Videos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.mp4'),
   require('../../assets/videos/viral-presets-2.mp4'),
 ];
+const presetWebVideos: VideoSource[] = [
+  require('../../assets/videos/viral-presets-1.webm'),
+  require('../../assets/videos/viral-presets-2.webm'),
+];
+const presetVideos = Platform.OS === 'web' ? presetWebVideos : presetMp4Videos;
 const presetPosters: ImageSourcePropType[] = [
   require('../../assets/images/viral-presets-1-poster.jpg'),
   require('../../assets/images/viral-presets-2-poster.jpg'),
@@ -185,8 +190,12 @@ function TemplateVideo({ source, poster, style }: { source: VideoSource; poster:
   const player = useVideoPlayer(source, (videoPlayer) => {
     videoPlayer.loop = true;
     videoPlayer.muted = true;
-    videoPlayer.play();
   });
+  useEffect(() => {
+    player.loop = true;
+    player.muted = true;
+    player.play();
+  }, [player]);
   return (
     <View style={[styles.videoContainer, style]}>
       <Image source={poster} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -196,6 +205,7 @@ function TemplateVideo({ source, poster, style }: { source: VideoSource; poster:
         nativeControls={false}
         contentFit="cover"
         surfaceType="textureView"
+        playsInline
         onFirstFrameRender={() => setFirstFrameReady(true)}
       />
     </View>
@@ -926,7 +936,7 @@ function StudioScreen({
                 <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
               </>
             ) : (
-              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>Войдите, чтобы сохранить идеи</Text>
+              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS} кредитов за регистрацию</Text>
             )}
           </View>
         </View>
@@ -1226,7 +1236,7 @@ function ChatScreen({
             onBlur={() => setInputFocused(false)}
             placeholder={chatAvailable ? 'Опишите вашу идею' : 'ИИ-провайдер ещё не подключён'}
             placeholderTextColor={theme.mutedForeground}
-            style={[styles.chatInput, { color: theme.foreground }]}
+            style={[styles.chatInput, Platform.OS === 'web' ? styles.chatInputWeb : undefined, { color: theme.foreground }]}
           />
           <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!chatAvailable || !input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !chatAvailable || !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
@@ -1888,6 +1898,7 @@ const chatStyles = StyleSheet.create({
   chatInputShellFocused: { shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
   chatAttachButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   chatInput: { flex: 1, minHeight: 40, maxHeight: 96, paddingHorizontal: 7, paddingVertical: 0, textAlignVertical: 'center', fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  chatInputWeb: { paddingTop: 10 },
   chatSendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
   creatorReferenceImage: { width: 46, height: 46, borderRadius: 10 },
