@@ -23,7 +23,7 @@ import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
-import { type Href, Redirect } from 'expo-router';
+import { router } from 'expo-router';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import {
@@ -77,6 +77,13 @@ const presets = [
   { name: 'Fallen Angel', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
   { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
   { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
+];
+
+const HIGGSFIELD_PRICING_URL = 'https://higgsfield.ai/pricing';
+const pricingPlans = [
+  { name: 'Starter', price: '$19', credits: '270 кредитов / месяц', detail: 'Для первых AI-креаторов', accent: false },
+  { name: 'Plus', price: '$47', credits: '1 200 кредитов / месяц', detail: 'Для регулярного создания', accent: true },
+  { name: 'Ultra', price: '$99', credits: '3 000 кредитов / месяц', detail: 'Для амбициозных проектов', accent: true },
 ];
 
 const artwork = [
@@ -236,26 +243,21 @@ function SectionTitle({
 }
 
 export default function MeduhaApp() {
-  const { isSignedIn } = useAuth();
-
-  if (!isSignedIn) {
-    return <Redirect href={"/sign-in" as Href} />;
-  }
-
   return <AuthenticatedMeduhaApp />;
 }
 
 function AuthenticatedMeduhaApp() {
   const insets = useSafeAreaInsets();
+  const { isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const { user: clerkUser } = useUser();
   const queryClient = useQueryClient();
-  const currentUserQuery = useGetCurrentUser();
-  const projectsQuery = useListProjects();
-  const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), refetchInterval: 10_000 } });
-  const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), refetchInterval: 10_000 } });
-  const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), refetchInterval: 10_000 } });
-  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), refetchInterval: 10_000 } });
+  const currentUserQuery = useGetCurrentUser({ query: { enabled: isSignedIn === true } });
+  const projectsQuery = useListProjects({ query: { enabled: isSignedIn === true } });
+  const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
+  const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
+  const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
+  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), enabled: isSignedIn === true, refetchInterval: 10_000 } });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -264,6 +266,7 @@ function AuthenticatedMeduhaApp() {
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
   const [projectTitle, setProjectTitle] = useState('Новая работа');
   const [notice, setNotice] = useState('');
+  const [pricingOpen, setPricingOpen] = useState(false);
   const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
@@ -283,6 +286,10 @@ function AuthenticatedMeduhaApp() {
   };
 
   const openCreator = (nextMode: CreationMode) => {
+    if (!isSignedIn) {
+      router.push('/(auth)/sign-in');
+      return;
+    }
     setMode(nextMode);
     setSheetOpen(false);
     setScreen('creator');
@@ -292,6 +299,14 @@ function AuthenticatedMeduhaApp() {
     setIsDark((value) => !value);
   };
 
+  const requireAuthForAction = (action: () => void) => {
+    if (!isSignedIn) {
+      router.push('/(auth)/sign-in');
+      return;
+    }
+    action();
+  };
+
   useEffect(() => {
     if (screen === 'profile') {
       void assetsQuery.refetch();
@@ -299,6 +314,10 @@ function AuthenticatedMeduhaApp() {
   }, [assetsQuery.refetch, screen]);
 
   const generate = async () => {
+    if (!isSignedIn) {
+      router.push('/(auth)/sign-in');
+      return;
+    }
     const cost = mode === 'Фото' ? 2 : 3;
     if (credits < cost) {
       toast('Недостаточно кредитов');
@@ -411,7 +430,8 @@ function AuthenticatedMeduhaApp() {
           avatarUrl={clerkUser?.imageUrl}
           onToggleTheme={toggleTheme}
           onProfileTabChange={setProfileTab}
-          onToast={toast}
+           onToast={toast}
+           onOpenPricing={() => setPricingOpen(true)}
           onDeleteAsset={setAssetPendingDeletion}
           onSignOut={async () => {
             await signOut();
@@ -435,7 +455,7 @@ function AuthenticatedMeduhaApp() {
       <StudioScreen
         theme={theme}
         credits={credits}
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={() => requireAuthForAction(() => setSheetOpen(true))}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         onCampaign={() => setScreen('campaign')}
@@ -476,13 +496,32 @@ function AuthenticatedMeduhaApp() {
           theme={theme}
           active={screen}
           bottom={webBottomInset}
-          onNavigate={(next) => setScreen(next)}
-          onCreate={() => setSheetOpen(true)}
+           onNavigate={(next) => {
+             if (next === 'profile' && !isSignedIn) {
+               router.push('/(auth)/sign-in');
+               return;
+             }
+             setScreen(next);
+           }}
+           onCreate={() => requireAuthForAction(() => setSheetOpen(true))}
         />
       ) : null}
       {notice ? <View style={[styles.toast, { bottom: webBottomInset + 92, backgroundColor: theme.secondaryForeground }]}><Text style={[styles.toastText, { color: theme.primaryForeground }]}>{notice}</Text></View> : null}
       <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
       <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
+      <PricingSheet
+        theme={theme}
+        visible={pricingOpen}
+        onClose={() => setPricingOpen(false)}
+        onOpenWebsite={async () => {
+          setPricingOpen(false);
+          try {
+            await Linking.openURL(HIGGSFIELD_PRICING_URL);
+          } catch {
+            toast('Не удалось открыть страницу тарифов');
+          }
+        }}
+      />
     </View>
   );
 }
@@ -745,6 +784,7 @@ function ProfileScreen({
   onToggleTheme,
   onProfileTabChange,
   onToast,
+  onOpenPricing,
   onDeleteAsset,
   onSignOut,
 }: {
@@ -761,6 +801,7 @@ function ProfileScreen({
   onToggleTheme: () => void;
   onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void;
   onToast: (message: string) => void;
+  onOpenPricing: () => void;
   onDeleteAsset: (asset: Asset) => void;
   onSignOut: () => Promise<void>;
 }) {
@@ -778,7 +819,7 @@ function ProfileScreen({
   return (
     <KeyboardAwareScrollViewCompat showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} bottomOffset={70}>
       <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => setSettingsOpen((value) => !value)} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
-      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><View style={[styles.planButton, { backgroundColor: theme.primary }]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
+      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Осталось {credits} из 10 кредитов</Text></View><Pressable testID="open-pricing" accessibilityRole="button" onPress={onOpenPricing} style={({ pressed }) => [styles.planButton, { backgroundColor: theme.primary }, pressed && styles.pressed]}><Text style={[styles.planButtonText, { color: theme.primaryForeground }]}>Тарифы</Text></Pressable><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${credits * 10}%` }]} /></View></View>
         <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>{handle} · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{projects.length} </Text>проектов</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{generations.length} </Text>генераций</Text></View>
         <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
@@ -824,6 +865,69 @@ function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme;
     { name: 'Музыка', detail: 'Жанр, длительность и настроение', icon: 'music' },
   ];
   return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => <Pressable key={item.name} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><Feather name="chevron-right" size={17} color={theme.tint} /></Pressable>)}</Pressable></Pressable></Modal>;
+}
+
+function PricingSheet({
+  theme,
+  visible,
+  onClose,
+  onOpenWebsite,
+}: {
+  theme: Theme;
+  visible: boolean;
+  onClose: () => void;
+  onOpenWebsite: () => void;
+}) {
+  return (
+    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+      <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}>
+        <Pressable onPress={(event) => event.stopPropagation()} style={[styles.pricingSheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.input }]} />
+          <View style={styles.pricingHeader}>
+            <View style={styles.flexOne}>
+              <Text style={[styles.greeting, { color: theme.tint }]}>ТАРИФЫ</Text>
+              <Text style={[styles.sheetTitle, { color: theme.foreground }]}>Больше возможностей</Text>
+              <Text style={[styles.pricingIntro, { color: theme.mutedForeground }]}>Выберите план Higgsfield для новых кредитов и лимитов.</Text>
+            </View>
+            <Pressable testID="close-pricing" accessibilityLabel="Закрыть тарифы" onPress={onClose} style={styles.pricingClose}>
+              <Feather name="x" size={20} color={theme.foreground} />
+            </Pressable>
+          </View>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pricingList}>
+            {pricingPlans.map((plan) => (
+              <Pressable
+                key={plan.name}
+                testID={`pricing-plan-${plan.name.toLowerCase()}`}
+                accessibilityRole="button"
+                onPress={onOpenWebsite}
+                style={({ pressed }) => [
+                  styles.pricingPlan,
+                  { backgroundColor: plan.name === 'Ultra' ? theme.accent : theme.card, borderColor: plan.name === 'Ultra' ? theme.tint : theme.border },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.flexOne}>
+                  <Text style={[styles.pricingPlanName, { color: theme.foreground }]}>{plan.name}</Text>
+                  <Text style={[styles.pricingPlanDetail, { color: theme.mutedForeground }]}>{plan.detail}</Text>
+                  <Text style={[styles.pricingCredits, { color: theme.secondaryForeground }]}>{plan.credits}</Text>
+                </View>
+                <View style={styles.pricingPriceBlock}>
+                  {plan.accent ? <Text style={[styles.pricingDiscount, { color: theme.tint }]}>{plan.name === 'Plus' ? '−20%' : '−23%'}</Text> : null}
+                  <Text style={[styles.pricingPrice, { color: theme.foreground }]}>{plan.price}</Text>
+                  <Text style={[styles.pricingPeriod, { color: theme.mutedForeground }]}>/ мес.</Text>
+                </View>
+              </Pressable>
+            ))}
+            <Text style={[styles.pricingFootnote, { color: theme.mutedForeground }]}>Цены при годовой оплате. Актуальные условия и покупка — на сайте Higgsfield.</Text>
+            <Pressable testID="pricing-open-website" onPress={onOpenWebsite} style={[styles.pricingWebsiteButton, { backgroundColor: theme.primary }]}>
+              <Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Открыть тарифы Higgsfield</Text>
+              <Feather name="arrow-up-right" size={16} color={theme.primaryForeground} />
+            </Pressable>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
 }
 
 function DeleteAssetSheet({
@@ -1013,10 +1117,25 @@ const styles = StyleSheet.create({
   toastText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+  pricingSheet: { maxHeight: '88%', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
   confirmSheet: { marginHorizontal: 20, padding: 20, borderRadius: 24, borderWidth: 1 },
   sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
   sheetHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 17, marginBottom: 14 },
   sheetTitle: { marginTop: 4, fontSize: 24, letterSpacing: -0.8, fontFamily: 'Inter_700Bold' },
+  pricingHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 17 },
+  pricingClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  pricingIntro: { marginTop: 7, maxWidth: 276, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular' },
+  pricingList: { gap: 9, paddingTop: 17 },
+  pricingPlan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 16 },
+  pricingPlanName: { fontSize: 15, fontFamily: 'Inter_700Bold' },
+  pricingPlanDetail: { marginTop: 3, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  pricingCredits: { marginTop: 8, fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  pricingPriceBlock: { alignItems: 'flex-end' },
+  pricingDiscount: { marginBottom: 3, fontSize: 9, fontFamily: 'Inter_700Bold' },
+  pricingPrice: { fontSize: 19, fontFamily: 'Inter_700Bold' },
+  pricingPeriod: { marginTop: 2, fontSize: 9, fontFamily: 'Inter_400Regular' },
+  pricingFootnote: { marginTop: 4, fontSize: 9, lineHeight: 14, fontFamily: 'Inter_400Regular' },
+  pricingWebsiteButton: { minHeight: 49, marginTop: 5, marginBottom: 4, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetOption: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 13, borderRadius: 16, borderWidth: 1 },
   sheetIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   confirmIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 14 },

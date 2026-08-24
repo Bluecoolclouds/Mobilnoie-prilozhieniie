@@ -42,6 +42,15 @@ function AuthPage({
 
   return (
     <View style={styles.page}>
+      <Pressable
+        testID="close-auth"
+        accessibilityRole="button"
+        accessibilityLabel="Закрыть авторизацию"
+        onPress={() => router.replace('/')}
+        style={[styles.closeButton, { top: topInset + 12 }]}
+      >
+        <Feather name="x" size={19} color={theme.foreground} />
+      </Pressable>
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[styles.scroll, { paddingTop: topInset + 20, paddingBottom: bottomInset + 24 }]}
         bottomOffset={70}
@@ -301,6 +310,7 @@ export function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.background },
+  closeButton: { position: 'absolute', right: 20, zIndex: 2, width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
   scroll: { flexGrow: 1, paddingHorizontal: 24 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   markWrap: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: theme.secondary },

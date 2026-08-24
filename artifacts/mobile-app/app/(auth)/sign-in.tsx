@@ -111,6 +111,15 @@ export default function SignInScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <Pressable
+        testID="close-auth"
+        accessibilityRole="button"
+        accessibilityLabel="Закрыть авторизацию"
+        onPress={() => router.replace('/')}
+        style={[styles.closeButton, { top: insets.top + 12 }]}
+      >
+        <Feather name="x" size={19} color={theme.foreground} />
+      </Pressable>
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={styles.content}
         bottomOffset={80}
@@ -192,18 +201,19 @@ export default function SignInScreen() {
               value={password}
               onChangeText={setPassword}
               style={styles.input}
-              placeholder="Введите пароль"
+               placeholder="Не менее 8 символов"
               placeholderTextColor={theme.mutedForeground}
               secureTextEntry
               textContentType="password"
             />
+            {password.length > 0 && password.length < 8 ? <Text style={styles.fieldError}>Пароль должен содержать минимум 8 символов.</Text> : null}
             {passwordError ? <Text style={styles.fieldError}>{passwordError}</Text> : null}
             {formError ? <Text style={styles.error}>{formError}</Text> : null}
             <Pressable
               testID="sign-in-submit"
               onPress={handleSubmit}
-              disabled={isBusy || !emailAddress.trim() || !password}
-              style={({ pressed }) => [styles.primaryButton, (isBusy || !emailAddress.trim() || !password) && styles.disabled, pressed && styles.pressed]}
+              disabled={isBusy || !emailAddress.trim() || password.length < 8}
+              style={({ pressed }) => [styles.primaryButton, (isBusy || !emailAddress.trim() || password.length < 8) && styles.disabled, pressed && styles.pressed]}
             >
               {isBusy ? <ActivityIndicator color={theme.primaryForeground} /> : <Text style={styles.primaryButtonText}>Войти</Text>}
             </Pressable>
@@ -228,6 +238,7 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.background },
+  closeButton: { position: 'absolute', right: 20, zIndex: 2, width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 28 },
   brand: { alignItems: 'center', paddingTop: 30, paddingBottom: 42 },
   markWrap: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border },

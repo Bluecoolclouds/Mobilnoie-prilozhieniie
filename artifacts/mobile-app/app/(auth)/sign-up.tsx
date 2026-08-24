@@ -21,6 +21,7 @@ const theme = colors.dark;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.background },
+  closeButton: { position: 'absolute', right: 20, zIndex: 2, width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 28 },
   brand: { alignItems: 'center', paddingTop: 30, paddingBottom: 42 },
   markWrap: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border },
@@ -136,6 +137,15 @@ export default function SignUpScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <Pressable
+        testID="close-auth"
+        accessibilityRole="button"
+        accessibilityLabel="Закрыть авторизацию"
+        onPress={() => router.replace('/')}
+        style={[styles.closeButton, { top: insets.top + 12 }]}
+      >
+        <Feather name="x" size={19} color={theme.foreground} />
+      </Pressable>
       <KeyboardAwareScrollViewCompat contentContainerStyle={styles.content} bottomOffset={80} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.brand}>
           <View style={styles.markWrap}><Image source={mark} style={styles.mark} resizeMode="contain" /></View>
@@ -164,9 +174,10 @@ export default function SignUpScreen() {
             {emailError ? <Text style={styles.fieldError}>{emailError}</Text> : null}
             <Text style={styles.label}>Пароль</Text>
             <TextInput testID="sign-up-password" value={password} onChangeText={setPassword} style={styles.input} placeholder="Не менее 8 символов" placeholderTextColor={theme.mutedForeground} secureTextEntry textContentType="newPassword" />
+            {password.length > 0 && password.length < 8 ? <Text style={styles.fieldError}>Пароль должен содержать минимум 8 символов.</Text> : null}
             {passwordError ? <Text style={styles.fieldError}>{passwordError}</Text> : null}
             {formError ? <Text style={styles.error}>{formError}</Text> : null}
-            <Pressable testID="sign-up-submit" onPress={handleSubmit} disabled={isBusy || !emailAddress.trim() || !password} style={({ pressed }) => [styles.primaryButton, (isBusy || !emailAddress.trim() || !password) && styles.disabled, pressed && styles.pressed]}>
+            <Pressable testID="sign-up-submit" onPress={handleSubmit} disabled={isBusy || !emailAddress.trim() || password.length < 8} style={({ pressed }) => [styles.primaryButton, (isBusy || !emailAddress.trim() || password.length < 8) && styles.disabled, pressed && styles.pressed]}>
               {isBusy ? <ActivityIndicator color={theme.primaryForeground} /> : <Text style={styles.primaryButtonText}>Создать аккаунт</Text>}
             </Pressable>
             <View style={styles.divider}><View style={styles.line} /><Text style={styles.dividerText}>или</Text><View style={styles.line} /></View>
