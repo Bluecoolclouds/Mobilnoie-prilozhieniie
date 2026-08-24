@@ -11,10 +11,13 @@ import {
   TextInput,
   View,
   type ImageSourcePropType,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
+import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 
@@ -27,12 +30,22 @@ const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
 ];
 const meduhaMark: ImageSourcePropType = require('../../assets/images/meduha-mark.png');
+const presetVideos: VideoSource[] = [
+  require('../../assets/videos/viral-presets-1.mp4'),
+  require('../../assets/videos/viral-presets-2.mp4'),
+];
+const presetPosters: ImageSourcePropType[] = [
+  require('../../assets/images/viral-presets-1-poster.jpg'),
+  require('../../assets/images/viral-presets-2-poster.jpg'),
+];
 
 const presets = [
-  { name: 'Viral Presets', tag: 'Популярное', prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
-  { name: 'EARTH ZOOM', tag: 'New', prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
-  { name: 'Ink Riot', tag: 'Популярное', prompt: 'Контрастные чернила, живая фактура бумаги, смелый графичный переход.' },
-  { name: 'Fallen Angel', tag: 'New', prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
+  { name: 'Viral Presets', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
+  { name: 'EARTH ZOOM', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
+  { name: 'Ink Riot', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Контрастные чернила, живая фактура бумаги, смелый графичный переход.' },
+  { name: 'Fallen Angel', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
+  { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
+  { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
 ];
 
 const artwork = [
@@ -60,6 +73,86 @@ function Art({ theme, index, style }: { theme: Theme; index: number; style?: obj
 
 function BrandMark({ theme, size = 24 }: { theme: Theme; size?: number }) {
   return <Image source={meduhaMark} style={{ width: size, height: size, tintColor: theme.success }} resizeMode="contain" />;
+}
+
+function TemplateVideo({ source, poster, style }: { source: VideoSource; poster: ImageSourcePropType; style?: StyleProp<ViewStyle> }) {
+  const [firstFrameReady, setFirstFrameReady] = useState(false);
+  const player = useVideoPlayer(source, (videoPlayer) => {
+    videoPlayer.loop = true;
+    videoPlayer.muted = true;
+    videoPlayer.play();
+  });
+  return (
+    <View style={[styles.videoContainer, style]}>
+      <Image source={poster} resizeMode="cover" style={StyleSheet.absoluteFill} />
+      <VideoView
+        player={player}
+        style={[StyleSheet.absoluteFill, { opacity: firstFrameReady ? 1 : 0 }]}
+        nativeControls={false}
+        contentFit="cover"
+        surfaceType="textureView"
+        onFirstFrameRender={() => setFirstFrameReady(true)}
+      />
+    </View>
+  );
+}
+
+function MosaicTemplateCard({
+  theme,
+  preset,
+  index,
+  height,
+  onPress,
+}: {
+  theme: Theme;
+  preset: (typeof presets)[number];
+  index: number;
+  height: number;
+  onPress: (index: number) => void;
+}) {
+  return (
+    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, backgroundColor: theme.card }]}>
+      <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
+      <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
+      <View style={[styles.mosaicPlay, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={12} color={theme.secondaryForeground} /></View>
+      <View style={styles.mosaicCaption}>
+        <Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{preset.name}</Text>
+        <Text style={[styles.mosaicMeta, { color: 'rgba(255, 250, 243, 0.78)' }]}>Видео · 9:16</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function TemplateMosaic({
+  theme,
+  indices,
+  heights,
+  onPreset,
+}: {
+  theme: Theme;
+  indices: [number[], number[]];
+  heights: [number[], number[]];
+  onPreset: (index: number) => void;
+}) {
+  return (
+    <View style={styles.templateMosaic}>
+      {indices.map((column, columnIndex) => (
+        <View key={`column-${columnIndex}`} style={styles.templateColumn}>
+          {column.map((presetIndex, cardIndex) => (
+            <MosaicTemplateCard
+              key={presets[presetIndex].name}
+              theme={theme}
+              preset={presets[presetIndex]}
+              index={presetIndex}
+              height={heights[columnIndex][cardIndex]}
+              onPress={onPreset}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
 }
 
 function Header({
@@ -279,19 +372,8 @@ function StudioScreen({
             </Pressable>
           ))}
         </View>
-        <SectionTitle theme={theme} title="Шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в подборке')} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
-          {presets.map((preset, index) => (
-            <Pressable key={preset.name} testID={`preset-${index}`} onPress={() => onPreset(index)} style={styles.presetCard}>
-              <ImageBackground source={presetImages[index % presetImages.length]} imageStyle={styles.presetImage} style={[styles.presetVisual, { backgroundColor: theme.card }]}>
-                <LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} />
-                <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
-                <View style={[styles.videoBadge, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={13} color={theme.secondaryForeground} /></View>
-              </ImageBackground>
-              <Text numberOfLines={1} style={[styles.presetName, { color: theme.foreground }]}>{preset.name}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <SectionTitle theme={theme} title="Видео-шаблоны" caption="Готовые стили и движения" action="Все" onPress={() => onToast('Все шаблоны уже в ленте')} />
+        <TemplateMosaic theme={theme} indices={[[0, 2], [1, 3]]} heights={[[188, 150], [216, 174]]} onPreset={onPreset} />
         <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.campaignTop}>
             <View><Text style={[styles.eyebrow, { color: theme.success }]}>Активная кампания</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>Долгая дорога домой</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>4 кадра · 58% готово · 2 решения</Text></View>
@@ -316,15 +398,16 @@ function FeedScreen({ theme, onPreset }: { theme: Theme; onPreset: (index: numbe
       <Header theme={theme} title="Лента" onBell={() => undefined} />
       <View style={styles.pagePadding}>
         <View style={[styles.featuredCard, { backgroundColor: theme.card }]}>
-          <ImageBackground source={presetImages[1]} imageStyle={styles.featuredImage} style={styles.featuredVisual}>
+          <View style={styles.featuredVisual}>
+            <TemplateVideo source={presetVideos[1]} poster={presetPosters[1]} style={StyleSheet.absoluteFill} />
             <LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} />
             <View style={styles.featuredCopy}><Text style={[styles.featuredEyebrow, { color: theme.primaryForeground }]}>PORCELAIN SELECTS</Text><Text style={[styles.featuredTitle, { color: theme.primaryForeground }]}>Визуальные истории{'\n'}этой недели</Text></View>
-          </ImageBackground>
+          </View>
         </View>
         <SectionTitle theme={theme} title="Что создаём?" caption="Идея, кадр или настроение." />
         <View style={styles.feedCreateGrid}>{['Фото', 'Видео', 'Музыка'].map((name, index) => <View key={name} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text></View>)}</View>
-        <SectionTitle theme={theme} title="Шаблоны" caption="Стили, движения и готовые сцены." />
-        <View style={styles.feedGrid}>{presets.map((preset, index) => <Pressable key={preset.name} onPress={() => onPreset(index)} style={styles.feedPreset}><ImageBackground source={presetImages[index % presetImages.length]} imageStyle={styles.feedPresetImage} style={[styles.feedPresetVisual, { backgroundColor: theme.card }]}><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text><Text style={[styles.feedPresetName, { color: theme.primaryForeground }]}>{preset.name}</Text></ImageBackground></Pressable>)}</View>
+        <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
+        <TemplateMosaic theme={theme} indices={[[0, 2, 4], [1, 3, 5]]} heights={[[198, 156, 214], [232, 176, 194]]} onPreset={onPreset} />
       </View>
     </ScrollView>
   );
@@ -360,7 +443,7 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <Header theme={theme} title="Шаблон" onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.greeting, { color: theme.tint }]}>{preset.tag}</Text><Text style={[styles.screenTitle, { color: theme.foreground }]}>{preset.name}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Примените движение к своему фото или создайте новый ролик по промпту.</Text>
-        <ImageBackground source={image} imageStyle={styles.detailImage} style={[styles.detailVisual, { backgroundColor: theme.card }]}><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.detailBadge, { color: theme.secondaryForeground, backgroundColor: theme.primaryForeground }]}>Шаблон видео · 9:16</Text></ImageBackground>
+        <View style={[styles.detailVisual, { backgroundColor: theme.card }]}><TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} /><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.detailBadge, { color: theme.secondaryForeground, backgroundColor: theme.primaryForeground }]}>Шаблон видео · 9:16</Text></View>
         <SectionTitle theme={theme} title="Что загружено" caption="1 изображение" />
         <View style={[styles.uploadCard, { backgroundColor: theme.card, borderColor: theme.border }]}><ImageBackground source={presetImages[0]} imageStyle={styles.uploadImage} style={styles.uploadThumb} /><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>lookbook-green.webp</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Исходник для движения и стилизации.</Text></View></View>
         <SectionTitle theme={theme} title="Промпт" />
@@ -438,6 +521,7 @@ function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme;
 const styles = StyleSheet.create({
   app: { flex: 1 },
   content: { flex: 1 },
+  videoContainer: { overflow: 'hidden' },
   scrollContent: { paddingBottom: 130 },
   pagePadding: { paddingHorizontal: 20 },
   header: { height: 64, paddingHorizontal: 20, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
@@ -460,13 +544,14 @@ const styles = StyleSheet.create({
   creationCard: { flex: 1, minHeight: 108, padding: 12, borderWidth: 1, borderRadius: 17, justifyContent: 'space-between' },
   cardTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   cardDetail: { marginTop: 4, fontSize: 9, lineHeight: 13, fontFamily: 'Inter_400Regular' },
-  presetRow: { gap: 12, paddingBottom: 2 },
-  presetCard: { width: 132 },
-  presetVisual: { height: 166, overflow: 'hidden', borderRadius: 18, justifyContent: 'space-between' },
-  presetImage: { borderRadius: 18 },
   badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: 8, fontFamily: 'Inter_600SemiBold' },
-  videoBadge: { position: 'absolute', left: 9, bottom: 9, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
-  presetName: { marginTop: 8, fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  templateMosaic: { flexDirection: 'row', gap: 8 },
+  templateColumn: { flex: 1, gap: 8 },
+  mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
+  mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
+  mosaicName: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  mosaicMeta: { marginTop: 3, fontSize: 8, fontFamily: 'Inter_500Medium' },
   campaignCard: { marginTop: 24, padding: 15, borderRadius: 20, borderWidth: 1 },
   campaignTop: { flexDirection: 'row', justifyContent: 'space-between' },
   eyebrow: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
@@ -482,18 +567,12 @@ const styles = StyleSheet.create({
   artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
   artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
   featuredCard: { overflow: 'hidden', borderRadius: 19 },
-  featuredVisual: { height: 210, justifyContent: 'flex-end' },
-  featuredImage: { borderRadius: 19 },
+  featuredVisual: { position: 'relative', height: 210, overflow: 'hidden', justifyContent: 'flex-end' },
   featuredCopy: { padding: 16 },
   featuredEyebrow: { fontSize: 9, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
   featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
   feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
-  feedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  feedPreset: { width: '48.7%' },
-  feedPresetVisual: { height: 172, overflow: 'hidden', borderRadius: 15, justifyContent: 'flex-end' },
-  feedPresetImage: { borderRadius: 15 },
-  feedPresetName: { padding: 10, fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   screenTitle: { marginTop: 10, fontSize: 27, lineHeight: 31, letterSpacing: -1, fontFamily: 'Inter_700Bold' },
   screenSubtitle: { marginTop: 8, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   historyList: { marginTop: 24, gap: 10 },
@@ -510,8 +589,7 @@ const styles = StyleSheet.create({
   reviewCard: { marginTop: 23, padding: 16, borderRadius: 20, borderWidth: 1 },
   secondaryButton: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
   secondaryButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
-  detailVisual: { height: 448, marginTop: 22, overflow: 'hidden', borderRadius: 23 },
-  detailImage: { borderRadius: 23 },
+  detailVisual: { position: 'relative', height: 448, marginTop: 22, overflow: 'hidden', borderRadius: 23 },
   detailBadge: { position: 'absolute', top: 12, left: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, fontSize: 9, fontFamily: 'Inter_600SemiBold' },
   uploadCard: { flexDirection: 'row', gap: 12, padding: 11, alignItems: 'center', borderRadius: 16, borderWidth: 1 },
   uploadThumb: { width: 74, height: 74, overflow: 'hidden', borderRadius: 12 },
