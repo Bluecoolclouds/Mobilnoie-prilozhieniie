@@ -929,16 +929,27 @@ function StudioScreen({
             <Text style={[styles.heroTitle, { color: theme.foreground }]}>Создавайте{'\n'}без лишнего.</Text>
             <Text style={[styles.heroBody, { color: theme.mutedForeground }]}>Обсуждайте идеи, храните референсы и готовьте проекты в одном месте.</Text>
           </View>
-          <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            {isSignedIn ? (
-              <>
-                <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>Бесплатный план</Text>
-                <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
-              </>
-            ) : (
-              <Text testID="guest-studio-hint" style={[styles.guestCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS} кредитов{'\n'}за регистрацию</Text>
-            )}
-          </View>
+          {isSignedIn ? (
+            <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>Бесплатный план</Text>
+              <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+            </View>
+          ) : (
+            <LinearGradient
+              testID="guest-studio-hint"
+              accessibilityLabel={`+${STARTING_CREDITS} кредитов за регистрацию`}
+              colors={[theme.accent, theme.card]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.creditCard, styles.highlightCreditCard, { borderColor: theme.tint }]}
+            >
+              <View style={styles.rewardToken}>
+                <Text style={[styles.rewardNumber, { color: theme.foreground }]}>+{STARTING_CREDITS}</Text>
+                <Text style={[styles.rewardUnit, { color: theme.accentForeground }]}>кредитов</Text>
+              </View>
+              <Text style={[styles.rewardCondition, { color: theme.mutedForeground }]}>за регистрацию</Text>
+            </LinearGradient>
+          )}
         </View>
         <SectionTitle theme={theme} title="В студии" caption={generationAvailable ? 'Подготовьте запуск.' : unavailableMessage} action={generationAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
         <View style={styles.creationGrid}>
@@ -1492,6 +1503,11 @@ const mainStyles = StyleSheet.create({
   creditLabel: { fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   creditValue: { marginTop: 4, fontSize: typography.metric, fontFamily: 'Inter_700Bold' },
   creditUnit: { fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
+  highlightCreditCard: { minWidth: 104, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 9, alignItems: 'flex-start' },
+  rewardToken: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  rewardNumber: { fontSize: 25, lineHeight: 27, letterSpacing: -1.5, fontFamily: 'Inter_700Bold' },
+  rewardUnit: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  rewardCondition: { marginTop: 5, fontSize: 9, lineHeight: 12, fontFamily: 'Inter_500Medium' },
   sectionHeader: { marginTop: 25, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionTitle: { fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   sectionCaption: { marginTop: 4, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
@@ -1690,6 +1706,11 @@ const taskStyles = StyleSheet.create({
   creditCard: { marginTop: 2, minWidth: 100, paddingHorizontal: 10, paddingVertical: 10, borderWidth: 1, borderRadius: 17, alignItems: 'flex-end' },
   creditLabel: { fontSize: 8, fontFamily: 'Inter_400Regular' },
   creditValue: { marginTop: 4, fontSize: 18, fontFamily: 'Inter_700Bold' },
+  highlightCreditCard: { minWidth: 104, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 9, alignItems: 'flex-start' },
+  rewardToken: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  rewardNumber: { fontSize: 25, lineHeight: 27, letterSpacing: -1.5, fontFamily: 'Inter_700Bold' },
+  rewardUnit: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  rewardCondition: { marginTop: 5, fontSize: 9, lineHeight: 12, fontFamily: 'Inter_500Medium' },
   guestCreditValue: { maxWidth: 80, marginTop: 0, fontSize: 11, lineHeight: 14, textAlign: 'right', fontFamily: 'Inter_700Bold' },
   creditUnit: { fontSize: 8, fontFamily: 'Inter_400Regular' },
   sectionHeader: { marginTop: 25, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
