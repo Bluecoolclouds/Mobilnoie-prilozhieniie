@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Image,
   ImageBackground,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -26,7 +25,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
+import {
+  KeyboardAwareScrollViewCompat,
+  KeyboardAvoidingViewCompat,
+} from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import {
@@ -1052,9 +1054,10 @@ function ChatScreen({
     { mode: 'Музыка', icon: 'music', title: 'Музыка', detail: 'Трек и настроение' },
   ];
   return (
-    <KeyboardAvoidingView
+    <KeyboardAvoidingViewCompat
       style={styles.chatScreen}
-      behavior={Platform.OS === 'web' ? undefined : Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      keyboardVerticalOffset={0}
     >
       <Header theme={theme} title="ИИ-чат" onBell={() => undefined} />
       <KeyboardAwareScrollViewCompat
@@ -1062,6 +1065,8 @@ function ChatScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.chatContent}
         bottomOffset={chatBottomSpace}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.pagePadding}>
           <View style={[styles.chatWelcome, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1144,7 +1149,7 @@ function ChatScreen({
           <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingViewCompat>
   );
 }
 
