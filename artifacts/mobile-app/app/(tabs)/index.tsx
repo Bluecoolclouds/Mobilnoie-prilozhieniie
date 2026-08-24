@@ -1138,7 +1138,7 @@ function ChatScreen({
             onBlur={() => setInputFocused(false)}
             placeholder="Что создаём сегодня?"
             placeholderTextColor={theme.mutedForeground}
-            style={[styles.chatInput, { color: theme.foreground }]}
+            style={[styles.chatInput, Platform.OS === 'web' ? styles.chatInputWeb : undefined, { color: theme.foreground }]}
           />
           <Pressable testID="chat-send" accessibilityRole="button" accessibilityLabel="Отправить сообщение" disabled={!input.trim() || sending || uploadingReference} onPress={onSend} style={[styles.chatSendButton, { backgroundColor: theme.primary, opacity: !input.trim() || sending || uploadingReference ? 0.45 : 1 }]}>{sending ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name="arrow-up" size={18} color={theme.primaryForeground} />}</Pressable>
         </View>
@@ -1262,7 +1262,7 @@ function ProfileScreen({
         {creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
         <SectionTitle theme={theme} title="Исходные материалы" caption="Удаление очищает файл из хранилища." />
         {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{asset.status === 'ready' ? 'Готов к генерации' : 'Загружается'}</Text></View><Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
-        <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.secondaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <View style={[styles.profileTabs, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Все', 'Проекты', 'Генерации'] as const).map((item) => <Pressable key={item} onPress={() => onProfileTabChange(item)} style={[styles.profileTab, { backgroundColor: profileTab === item ? theme.primaryForeground : 'transparent' }]}><Text style={[styles.profileTabText, { color: profileTab === item ? theme.background : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         {profileItems.length === 0 ? <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.stateTitle, { color: theme.foreground }]}>Здесь появятся ваши работы</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте проект или первую генерацию в Studio.</Text></View> : <View style={styles.profileGrid}>{profileItems.map((item, index) => <View key={item.id} style={styles.profileArtwork}><Art theme={theme} index={index} style={styles.profileArt} /><LinearGradient colors={['transparent', theme.background]} style={styles.profileOverlay} /><Text numberOfLines={2} style={[styles.profileArtworkName, { color: theme.primaryForeground }]}>{item.name}</Text></View>)}</View>}
         <Pressable testID="sign-out" onPress={onSignOut} style={[styles.signOutButton, { borderColor: theme.border }]}><Feather name="log-out" size={15} color={theme.tint} /><Text style={[styles.signOutText, { color: theme.tint }]}>Выйти из аккаунта</Text></Pressable>
       </View>
@@ -1372,12 +1372,20 @@ function PricingSheet({
             {pricingPlans.map((plan) => {
               const isRecommended = plan.name === 'Plus';
               const isPremium = plan.name === 'Ultra';
+              const gradientColor = plan.name === 'Plus' ? theme.success : plan.name === 'Ultra' ? theme.primary : theme.secondary;
               return (
                 <View
                   key={plan.name}
                   testID={`pricing-plan-${plan.name.toLowerCase()}`}
-                  style={[styles.pricingPlanCard, { backgroundColor: isPremium ? theme.accent : theme.card, borderColor: isRecommended || isPremium ? theme.tint : theme.border }]}
+                  style={[styles.pricingPlanCard, { backgroundColor: theme.card, borderColor: isPremium ? theme.tint : isRecommended ? theme.success : theme.border }]}
                 >
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={['transparent', gradientColor]}
+                    start={{ x: 0, y: 1 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.pricingPlanGlow}
+                  />
                   <View style={styles.pricingCardTop}>
                     <View style={styles.pricingPlanHeading}>
                       <Text style={[styles.pricingPlanName, { color: theme.foreground }]}>{plan.name}</Text>
@@ -1403,10 +1411,10 @@ function PricingSheet({
                     accessibilityRole="button"
                     accessibilityLabel={`Выбрать план ${plan.name}`}
                     onPress={() => onSelectPlan(plan.name)}
-                    style={({ pressed }) => [styles.pricingPlanButton, { backgroundColor: isRecommended || isPremium ? theme.primary : theme.elevated, borderColor: isRecommended || isPremium ? theme.primary : theme.border }, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.pricingPlanButton, { backgroundColor: isPremium ? theme.primary : isRecommended ? theme.success : theme.elevated, borderColor: isPremium ? theme.primary : isRecommended ? theme.success : theme.border }, pressed && styles.pressed]}
                   >
-                    <Text style={[styles.pricingPlanButtonText, { color: isRecommended || isPremium ? theme.primaryForeground : theme.foreground }]}>Выбрать {plan.name}</Text>
-                    <Feather name="arrow-right" size={15} color={isRecommended || isPremium ? theme.primaryForeground : theme.tint} />
+                    <Text style={[styles.pricingPlanButtonText, { color: isRecommended ? theme.background : isPremium ? theme.primaryForeground : theme.foreground }]}>Выбрать {plan.name}</Text>
+                    <Feather name="arrow-right" size={15} color={isRecommended ? theme.background : isPremium ? theme.primaryForeground : theme.tint} />
                   </Pressable>
                   <View style={styles.pricingFeatures}>
                     {plan.features.map((feature) => (
@@ -1630,7 +1638,8 @@ const mainStyles = StyleSheet.create({
   pricingPrice: { fontSize: typography.metric, fontFamily: 'Inter_700Bold' },
   pricingPeriod: { marginTop: 2, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   pricingList: { gap: 10, paddingTop: 17, paddingBottom: 2 },
-  pricingPlanCard: { padding: 13, borderWidth: 1, borderRadius: 18 },
+  pricingPlanCard: { position: 'relative', overflow: 'hidden', padding: 13, borderWidth: 1, borderRadius: 18 },
+  pricingPlanGlow: { position: 'absolute', top: -48, right: -44, width: 190, height: 135, borderRadius: 95, opacity: 0.62 },
   pricingCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   pricingPlanHeading: { flex: 1 },
   pricingTag: { overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
@@ -1876,6 +1885,7 @@ const chatStyles = StyleSheet.create({
   chatInputShellFocused: { shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
   chatAttachButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   chatInput: { flex: 1, minHeight: 40, maxHeight: 96, paddingHorizontal: 7, paddingVertical: 0, textAlignVertical: 'center', fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  chatInputWeb: { paddingTop: 12 },
   chatSendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
   creatorReferenceImage: { width: 46, height: 46, borderRadius: 10 },
