@@ -93,6 +93,12 @@ const presetImages: ImageSourcePropType[] = [
   require('../../../mockup-sandbox/public/images/porcelain-social-stilllife.png'),
 ];
 const meduhaMark: ImageSourcePropType = require('../../assets/images/meduha-mark.png');
+const chatMontageImages: ImageSourcePropType[] = [
+  require('../../assets/images/ai-chat-hero/sdxl.png'),
+  require('../../assets/images/ai-chat-hero/chroma.png'),
+  require('../../assets/images/ai-chat-hero/neta-lumina.png'),
+  require('../../assets/images/ai-chat-hero/perfect-pony-xl.png'),
+];
 const presetMp4Videos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.mp4'),
   require('../../assets/videos/viral-presets-2.mp4'),
@@ -1178,12 +1184,28 @@ function ChatScreen({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.pagePadding}>
-          <View style={[styles.chatWelcome, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={[styles.chatWelcomeIcon, { backgroundColor: theme.accent }]}>
-              <Feather name="zap" size={19} color={theme.tint} />
+          <Text style={[styles.chatContextLabel, { color: theme.mutedForeground }]}>НОВАЯ СЕССИЯ · 01</Text>
+          <View style={styles.chatMontageWelcome}>
+            <View style={styles.chatMontageArt}>
+              {chatMontageImages.map((image, index) => (
+                <Image
+                  key={index}
+                  source={image}
+                  accessible={false}
+                  resizeMode="cover"
+                  style={[
+                    styles.chatMontageTile,
+                    index === 0 ? styles.chatMontageTileOne : undefined,
+                    index === 1 ? styles.chatMontageTileTwo : undefined,
+                    index === 2 ? styles.chatMontageTileThree : undefined,
+                    index === 3 ? styles.chatMontageTileFour : undefined,
+                  ]}
+                />
+              ))}
             </View>
-            <Text style={[styles.screenTitle, { color: theme.foreground }]}>Начнём с замысла</Text>
-            <Text style={[styles.chatWelcomeText, { color: theme.mutedForeground }]}>Опишите сцену или прикрепите референс. Я помогу сформулировать идею и подготовить её к будущему запуску.</Text>
+            <Text style={[styles.chatMontageTitle, { color: theme.foreground }]}>Начнём с замысла</Text>
+            <View style={[styles.chatMontageRule, { backgroundColor: theme.tint }]} />
+            <Text style={[styles.chatMontageCopy, { color: theme.mutedForeground }]}>Опишите сцену или прикрепите референс. Я помогу сформулировать идею и подготовить её к будущему запуску.</Text>
           </View>
           {messages.length === 0 ? (
             <>
@@ -1902,6 +1924,17 @@ const chatStyles = StyleSheet.create({
   chatWelcome: { marginTop: 14, padding: 17, borderRadius: 20, borderWidth: 1 },
   chatWelcomeIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   chatWelcomeText: { marginTop: 8, fontSize: typography.caption, lineHeight: 18, fontFamily: 'Inter_400Regular' },
+  chatContextLabel: { marginTop: 14, fontSize: 9, lineHeight: 12, letterSpacing: 1.1, fontFamily: 'Inter_500Medium' },
+  chatMontageWelcome: { alignItems: 'center', paddingTop: 3 },
+  chatMontageArt: { position: 'relative', width: '100%', height: 162, marginTop: 2, marginBottom: 9 },
+  chatMontageTile: { position: 'absolute', top: 22, width: 78, height: 106, overflow: 'hidden', borderWidth: 3, borderColor: colors.dark.card, borderRadius: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.3, shadowRadius: 14, elevation: 7 },
+  chatMontageTileOne: { left: 9, top: 38, transform: [{ rotate: '-10deg' }] },
+  chatMontageTileTwo: { left: 95, top: 6, transform: [{ rotate: '-2deg' }], zIndex: 2 },
+  chatMontageTileThree: { right: 95, top: 5, transform: [{ rotate: '5deg' }], zIndex: 3 },
+  chatMontageTileFour: { right: 9, top: 39, transform: [{ rotate: '11deg' }] },
+  chatMontageTitle: { marginTop: 0, fontSize: 26, lineHeight: 29, letterSpacing: -0.9, fontFamily: 'Inter_700Bold', textAlign: 'center' },
+  chatMontageRule: { width: 31, height: 2, marginTop: 16, borderRadius: 99 },
+  chatMontageCopy: { maxWidth: 318, marginTop: 12, fontSize: typography.body, lineHeight: 19, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   chatQuickActions: { gap: 8 },
   chatQuickAction: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingHorizontal: 14, borderWidth: 1, borderRadius: 16 },
   chatMessages: { gap: 9, marginTop: 18 },
