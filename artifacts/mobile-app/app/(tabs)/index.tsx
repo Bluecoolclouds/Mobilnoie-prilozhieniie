@@ -127,12 +127,12 @@ async function getCapabilities(): Promise<AppCapabilities> {
 }
 
 const presets = [
-  { name: 'Viral Presets', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
-  { name: 'EARTH ZOOM', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
-  { name: 'Ink Riot', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Контрастные чернила, живая фактура бумаги, смелый графичный переход.' },
-  { name: 'Fallen Angel', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
-  { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
-  { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
+  { name: 'Viral Presets', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], aspectRatio: 4 / 3, prompt: 'Мягкий студийный свет, крупный план, чистый фон, короткое движение камеры.' },
+  { name: 'EARTH ZOOM', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Начните с далёкого плана и плавно приблизьте камеру к герою в центре кадра.' },
+  { name: 'Ink Riot', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], aspectRatio: 4 / 3, prompt: 'Контрастные чернила, живая фактура бумаги, смелый графичный переход.' },
+  { name: 'Fallen Angel', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
+  { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], aspectRatio: 4 / 3, prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
+  { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
 ];
 
 const STARTING_CREDITS = 8;
@@ -201,7 +201,7 @@ function TemplateVideo({ source, poster, style }: { source: VideoSource; poster:
       <Image source={poster} resizeMode="contain" style={StyleSheet.absoluteFill} />
       <VideoView
         player={player}
-        style={[StyleSheet.absoluteFill, { opacity: firstFrameReady ? 1 : 0 }]}
+        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: firstFrameReady ? 1 : 0 }]}
         nativeControls={false}
         contentFit="contain"
         surfaceType="textureView"
@@ -218,17 +218,20 @@ function MosaicTemplateCard({
   index,
   height,
   width,
+  aspectRatio,
   onPress,
 }: {
   theme: Theme;
   preset: (typeof presets)[number];
   index: number;
-  height: number;
+  height?: number;
   width?: number;
+  aspectRatio?: number;
   onPress: (index: number) => void;
 }) {
+  const sizeStyle: ViewStyle = aspectRatio ? { width: '100%', aspectRatio } : { height, width };
   return (
-    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, { height, width, backgroundColor: theme.card }]}>
+    <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, sizeStyle, { backgroundColor: theme.card }]}>
       <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
       <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
@@ -245,11 +248,13 @@ function TemplateMosaic({
   theme,
   indices,
   heights,
+  fitMedia,
   onPreset,
 }: {
   theme: Theme;
   indices: [number[], number[]];
   heights: [number[], number[]];
+  fitMedia?: boolean;
   onPreset: (index: number) => void;
 }) {
   return (
@@ -262,7 +267,8 @@ function TemplateMosaic({
               theme={theme}
               preset={presets[presetIndex]}
               index={presetIndex}
-              height={heights[columnIndex][cardIndex]}
+              height={fitMedia ? undefined : heights[columnIndex][cardIndex]}
+              aspectRatio={fitMedia ? presets[presetIndex].aspectRatio : undefined}
               onPress={onPreset}
             />
           ))}
@@ -1054,7 +1060,7 @@ function FeedScreen({
           </View>
         )}
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
-        <TemplateMosaic theme={theme} indices={[[0, 2, 4], [1, 3, 5]]} heights={[[198, 156, 214], [232, 176, 194]]} onPreset={onPreset} />
+        <TemplateMosaic theme={theme} indices={[[0, 2, 4], [1, 3, 5]]} heights={[[198, 156, 214], [232, 176, 194]]} fitMedia onPreset={onPreset} />
       </View>
     </ScrollView>
   );
