@@ -1182,9 +1182,9 @@ function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, 
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Выберите параметры перед запуском генерации.</Text>
-        <View style={styles.modeRow}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.accent : theme.card, borderColor: item === mode ? theme.tint : theme.border }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.accentForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent' }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
-        <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
+        <View style={styles.optionRow}>{(mode === 'Музыка' ? ['Cinematic pop', 'Electronic', 'Lo-fi'] : mode === 'Видео' ? ['5 сек', '10 сек'] : ['Стандарт', 'HD']).map((item, index) => <View key={item} style={[styles.option, { backgroundColor: index === 0 ? theme.secondaryForeground : theme.card, borderColor: index === 0 ? theme.secondaryForeground : theme.border }]}><Text style={[styles.optionText, { color: index === 0 ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></View>)}</View>
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
@@ -1502,7 +1502,7 @@ const mainStyles = StyleSheet.create({
   stateTitle: { marginTop: 10, fontSize: typography.body, fontFamily: 'Inter_600SemiBold', textAlign: 'center' },
   stateText: { marginTop: 7, fontSize: typography.caption, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   tabRow: { marginTop: 22, gap: 8, paddingBottom: 17 },
-  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, borderWidth: 1 },
+  pill: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   pillText: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
   storyRow: { marginTop: 11, gap: 11 },
   story: { width: 103 },
@@ -1518,11 +1518,11 @@ const mainStyles = StyleSheet.create({
   uploadImage: { borderRadius: 12 },
   promptCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
   promptText: { fontSize: typography.body, lineHeight: 19, fontFamily: 'Inter_400Regular' },
-  modeRow: { flexDirection: 'row', gap: 8, marginTop: 23 },
-  modeButton: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, borderWidth: 1 },
+  modeRow: { flexDirection: 'row', gap: 4, marginTop: 23, padding: 4, borderRadius: 20, borderWidth: 1 },
+  modeButton: { flex: 1, minHeight: 37, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8, borderRadius: 16 },
   modeButtonText: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
-  optionRow: { flexDirection: 'row', gap: 8 },
-  option: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  option: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   optionText: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
   projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: typography.body, fontFamily: 'Inter_400Regular' },
   textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: typography.body, lineHeight: 19, fontFamily: 'Inter_400Regular' },
@@ -1689,7 +1689,7 @@ const taskStyles = StyleSheet.create({
   stateTitle: { marginTop: 10, fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' },
   stateText: { marginTop: 7, fontSize: 11, lineHeight: 17, fontFamily: 'Inter_400Regular', textAlign: 'center' },
   tabRow: { marginTop: 22, gap: 8, paddingBottom: 17 },
-  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, borderWidth: 1 },
+  pill: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   pillText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   storyRow: { marginTop: 11, gap: 11 },
   story: { width: 103 },
@@ -1705,11 +1705,11 @@ const taskStyles = StyleSheet.create({
   uploadImage: { borderRadius: 12 },
   promptCard: { padding: 14, borderRadius: 16, borderWidth: 1 },
   promptText: { fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
-  modeRow: { flexDirection: 'row', gap: 8, marginTop: 23 },
-  modeButton: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, borderWidth: 1 },
+  modeRow: { flexDirection: 'row', gap: 4, marginTop: 23, padding: 4, borderRadius: 20, borderWidth: 1 },
+  modeButton: { flex: 1, minHeight: 37, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8, borderRadius: 16 },
   modeButtonText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
-  optionRow: { flexDirection: 'row', gap: 8 },
-  option: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  option: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   optionText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: 12, fontFamily: 'Inter_400Regular' },
   textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
