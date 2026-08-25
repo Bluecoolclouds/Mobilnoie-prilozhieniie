@@ -162,6 +162,7 @@ export const ListGenerationsResponse = zod.object({
   "prompt": zod.string(),
   "settings": zod.object({
   "quality": zod.enum(['standard', 'hd']).optional(),
+  "modelId": zod.string().optional(),
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
@@ -195,6 +196,8 @@ export const createGenerationBodyOneProjectDescriptionMax = 1000;
 export const createGenerationBodyOnePromptMin = 3;
 export const createGenerationBodyOnePromptMax = 2000;
 
+export const createGenerationBodyOneSettingsModelIdMax = 160;
+
 export const createGenerationBodyTwoProjectTitleMax = 120;
 
 export const createGenerationBodyTwoProjectDescriptionMax = 1000;
@@ -221,7 +224,8 @@ export const CreateGenerationBody = zod.union([zod.object({
   "kind": zod.enum(['image']),
   "prompt": zod.string().min(createGenerationBodyOnePromptMin).max(createGenerationBodyOnePromptMax),
   "settings": zod.object({
-  "quality": zod.enum(['standard', 'hd'])
+  "quality": zod.enum(['standard', 'hd']),
+  "modelId": zod.string().min(1).max(createGenerationBodyOneSettingsModelIdMax).optional()
 }).optional()
 }),zod.object({
   "projectId": zod.string().optional(),
@@ -259,6 +263,7 @@ export const CreateGenerationResponse = zod.object({
   "prompt": zod.string(),
   "settings": zod.object({
   "quality": zod.enum(['standard', 'hd']).optional(),
+  "modelId": zod.string().optional(),
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
@@ -276,6 +281,17 @@ export const CreateGenerationResponse = zod.object({
 })
 
 
+export const ListImageModelsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "role": zod.string(),
+  "verificationStatus": zod.enum(['tested', 'pending', 'unavailable'])
+})),
+  "defaultModelId": zod.string()
+})
+
+
 export const GetPersonalFeedResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
@@ -287,6 +303,7 @@ export const GetPersonalFeedResponse = zod.object({
   "prompt": zod.string(),
   "settings": zod.object({
   "quality": zod.enum(['standard', 'hd']).optional(),
+  "modelId": zod.string().optional(),
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),

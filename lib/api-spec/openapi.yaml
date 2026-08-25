@@ -122,6 +122,13 @@ paths:
       responses:
         "200": { description: Existing job for idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationJob" } } } }
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/GenerationJob" } } } }
+  /image-models:
+    get:
+      operationId: listImageModels
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Supported image generation models, content: { application/json: { schema: { $ref: "#/components/schemas/ImageModelsResponse" } } } }
   /feed:
     get:
       operationId: getPersonalFeed
@@ -398,6 +405,7 @@ components:
       additionalProperties: false
       properties:
         quality: { type: string, enum: [standard, hd] }
+        modelId: { type: string, minLength: 1, maxLength: 160 }
     VideoGenerationSettings:
       type: object
       required: [durationSeconds]
@@ -415,8 +423,23 @@ components:
       additionalProperties: false
       properties:
         quality: { type: string, enum: [standard, hd] }
+        modelId: { type: string }
         durationSeconds: { type: integer, enum: [5, 10] }
         genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
+    ImageModel:
+      type: object
+      required: [id, name, role, verificationStatus]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { type: string }
+        verificationStatus: { type: string, enum: [tested, pending, unavailable] }
+    ImageModelsResponse:
+      type: object
+      required: [data, defaultModelId]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/ImageModel" } }
+        defaultModelId: { type: string }
     GenerationJob:
       type: object
       required: [id, ownerId, kind, prompt, settings, status, creditsCost, createdAt, updatedAt]

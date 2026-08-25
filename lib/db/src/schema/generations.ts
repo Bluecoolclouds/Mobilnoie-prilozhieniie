@@ -5,6 +5,7 @@ import { mediaAssets } from "./media";
 
 export type GenerationSettings = {
   quality?: "standard" | "hd";
+  modelId?: string;
   durationSeconds?: 5 | 10;
   genre?: "cinematic-pop" | "electronic" | "lo-fi";
 };

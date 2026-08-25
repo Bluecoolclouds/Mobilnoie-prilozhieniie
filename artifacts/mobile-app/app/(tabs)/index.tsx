@@ -38,10 +38,12 @@ import {
   getGetPersonalFeedQueryKey,
   getListAssetsQueryKey,
   getListGenerationsQueryKey,
+  getListImageModelsQueryKey,
   getListProjectsQueryKey,
   type Asset,
   type CreditEntry,
   type GenerationJob,
+  type ImageModel,
   type Project,
   type User,
   useCreateGeneration,
@@ -53,6 +55,7 @@ import {
   useGetPersonalFeed,
   useListAssets,
   useListGenerations,
+  useListImageModels,
   useListProjects,
   useSendAiChat,
 } from '@workspace/api-client-react';
@@ -62,6 +65,7 @@ type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
 type GenerationSettings = {
   quality?: 'standard' | 'hd';
+  modelId?: string;
   durationSeconds?: 5 | 10;
   genre?: 'cinematic-pop' | 'electronic' | 'lo-fi';
 };
@@ -401,6 +405,13 @@ function AuthenticatedMeduhaApp() {
   const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
   const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
   const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
+  const imageModelsQuery = useListImageModels({
+    query: {
+      queryKey: getListImageModelsQueryKey(),
+      enabled: accountActive,
+      staleTime: 5 * 60_000,
+    },
+  });
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -421,6 +432,7 @@ function AuthenticatedMeduhaApp() {
   const [chatStatus, setChatStatus] = useState<'idle' | 'provider-unavailable' | 'error'>('idle');
   const [referenceUploading, setReferenceUploading] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
+  const [selectedImageModelId, setSelectedImageModelId] = useState('gpt-image-2');
   const createGenerationMutation = useCreateGeneration({
     request: { headers: { 'Idempotency-Key': idempotencyKey } },
   });
@@ -449,6 +461,7 @@ function AuthenticatedMeduhaApp() {
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
   const selected = presets[selectedPreset];
   const selectedCreatorOption = creatorOptionsByMode[mode][selectedOptionIndex] ?? creatorOptionsByMode[mode][0];
+  const imageModels = imageModelsQuery.data?.data ?? [];
   const resumeParams = useLocalSearchParams<{
     resume?: string;
     mode?: string;
@@ -460,6 +473,14 @@ function AuthenticatedMeduhaApp() {
     setNotice(message);
     setTimeout(() => setNotice(''), 1800);
   };
+
+  useEffect(() => {
+    const defaultModelId = imageModelsQuery.data?.defaultModelId;
+    if (!defaultModelId) return;
+    if (!imageModels.some((model) => model.id === selectedImageModelId)) {
+      setSelectedImageModelId(defaultModelId);
+    }
+  }, [imageModels, imageModelsQuery.data?.defaultModelId, selectedImageModelId]);
 
   const selectCreationMode = (nextMode: CreationMode) => {
     setMode(nextMode);
@@ -560,6 +581,15 @@ function AuthenticatedMeduhaApp() {
       toast('Недостаточно кредитов для этого запуска');
       return;
     }
+    const selectedImageModel = imageModels.find((model) => model.id === selectedImageModelId);
+    if (mode === 'Фото' && !selectedImageModel) {
+      toast(imageModelsQuery.isError ? 'Не удалось загрузить каталог моделей' : 'Загружаем каталог моделей');
+      return;
+    }
+    if (mode === 'Фото' && selectedImageModel?.verificationStatus !== 'tested') {
+      toast('Выбранная модель пока недоступна для запуска');
+      return;
+    }
     if (!prompt.trim() || createGenerationMutation.isPending) return;
     try {
       const title = projectTitle.trim() || `Новая ${mode.toLowerCase()}`;
@@ -569,7 +599,14 @@ function AuthenticatedMeduhaApp() {
         ...(sourceReference ? { sourceAssetId: sourceReference.asset.id } : {}),
       };
       const generationRequest = mode === 'Фото'
-        ? { ...sharedRequest, kind: 'image' as const, settings: { quality: selectedCreatorOption.settings.quality ?? 'standard' as const } }
+        ? {
+          ...sharedRequest,
+          kind: 'image' as const,
+          settings: {
+            quality: selectedCreatorOption.settings.quality ?? 'standard' as const,
+            modelId: selectedImageModelId,
+          },
+        }
         : mode === 'Видео'
           ? { ...sharedRequest, kind: 'video' as const, settings: { durationSeconds: selectedCreatorOption.settings.durationSeconds ?? 5 as const } }
           : { ...sharedRequest, kind: 'music' as const, settings: { genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const } };
@@ -735,7 +772,12 @@ function AuthenticatedMeduhaApp() {
           generationAvailable={generationAvailable}
           unavailableMessage={generationMessage}
           selectedOptionIndex={selectedOptionIndex}
+          imageModels={imageModels}
+          selectedImageModelId={selectedImageModelId}
+          imageModelsLoading={imageModelsQuery.isLoading}
+          imageModelsError={imageModelsQuery.isError}
           onOptionChange={setSelectedOptionIndex}
+          onImageModelChange={setSelectedImageModelId}
           onProjectTitleChange={setProjectTitle}
           onPromptChange={setPrompt}
           onBack={() => setScreen('studio')}
@@ -879,9 +921,13 @@ function AuthenticatedMeduhaApp() {
     accountActive,
     generationAvailable,
     generationMessage,
+    imageModels,
+    imageModelsQuery.isError,
+    imageModelsQuery.isLoading,
     referenceUploading,
     screen,
     selected,
+    selectedImageModelId,
     selectedPreset,
     selectedOptionIndex,
     theme,
@@ -1349,7 +1395,53 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
   );
 }
 
-function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, generating, generationAvailable, unavailableMessage, selectedOptionIndex, onOptionChange, onProjectTitleChange, onPromptChange, onBack, onGenerate, onModeChange, onRemoveReference }: { theme: Theme; mode: CreationMode; credits: number; projectTitle: string; prompt: string; reference: SourceReference | null; generating: boolean; generationAvailable: boolean; unavailableMessage: string; selectedOptionIndex: number; onOptionChange: (index: number) => void; onProjectTitleChange: (value: string) => void; onPromptChange: (value: string) => void; onBack: () => void; onGenerate: () => void; onModeChange: (value: CreationMode) => void; onRemoveReference: () => void }) {
+function CreatorScreen({
+  theme,
+  mode,
+  credits,
+  projectTitle,
+  prompt,
+  reference,
+  generating,
+  generationAvailable,
+  unavailableMessage,
+  selectedOptionIndex,
+  imageModels,
+  selectedImageModelId,
+  imageModelsLoading,
+  imageModelsError,
+  onOptionChange,
+  onImageModelChange,
+  onProjectTitleChange,
+  onPromptChange,
+  onBack,
+  onGenerate,
+  onModeChange,
+  onRemoveReference,
+}: {
+  theme: Theme;
+  mode: CreationMode;
+  credits: number;
+  projectTitle: string;
+  prompt: string;
+  reference: SourceReference | null;
+  generating: boolean;
+  generationAvailable: boolean;
+  unavailableMessage: string;
+  selectedOptionIndex: number;
+  imageModels: ImageModel[];
+  selectedImageModelId: string;
+  imageModelsLoading: boolean;
+  imageModelsError: boolean;
+  onOptionChange: (index: number) => void;
+  onImageModelChange: (modelId: string) => void;
+  onProjectTitleChange: (value: string) => void;
+  onPromptChange: (value: string) => void;
+  onBack: () => void;
+  onGenerate: () => void;
+  onModeChange: (value: CreationMode) => void;
+  onRemoveReference: () => void;
+}) {
   const cost = mode === 'Фото' ? 2 : 3;
   const creatorOptions = creatorOptionsByMode[mode];
   return (
@@ -1359,6 +1451,53 @@ function CreatorScreen({ theme, mode, credits, projectTitle, prompt, reference, 
         <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!generationAvailable} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
         <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!generationAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+        {mode === 'Фото' ? (
+          <>
+            <SectionTitle theme={theme} title="Модель" caption={imageModels.length ? `${imageModels.length} вариантов · ${imageModels.filter((model) => model.verificationStatus === 'tested').length} доступна для запуска` : undefined} />
+            {imageModelsLoading ? (
+              <View style={[styles.modelState, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <ActivityIndicator size="small" color={theme.tint} />
+                <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загружаем каталог моделей…</Text>
+              </View>
+            ) : imageModelsError ? (
+              <View style={[styles.modelState, { backgroundColor: theme.accent, borderColor: theme.border }]}>
+                <Feather name="wifi-off" size={15} color={theme.tint} />
+                <Text style={[styles.cardDetail, { color: theme.secondaryForeground }]}>Не удалось загрузить модели. Повторите позже.</Text>
+              </View>
+            ) : (
+              <View style={styles.modelList}>
+                {imageModels.map((model) => {
+                  const selectedModel = model.id === selectedImageModelId;
+                  const modelAvailable = model.verificationStatus === 'tested';
+                  return (
+                    <Pressable
+                      key={model.id}
+                      testID={`image-model-${model.id}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: selectedModel, disabled: !generationAvailable || !modelAvailable }}
+                      disabled={!generationAvailable || !modelAvailable}
+                      onPress={() => onImageModelChange(model.id)}
+                      style={[
+                        styles.modelOption,
+                        {
+                          backgroundColor: selectedModel ? theme.secondaryForeground : theme.card,
+                          borderColor: selectedModel ? theme.secondaryForeground : theme.border,
+                          opacity: generationAvailable && modelAvailable ? 1 : 0.55,
+                        },
+                      ]}
+                    >
+                      <View style={styles.flexOne}>
+                        <Text style={[styles.modelName, { color: selectedModel ? theme.primaryForeground : theme.foreground }]}>{model.name}</Text>
+                        <Text style={[styles.modelDetail, { color: selectedModel ? theme.primaryForeground : theme.mutedForeground }]}>{model.role} · {model.verificationStatus === 'tested' ? 'Проверена' : model.verificationStatus === 'unavailable' ? 'Недоступна: не прошла проверку API' : 'Ожидает проверки: запуск пока недоступен'}</Text>
+                      </View>
+                      <Feather name={selectedModel ? 'check-circle' : 'circle'} size={18} color={selectedModel ? theme.primaryForeground : theme.mutedForeground} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        ) : null}
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
         {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
@@ -1657,6 +1796,11 @@ const mainStyles = StyleSheet.create({
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   option: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   optionText: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  modelList: { gap: 8 },
+  modelOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 15, borderWidth: 1 },
+  modelState: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, borderRadius: 15, borderWidth: 1 },
+  modelName: { fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
+  modelDetail: { marginTop: 3, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: typography.body, fontFamily: 'Inter_400Regular' },
   textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: typography.body, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   creditNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 13, borderWidth: 1 },
@@ -1862,6 +2006,11 @@ const taskStyles = StyleSheet.create({
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   option: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   optionText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
+  modelList: { gap: 8 },
+  modelOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 15, borderWidth: 1 },
+  modelState: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, borderRadius: 15, borderWidth: 1 },
+  modelName: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  modelDetail: { marginTop: 3, fontSize: 10, fontFamily: 'Inter_400Regular' },
   projectInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, fontSize: 12, fontFamily: 'Inter_400Regular' },
   textInput: { minHeight: 112, padding: 13, borderRadius: 16, borderWidth: 1, textAlignVertical: 'top', fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   creditNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 13, borderWidth: 1 },

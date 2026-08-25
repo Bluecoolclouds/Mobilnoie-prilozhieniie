@@ -108,6 +108,11 @@ export const ImageGenerationSettingsQuality = {
 
 export interface ImageGenerationSettings {
   quality: ImageGenerationSettingsQuality;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  modelId?: string;
 }
 
 export interface CreateImageGenerationRequest {
@@ -217,8 +222,30 @@ export const GenerationSettingsGenre = {
 
 export interface GenerationSettings {
   quality?: GenerationSettingsQuality;
+  modelId?: string;
   durationSeconds?: GenerationSettingsDurationSeconds;
   genre?: GenerationSettingsGenre;
+}
+
+export type ImageModelVerificationStatus = typeof ImageModelVerificationStatus[keyof typeof ImageModelVerificationStatus];
+
+
+export const ImageModelVerificationStatus = {
+  tested: 'tested',
+  pending: 'pending',
+  unavailable: 'unavailable',
+} as const;
+
+export interface ImageModel {
+  id: string;
+  name: string;
+  role: string;
+  verificationStatus: ImageModelVerificationStatus;
+}
+
+export interface ImageModelsResponse {
+  data: ImageModel[];
+  defaultModelId: string;
 }
 
 export interface MediaPreview {

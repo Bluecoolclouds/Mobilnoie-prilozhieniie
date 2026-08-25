@@ -1,20 +1,32 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
+import { ListImageModelsResponse } from "@workspace/api-zod";
 import { creditLedger, db, generationJobs, mediaAssets, projects, users } from "@workspace/db";
 import { serializeGenerationJob } from "../lib/generationResponse";
+import {
+  DEFAULT_IMAGE_MODEL_ID,
+  IMAGE_MODEL_CATALOG,
+  isSupportedImageModel,
+} from "../lib/imageModels";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 const generationSettingsSchema = z.object({
   quality: z.enum(["standard", "hd"]).optional(),
+  modelId: z.string().trim().min(1).max(160).optional(),
   durationSeconds: z.union([z.literal(5), z.literal(10)]).optional(),
   genre: z.enum(["cinematic-pop", "electronic", "lo-fi"]).optional(),
 }).strict();
 
 function defaultSettingsFor(kind: "image" | "video" | "music") {
-  if (kind === "image") return { quality: "standard" as const };
+  if (kind === "image") {
+    return {
+      quality: "standard" as const,
+      modelId: DEFAULT_IMAGE_MODEL_ID,
+    };
+  }
   if (kind === "video") return { durationSeconds: 5 as const };
   return { genre: "cinematic-pop" as const };
 }
@@ -34,17 +46,29 @@ const bodySchema = z.object({
   path: ["project"],
 }).superRefine((input, ctx) => {
   if (!input.settings) return;
-  const requiredSetting = input.kind === "image"
-    ? "quality"
+  const allowedSettings = input.kind === "image"
+    ? ["quality", "modelId"]
     : input.kind === "video"
-      ? "durationSeconds"
-      : "genre";
+      ? ["durationSeconds"]
+      : ["genre"];
+  const requiredSetting = allowedSettings[0];
   const providedSettings = Object.keys(input.settings);
-  if (providedSettings.length !== 1 || providedSettings[0] !== requiredSetting) {
+  if (
+    providedSettings.length < 1
+    || providedSettings.some((setting) => !allowedSettings.includes(setting))
+    || !providedSettings.includes(requiredSetting)
+  ) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["settings"],
-      message: `Для ${input.kind} укажите только параметр ${requiredSetting}`,
+      message: `Для ${input.kind} укажите только допустимые параметры: ${allowedSettings.join(", ")}`,
+    });
+  }
+  if (input.kind === "image" && input.settings.modelId && !isSupportedImageModel(input.settings.modelId)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["settings", "modelId"],
+      message: "Выберите проверенную модель, доступную для запуска",
     });
   }
 });
@@ -54,6 +78,13 @@ class IdempotencyRaceError extends Error {}
 function costFor(kind: "image" | "video" | "music") {
   return kind === "image" ? 2 : 3;
 }
+
+router.get("/image-models", requireAuth, (_req, res) => {
+  res.json(ListImageModelsResponse.parse({
+    data: IMAGE_MODEL_CATALOG,
+    defaultModelId: DEFAULT_IMAGE_MODEL_ID,
+  }));
+});
 
 router.get("/generations", requireAuth, async (req, res, next) => {
   try {
@@ -78,7 +109,15 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const input = parsed.data;
-    const settings = input.settings ?? defaultSettingsFor(input.kind);
+    const defaults = defaultSettingsFor(input.kind);
+    const settings = input.kind === "image"
+      ? {
+        quality: input.settings?.quality ?? defaults.quality,
+        modelId: input.settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID,
+      }
+      : input.kind === "video"
+        ? { durationSeconds: input.settings?.durationSeconds ?? defaults.durationSeconds }
+        : { genre: input.settings?.genre ?? defaults.genre };
     const idempotencyKey = req.header("idempotency-key");
     if (!idempotencyKey || idempotencyKey.length > 128) {
       res.status(400).json({ error: "Для запуска требуется Idempotency-Key" });

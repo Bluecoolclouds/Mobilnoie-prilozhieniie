@@ -25,7 +25,7 @@ type GenerationResponse = {
   id: string;
   projectId: string | null;
   creditsCost: string;
-  settings: { quality?: "standard" | "hd"; durationSeconds?: 5 | 10; genre?: "cinematic-pop" | "electronic" | "lo-fi" };
+  settings: { quality?: "standard" | "hd"; modelId?: string; durationSeconds?: 5 | 10; genre?: "cinematic-pop" | "electronic" | "lo-fi" };
 };
 
 function attachTestAuth(req: Request, _res: Response, next: NextFunction) {
@@ -68,7 +68,7 @@ async function requestGeneration() {
       },
       kind: "image",
       prompt: "Создай обложку для теста",
-      settings: { quality: "hd" },
+      settings: { quality: "hd", modelId: "gpt-image-2" },
     }),
   });
 }
@@ -125,7 +125,7 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(bodies[0].id, bodies[1].id);
   assert.equal(bodies[0].projectId, bodies[1].projectId);
   assert.equal(bodies[0].creditsCost, "2");
-  assert.deepEqual(bodies[0].settings, { quality: "hd" });
+  assert.deepEqual(bodies[0].settings, { quality: "hd", modelId: "gpt-image-2" });
 
   const storedProjects = await db
     .select()
@@ -156,8 +156,59 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(storedLedger[0].reason, "generation_reserved");
   assert.equal(storedLedger[0].referenceId, storedJobs[0].id);
   assert.equal(storedJobs[0].projectId, storedProjects[0].id);
-  assert.deepEqual(storedJobs[0].settings, { quality: "hd" });
+  assert.deepEqual(storedJobs[0].settings, { quality: "hd", modelId: "gpt-image-2" });
   assert.equal(storedUser.creditsBalance, 18);
+});
+
+test("lists catalog models but only permits verified photo models", async () => {
+  const catalogResponse = await fetch(`${baseUrl}/api/image-models`);
+  const catalog = await catalogResponse.json() as {
+    data: Array<{ id: string; name: string; role: string; verificationStatus: string }>;
+    defaultModelId: string;
+  };
+  assert.equal(catalogResponse.status, 200);
+  assert.equal(catalog.defaultModelId, "gpt-image-2");
+  assert.equal(catalog.data.length, 12);
+  assert.deepEqual(catalog.data[0], {
+    id: "gpt-image-2",
+    name: "GPT Image 2",
+    role: "Основная модель",
+    verificationStatus: "tested",
+  });
+  assert.deepEqual(catalog.data.find((model) => model.id === "google/imagen-4.0-ultra"), {
+    id: "google/imagen-4.0-ultra",
+    name: "Imagen 4 Ultra",
+    role: "Максимальное качество",
+    verificationStatus: "unavailable",
+  });
+
+  const [userBefore] = await db
+    .select({ creditsBalance: users.creditsBalance })
+    .from(users)
+    .where(eq(users.id, databaseUserId));
+
+  for (const modelId of ["google/imagen-4.0-ultra", "black-forest-labs/FLUX.2-max"]) {
+    const response = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        project: { title: "Непроверенная модель" },
+        kind: "image",
+        prompt: "Модель не должна попасть в оплачиваемую очередь",
+        settings: { quality: "standard", modelId },
+      }),
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const [userAfter] = await db
+    .select({ creditsBalance: users.creditsBalance })
+    .from(users)
+    .where(eq(users.id, databaseUserId));
+  assert.equal(userAfter.creditsBalance, userBefore.creditsBalance);
 });
 
 test("persists the selected duration and music genre", async () => {
@@ -210,6 +261,25 @@ test("keeps legacy requests working and rejects invalid setting combinations", a
   assert.equal(legacyResponse.status, 202);
   assert.deepEqual(legacyBody.settings, { durationSeconds: 5 });
 
+  const legacyImageResponse = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "image",
+      prompt: "Совместимый запуск фотографии",
+      settings: { quality: "standard" },
+    }),
+  });
+  const legacyImageBody = await legacyImageResponse.json() as GenerationResponse;
+  assert.equal(legacyImageResponse.status, 202);
+  assert.deepEqual(legacyImageBody.settings, {
+    quality: "standard",
+    modelId: "gpt-image-2",
+  });
+
   const invalidSettings = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",
     headers: {
@@ -237,6 +307,34 @@ test("keeps legacy requests working and rejects invalid setting combinations", a
     }),
   });
   assert.equal(unknownSettingsKey.status, 400);
+
+  const unsupportedModel = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "image",
+      prompt: "Неподдерживаемая модель не должна попасть в очередь",
+      settings: { quality: "hd", modelId: "unknown-image-model" },
+    }),
+  });
+  assert.equal(unsupportedModel.status, 400);
+
+  const modelForVideo = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "video",
+      prompt: "Видео не должно принимать image model",
+      settings: { durationSeconds: 5, modelId: "gpt-image-2" },
+    }),
+  });
+  assert.equal(modelForVideo.status, 400);
 
   const bothProjectForms = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",

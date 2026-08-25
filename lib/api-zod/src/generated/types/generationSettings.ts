@@ -11,6 +11,7 @@ import type { GenerationSettingsQuality } from './generationSettingsQuality';
 
 export interface GenerationSettings {
   quality?: GenerationSettingsQuality;
+  modelId?: string;
   durationSeconds?: GenerationSettingsDurationSeconds;
   genre?: GenerationSettingsGenre;
 }

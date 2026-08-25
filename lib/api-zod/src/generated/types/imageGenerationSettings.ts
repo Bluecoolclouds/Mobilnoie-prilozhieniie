@@ -9,4 +9,9 @@ import type { ImageGenerationSettingsQuality } from './imageGenerationSettingsQu
 
 export interface ImageGenerationSettings {
   quality: ImageGenerationSettingsQuality;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  modelId?: string;
 }

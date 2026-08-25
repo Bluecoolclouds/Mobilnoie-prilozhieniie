@@ -46,6 +46,7 @@ import type {
   GenerationList,
   GetAdminAiCostsParams,
   HealthStatus,
+  ImageModelsResponse,
   ListAdminActivityParams,
   ListAdminAssetsParams,
   ListAdminCreditsParams,
@@ -973,6 +974,77 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCreateGenerationMutationOptions(options));
     }
+
+export const getListImageModelsUrl = () => {
+
+
+
+
+  return `/api/image-models`
+}
+
+export const listImageModels = async ( options?: Parameters<typeof customFetch>[1]): Promise<ImageModelsResponse> => {
+
+  return customFetch<ImageModelsResponse>(getListImageModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListImageModelsQueryKey = () => {
+    return [
+    `/api/image-models`
+    ] as const;
+    }
+
+
+export const getListImageModelsQueryOptions = <TData = Awaited<ReturnType<typeof listImageModels>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listImageModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListImageModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listImageModels>>> = ({ signal }) => listImageModels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listImageModels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListImageModelsQueryResult = NonNullable<Awaited<ReturnType<typeof listImageModels>>>
+export type ListImageModelsQueryError = ErrorType<unknown>
+
+
+
+export function useListImageModels<TData = Awaited<ReturnType<typeof listImageModels>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listImageModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListImageModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetPersonalFeedUrl = () => {
 
