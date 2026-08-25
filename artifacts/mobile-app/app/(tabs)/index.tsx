@@ -265,11 +265,9 @@ function MosaicTemplateCard({
     <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, sizeStyle, { backgroundColor: theme.card }]}>
       <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
-      <Text style={[styles.badge, { color: theme.accentForeground, backgroundColor: theme.primaryForeground }]}>{preset.tag}</Text>
       <View style={[styles.mosaicPlay, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={12} color={theme.secondaryForeground} /></View>
       <View style={styles.mosaicCaption}>
         <Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{preset.name}</Text>
-        <Text style={[styles.mosaicMeta, { color: 'rgba(255, 250, 243, 0.78)' }]}>Видео · {videoAspectLabel(preset.aspectRatio)}</Text>
       </View>
     </Pressable>
   );
