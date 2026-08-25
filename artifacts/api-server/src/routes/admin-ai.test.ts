@@ -40,6 +40,13 @@ type TokenAnalytics = {
   byUser: Array<{ userName: string; totalTokens: number }>;
 };
 
+type ModelsResponse = {
+  data: Array<{
+    providerModelId: string;
+    displayName: string;
+  }>;
+};
+
 function attachTestAuth(req: Request, _res: ExpressResponse, next: NextFunction): void {
   const userId = req.header("x-test-clerk-user") ?? regularUserId;
   const authObject = {
@@ -80,6 +87,12 @@ async function requestTokens(
   });
 }
 
+async function requestModels(userId = administratorId): Promise<Response> {
+  return fetch(`${baseUrl}/api/admin/ai/models`, {
+    headers: { "x-test-clerk-user": userId },
+  });
+}
+
 async function analytics(
   query: string,
 ): Promise<TokenAnalytics> {
@@ -100,6 +113,7 @@ function assertSummary(
 
 async function cleanFixture(): Promise<void> {
   if (userIds.length > 0) {
+    await db.delete(aiUsageEvents).where(inArray(aiUsageEvents.userId, userIds));
     await db.delete(users).where(inArray(users.id, userIds));
   }
   await db.delete(aiModels).where(inArray(aiModels.providerModelId, [modelAlpha, modelBeta]));
@@ -206,8 +220,10 @@ after(async () => {
   await pool.end();
 });
 
-test("returns filtered token analytics and rankings to an authenticated administrator", async () => {
-  const allTime = await analytics("all=true");
+test("returns filtered token analytics and rankings and stays stable after reload", async () => {
+  const now = new Date();
+  const to = encodeURIComponent(now.toISOString());
+  const allTime = await analytics(`all=true&to=${to}`);
   assertSummary(allTime, {
     requests: 4,
     promptTokens: 2900,
@@ -231,15 +247,28 @@ test("returns filtered token analytics and rankings to an authenticated administ
     ],
   );
 
-  const now = new Date();
+  const reloaded = await analytics(`all=true&to=${to}`);
+  assert.deepEqual(reloaded, allTime);
+
+  const modelsResponse = await requestModels();
+  assert.equal(modelsResponse.status, 200);
+  const models = await modelsResponse.json() as ModelsResponse;
+  assert.deepEqual(
+    models.data
+      .filter(({ providerModelId }) => [modelAlpha, modelBeta].includes(providerModelId))
+      .map(({ providerModelId, displayName }) => ({ providerModelId, displayName })),
+    [
+      { providerModelId: modelAlpha, displayName: `E2E Alpha ${fixtureId}` },
+      { providerModelId: modelBeta, displayName: `E2E Beta ${fixtureId}` },
+    ],
+  );
+
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
   const sevenDaysAgo = new Date(todayStart);
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const thirtyDaysAgo = new Date(todayStart);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const to = encodeURIComponent(now.toISOString());
-
   assertSummary(
     await analytics(`from=${encodeURIComponent(todayStart.toISOString())}&to=${to}`),
     { requests: 1, promptTokens: 1200, completionTokens: 800, totalTokens: 2000 },
@@ -269,8 +298,7 @@ test("returns filtered token analytics and rankings to an authenticated administ
 test("denies the token analytics endpoint to an authenticated regular user", async () => {
   const response = await requestTokens("all=true", regularUserId);
   assert.equal(response.status, 403);
-  assert.equal(
-    (await response.json() as { type: string }).type,
-    "https://meduha.app/problems/admin-forbidden",
-  );
+  const body = await response.json() as { type: string };
+  assert.equal(body.type, "https://meduha.app/problems/admin-forbidden");
+  assert.doesNotMatch(JSON.stringify(body), /metric-total-tokens/);
 });
