@@ -12,6 +12,7 @@ import {
 import {
   DEFAULT_VIDEO_REFERENCE_MODEL_ID,
   DEFAULT_VIDEO_TEXT_MODEL_ID,
+  isVideoGenerationAvailable,
   isSupportedVideoModel,
 } from "../lib/videoModels";
 import { getOrCreateUser } from "../lib/users";
@@ -129,6 +130,13 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       res.status(503).json({
         error: "Генерация музыки пока недоступна: для неё не выбрана подходящая модель",
         code: "MUSIC_GENERATION_UNAVAILABLE",
+      });
+      return;
+    }
+    if (input.kind === "video" && !isVideoGenerationAvailable()) {
+      res.status(503).json({
+        error: "Генерация видео временно недоступна: для выбранных моделей не подключён рабочий канал провайдера",
+        code: "VIDEO_GENERATION_UNAVAILABLE",
       });
       return;
     }

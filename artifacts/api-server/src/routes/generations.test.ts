@@ -77,6 +77,7 @@ async function requestGeneration() {
 
 before(async () => {
   process.env.MEDUHA_GENERATION_ENABLED = "true";
+  process.env.APINET_VIDEO_GENERATION_ENABLED = "true";
   const [user] = await db
     .insert(users)
     .values({ clerkUserId, creditsBalance: 20 })
@@ -106,6 +107,7 @@ after(async () => {
   }
   await db.delete(users).where(eq(users.id, databaseUserId));
   delete process.env.MEDUHA_GENERATION_ENABLED;
+  delete process.env.APINET_VIDEO_GENERATION_ENABLED;
   await pool.end();
 });
 
@@ -236,6 +238,35 @@ test("persists a selected video duration and its routed model", async () => {
     .from(generationJobs)
     .where(eq(generationJobs.id, body.id));
   assert.deepEqual(storedJob.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
+});
+
+test("keeps unavailable video from reserving credits or creating a job", async () => {
+  const before = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId)).limit(1);
+  process.env.APINET_VIDEO_GENERATION_ENABLED = "false";
+  try {
+    const response = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        project: { title: "Недоступное видео" },
+        kind: "video",
+        prompt: "Не создавать задачу без канала",
+        settings: { durationSeconds: 5 },
+      }),
+    });
+    const body = await response.json() as { code?: string };
+    assert.equal(response.status, 503);
+    assert.equal(body.code, "VIDEO_GENERATION_UNAVAILABLE");
+    const after = await db.select({ creditsBalance: users.creditsBalance })
+      .from(users).where(eq(users.id, databaseUserId)).limit(1);
+    assert.equal(after[0]?.creditsBalance, before[0]?.creditsBalance);
+  } finally {
+    process.env.APINET_VIDEO_GENERATION_ENABLED = "true";
+  }
 });
 
 test("keeps music unavailable without reserving a credit", async () => {
