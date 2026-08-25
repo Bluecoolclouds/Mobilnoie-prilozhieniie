@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/activity", label: "Activity", icon: Activity },
   { href: "/ai-models", label: "AI Models", icon: Cpu },
   { href: "/ai-costs", label: "AI Costs", icon: BarChart4 },
+  { href: "/ai-tokens", label: "AI Tokens", icon: BarChart4 },
 ]
 
 export function Layout({ children }: { children: React.ReactNode }) {

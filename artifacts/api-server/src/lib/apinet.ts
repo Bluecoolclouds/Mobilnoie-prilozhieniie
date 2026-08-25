@@ -72,7 +72,7 @@ export function getApinetConfig() {
     ?? normalizeModelId(process.env.AI_MODEL)
     ?? "gpt-5.4";
   const imageModel = normalizeModelId(process.env.APINET_IMAGE_MODEL) ?? "gpt-image-2";
-  const fallbackModel = normalizeModelId(process.env.APINET_FALLBACK_MODEL);
+  const fallbackModel = normalizeModelId(process.env.APINET_FALLBACK_MODEL) ?? "claude-sonnet-5";
 
   return {
     baseUrl,
@@ -192,6 +192,28 @@ export async function getActiveApinetModel(
     modelId: configuredModel?.providerModelId ?? configuredModelId ?? defaultModel?.providerModelId ?? config.defaultModel,
     localModel: configuredModel ?? (scenario === "chat" ? defaultModel ?? null : null),
   };
+}
+
+export async function getLocalApinetModel(modelId: string): Promise<typeof aiModels.$inferSelect | null> {
+  const [model] = await db
+    .select()
+    .from(aiModels)
+    .where(and(eq(aiModels.provider, "apinet"), eq(aiModels.providerModelId, modelId)))
+    .limit(1);
+  return model ?? null;
+}
+
+export function isApinetChatFallbackEligible(error: ApinetError): boolean {
+  if (error.providerCode === "AI_PROVIDER_UNAVAILABLE" || error.providerCode === "AI_PROVIDER_MODEL_UNAVAILABLE") {
+    return true;
+  }
+  if (
+    error.providerCode === "AI_PROVIDER_INVALID_RESPONSE"
+    || error.providerCode === "AI_PROVIDER_NOT_CONFIGURED"
+  ) {
+    return false;
+  }
+  return error.status === null || error.status === 404 || error.status >= 500;
 }
 
 export async function createApinetChatCompletion(input: {

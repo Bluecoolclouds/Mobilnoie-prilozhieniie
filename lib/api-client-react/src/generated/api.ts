@@ -25,6 +25,7 @@ import type {
   AdminAiModel,
   AdminAiModelUpdate,
   AdminAiModelsResponse,
+  AdminAiTokensResponse,
   AdminAssetList,
   AdminBootstrapInput,
   AdminBootstrapStatus,
@@ -47,6 +48,7 @@ import type {
   GenerationJob,
   GenerationList,
   GetAdminAiCostsParams,
+  GetAdminAiTokensParams,
   HealthStatus,
   ImageModelsResponse,
   ListAdminActivityParams,
@@ -2198,6 +2200,84 @@ export function useGetAdminAiCosts<TData = Awaited<ReturnType<typeof getAdminAiC
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminAiCostsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAiTokensUrl = (params?: GetAdminAiTokensParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/ai/tokens?${stringifiedParams}` : `/api/admin/ai/tokens`
+}
+
+export const getAdminAiTokens = async (params?: GetAdminAiTokensParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminAiTokensResponse> => {
+
+  return customFetch<AdminAiTokensResponse>(getGetAdminAiTokensUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAiTokensQueryKey = (params?: GetAdminAiTokensParams,) => {
+    return [
+    `/api/admin/ai/tokens`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAiTokensQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAiTokens>>, TError = ErrorType<unknown>>(params?: GetAdminAiTokensParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAiTokens>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAiTokensQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAiTokens>>> = ({ signal }) => getAdminAiTokens(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAiTokens>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminAiTokensQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAiTokens>>>
+export type GetAdminAiTokensQueryError = ErrorType<unknown>
+
+
+
+export function useGetAdminAiTokens<TData = Awaited<ReturnType<typeof getAdminAiTokens>>, TError = ErrorType<unknown>>(
+ params?: GetAdminAiTokensParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAiTokens>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminAiTokensQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

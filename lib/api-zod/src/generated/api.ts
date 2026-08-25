@@ -803,3 +803,69 @@ export const GetAdminAiCostsResponse = zod.object({
 })
 
 
+export const getAdminAiTokensQueryFromMax = 40;
+
+export const getAdminAiTokensQueryToMax = 40;
+
+export const getAdminAiTokensQueryModelIdMax = 160;
+
+export const getAdminAiTokensQueryScenarioMax = 80;
+
+export const getAdminAiTokensQueryStatusMax = 40;
+
+
+
+export const GetAdminAiTokensQueryParams = zod.object({
+  "from": zod.coerce.string().max(getAdminAiTokensQueryFromMax).optional(),
+  "to": zod.coerce.string().max(getAdminAiTokensQueryToMax).optional(),
+  "modelId": zod.coerce.string().max(getAdminAiTokensQueryModelIdMax).optional(),
+  "scenario": zod.coerce.string().max(getAdminAiTokensQueryScenarioMax).optional(),
+  "status": zod.coerce.string().max(getAdminAiTokensQueryStatusMax).optional(),
+  "all": zod.coerce.boolean().optional()
+})
+
+export const GetAdminAiTokensResponse = zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "chartFrom": zod.coerce.date(),
+  "summary": zod.object({
+  "requests": zod.number(),
+  "successfulRequests": zod.number(),
+  "failedRequests": zod.number(),
+  "promptTokens": zod.number(),
+  "completionTokens": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+}),
+  "byModel": zod.array(zod.object({
+  "key": zod.string(),
+  "requests": zod.number(),
+  "promptTokens": zod.number(),
+  "completionTokens": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+})),
+  "byUser": zod.array(zod.object({
+  "userId": zod.string(),
+  "userName": zod.string(),
+  "requests": zod.number(),
+  "promptTokens": zod.number(),
+  "completionTokens": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+})),
+  "byDay": zod.array(zod.object({
+  "key": zod.string(),
+  "requests": zod.number(),
+  "promptTokens": zod.number(),
+  "completionTokens": zod.number(),
+  "totalTokens": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "providerCostUsd": zod.number()
+}))
+})
+
+

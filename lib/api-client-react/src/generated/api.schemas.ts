@@ -687,6 +687,51 @@ export interface AdminAiCostsResponse {
   data: AdminAiUsageEvent[];
 }
 
+export interface AdminAiTokensQuery {
+  /** @maxLength 40 */
+  from?: string;
+  /** @maxLength 40 */
+  to?: string;
+  /** @maxLength 160 */
+  modelId?: string;
+  /** @maxLength 80 */
+  scenario?: string;
+  /** @maxLength 40 */
+  status?: string;
+  all?: boolean;
+}
+
+export interface AdminAiTokenGroup {
+  key: string;
+  requests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  providerCostUsd: number;
+}
+
+export interface AdminAiTokenUserGroup {
+  userId: string;
+  userName: string;
+  requests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  providerCostUsd: number;
+}
+
+export interface AdminAiTokensResponse {
+  from: string;
+  to: string;
+  chartFrom: string;
+  summary: AdminAiCostSummary;
+  byModel: AdminAiTokenGroup[];
+  byUser: AdminAiTokenUserGroup[];
+  byDay: AdminAiTokenGroup[];
+}
+
 export type ListAdminUsersParams = {
 /**
  * @minimum 1
@@ -820,5 +865,29 @@ scenario?: string;
  * @maxLength 40
  */
 status?: string;
+};
+
+export type GetAdminAiTokensParams = {
+/**
+ * @maxLength 40
+ */
+from?: string;
+/**
+ * @maxLength 40
+ */
+to?: string;
+/**
+ * @maxLength 160
+ */
+modelId?: string;
+/**
+ * @maxLength 80
+ */
+scenario?: string;
+/**
+ * @maxLength 40
+ */
+status?: string;
+all?: boolean;
 };
 
