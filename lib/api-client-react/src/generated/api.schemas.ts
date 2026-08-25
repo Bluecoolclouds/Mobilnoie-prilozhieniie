@@ -481,7 +481,10 @@ export interface AdminMetricSet {
 }
 
 export interface AdminBootstrapInput {
-  /** @pattern ^[\s\S]{16,128}$ */
+  /**
+     * @minLength 16
+     * @maxLength 128
+     */
   code: string;
 }
 

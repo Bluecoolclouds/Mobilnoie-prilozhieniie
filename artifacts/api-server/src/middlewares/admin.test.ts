@@ -10,6 +10,7 @@ import express, {
 import { adminBootstrap, db, pool } from "@workspace/db";
 import {
   attemptAdminBootstrap,
+  isBootstrapCodeConfigured,
   isBootstrapCodeValid,
 } from "./admin";
 import adminRouter from "../routes/admin";
@@ -191,7 +192,45 @@ test("allows exactly one concurrent correct-code claim", async () => {
 test("uses exact, length-safe bootstrap code comparisons", () => {
   assert.equal(isBootstrapCodeValid(expectedCode, expectedCode), true);
   assert.equal(isBootstrapCodeValid(`${expectedCode}x`, expectedCode), false);
+  assert.equal(isBootstrapCodeValid("short", expectedCode), false);
   assert.equal(isBootstrapCodeValid("wrong-bootstrap-code-with-at-least-sixteen-characters", expectedCode), false);
+});
+
+test("requires the protected configuration to use the same supported length", () => {
+  assert.equal(isBootstrapCodeConfigured("short"), false);
+  assert.equal(isBootstrapCodeConfigured(expectedCode), true);
+  assert.equal(isBootstrapCodeConfigured("x".repeat(128)), true);
+  assert.equal(isBootstrapCodeConfigured("x".repeat(129)), false);
+});
+
+test("returns a clear validation error for a short submitted code without exposing the secret", async () => {
+  await clearTestSlot();
+  const response = await request("/api/admin/bootstrap", `regular_${randomUUID()}`, {
+    method: "POST",
+    body: JSON.stringify({ code: "short" }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: "Код должен содержать от 16 до 128 символов",
+  });
+});
+
+test("treats a malformed protected configuration as unavailable", async () => {
+  await clearTestSlot();
+  process.env.ADMIN_BOOTSTRAP_TOKEN = "short";
+  const userId = `regular_${randomUUID()}`;
+
+  assert.equal((await request("/api/admin/overview", userId)).status, 503);
+  assert.equal(
+    (await request("/api/admin/bootstrap", userId, {
+      method: "POST",
+      body: JSON.stringify({ code: expectedCode }),
+    })).status,
+    503,
+  );
+
+  process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
 });
 
 test("reports missing bootstrap configuration without exposing a claim path", async () => {

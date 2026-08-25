@@ -27,6 +27,8 @@ import {
 } from "@workspace/db";
 import {
   attemptAdminBootstrap,
+  ADMIN_BOOTSTRAP_CODE_MAX_LENGTH,
+  ADMIN_BOOTSTRAP_CODE_MIN_LENGTH,
   hasConfiguredAdminIds,
   requireAdmin,
 } from "../middlewares/admin";
@@ -108,7 +110,9 @@ router.post("/admin/bootstrap", requireAuth, async (req, res): Promise<void> => 
   const input = BootstrapAdminBody.safeParse(req.body);
   if (!input.success) {
     req.log.warn({ errors: input.error.message }, "Invalid administrator bootstrap request");
-    res.status(400).json({ error: "Код должен содержать от 16 до 128 символов" });
+    res.status(400).json({
+      error: `Код должен содержать от ${ADMIN_BOOTSTRAP_CODE_MIN_LENGTH} до ${ADMIN_BOOTSTRAP_CODE_MAX_LENGTH} символов`,
+    });
     return;
   }
 

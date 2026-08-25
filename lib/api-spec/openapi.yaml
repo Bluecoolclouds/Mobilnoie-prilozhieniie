@@ -624,7 +624,7 @@ components:
       type: object
       required: [code]
       properties:
-        code: { type: string, pattern: '^[\s\S]{16,128}$' }
+        code: { type: string, minLength: 16, maxLength: 128 }
     AdminBootstrapStatus:
       type: object
       required: [status]

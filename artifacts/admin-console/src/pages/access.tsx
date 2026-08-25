@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from "react"
 import { useAuth, useClerk } from "@clerk/react"
+import {
+  bootstrapAdminBodyCodeMax,
+  bootstrapAdminBodyCodeMin,
+} from "@workspace/api-zod"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -49,6 +53,9 @@ type AccessProps = {
   bootstrapError?: string | null
 }
 
+const BOOTSTRAP_CODE_MIN_LENGTH = bootstrapAdminBodyCodeMin
+const BOOTSTRAP_CODE_MAX_LENGTH = bootstrapAdminBodyCodeMax
+
 export default function Access({
   state = "signed-out",
   onBootstrap,
@@ -95,12 +102,15 @@ export default function Access({
                   value={bootstrapCode}
                   onChange={(event) => setBootstrapCode(event.target.value)}
                   type="password"
-                  minLength={16}
-                  maxLength={128}
+                  minLength={BOOTSTRAP_CODE_MIN_LENGTH}
+                  maxLength={BOOTSTRAP_CODE_MAX_LENGTH}
                   autoComplete="off"
                   required
                   disabled={isBootstrapping}
                 />
+                <p className="text-xs text-muted-foreground">
+                  От {BOOTSTRAP_CODE_MIN_LENGTH} до {BOOTSTRAP_CODE_MAX_LENGTH} символов.
+                </p>
               </div>
               {bootstrapError ? (
                 <p className="text-sm text-destructive text-center">{bootstrapError}</p>

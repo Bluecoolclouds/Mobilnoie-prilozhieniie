@@ -405,11 +405,13 @@ export const SendAiChatResponse = zod.object({
 })
 
 
-export const bootstrapAdminBodyCodeRegExp = new RegExp('^[\\s\\S]{16,128}$');
+export const bootstrapAdminBodyCodeMin = 16;
+export const bootstrapAdminBodyCodeMax = 128;
+
 
 
 export const BootstrapAdminBody = zod.object({
-  "code": zod.string().regex(bootstrapAdminBodyCodeRegExp)
+  "code": zod.string().min(bootstrapAdminBodyCodeMin).max(bootstrapAdminBodyCodeMax)
 })
 
 export const BootstrapAdminResponse = zod.object({

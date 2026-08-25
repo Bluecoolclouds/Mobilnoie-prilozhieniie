@@ -1,10 +1,16 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { adminBootstrap, db } from "@workspace/db";
+import {
+  bootstrapAdminBodyCodeMax,
+  bootstrapAdminBodyCodeMin,
+} from "@workspace/api-zod";
 import { requireAuth, type AuthenticatedRequest } from "./auth";
 
 const DEFAULT_BOOTSTRAP_SLOT = 1;
+export const ADMIN_BOOTSTRAP_CODE_MIN_LENGTH = bootstrapAdminBodyCodeMin;
+export const ADMIN_BOOTSTRAP_CODE_MAX_LENGTH = bootstrapAdminBodyCodeMax;
 
 export type AdminBootstrapResult =
   | "granted"
@@ -38,13 +44,25 @@ export function hasConfiguredAdminIds(): boolean {
   return configuredAdminIds().size > 0;
 }
 
+export function isBootstrapCodeConfigured(
+  expectedCode: string | undefined,
+): expectedCode is string {
+  return Boolean(
+    expectedCode
+    && expectedCode.length >= ADMIN_BOOTSTRAP_CODE_MIN_LENGTH
+    && expectedCode.length <= ADMIN_BOOTSTRAP_CODE_MAX_LENGTH,
+  );
+}
+
 export function isBootstrapCodeValid(
   submittedCode: string,
   expectedCode: string,
 ): boolean {
-  const submitted = Buffer.from(submittedCode);
-  const expected = Buffer.from(expectedCode);
-  return submitted.length === expected.length && timingSafeEqual(submitted, expected);
+  const submitted = createHash("sha256").update(submittedCode).digest();
+  const expected = createHash("sha256").update(expectedCode).digest();
+  const lengthsMatch = submittedCode.length === expectedCode.length;
+  const digestsMatch = timingSafeEqual(submitted, expected);
+  return lengthsMatch && digestsMatch;
 }
 
 export async function attemptAdminBootstrap({
@@ -58,7 +76,7 @@ export async function attemptAdminBootstrap({
   expectedCode?: string;
   slotId?: number;
 }): Promise<AdminBootstrapResult> {
-  if (!expectedCode) {
+  if (!isBootstrapCodeConfigured(expectedCode)) {
     return "not-configured";
   }
 
@@ -131,7 +149,7 @@ async function authorizeAdmin(
     return;
   }
 
-  if (process.env.ADMIN_BOOTSTRAP_TOKEN) {
+  if (isBootstrapCodeConfigured(process.env.ADMIN_BOOTSTRAP_TOKEN)) {
     res.status(428).type("application/problem+json").json({
       type: "https://meduha.app/problems/admin-bootstrap-required",
       title: "Требуется код первоначальной настройки",
