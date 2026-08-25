@@ -102,15 +102,27 @@ const chatMontageImages: ImageSourcePropType[] = [
 const presetMp4Videos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.mp4'),
   require('../../assets/videos/viral-presets-2.mp4'),
+  require('../../assets/videos/office-chase.mp4'),
+  require('../../assets/videos/neon-pulse.mp4'),
+  require('../../assets/videos/ocean-ride.mp4'),
+  require('../../assets/videos/wings-and-earth.mp4'),
 ];
 const presetWebVideos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.webm'),
   require('../../assets/videos/viral-presets-2.webm'),
+  require('../../assets/videos/office-chase.webm'),
+  require('../../assets/videos/neon-pulse.webm'),
+  require('../../assets/videos/ocean-ride.webm'),
+  require('../../assets/videos/wings-and-earth.webm'),
 ];
 const presetVideos = Platform.OS === 'web' ? presetWebVideos : presetMp4Videos;
 const presetPosters: ImageSourcePropType[] = [
   require('../../assets/images/viral-presets-1-poster.jpg'),
   require('../../assets/images/viral-presets-2-poster.jpg'),
+  require('../../assets/images/office-chase-poster.jpg'),
+  require('../../assets/images/neon-pulse-poster.jpg'),
+  require('../../assets/images/ocean-ride-poster.jpg'),
+  require('../../assets/images/wings-and-earth-poster.jpg'),
 ];
 
 function createIdempotencyKey() {
@@ -126,6 +138,14 @@ function inferReferenceContentType(uri: string) {
   return null;
 }
 
+function videoAspectLabel(aspectRatio: number) {
+  if (Math.abs(aspectRatio - 16 / 9) < 0.05) return '16:9';
+  if (Math.abs(aspectRatio - 4 / 3) < 0.05) return '4:3';
+  if (Math.abs(aspectRatio - 9 / 16) < 0.05) return '9:16';
+  if (Math.abs(aspectRatio - 1 / 2) < 0.05) return '1:2';
+  return 'Видео';
+}
+
 async function getCapabilities(): Promise<AppCapabilities> {
   const response = await fetch(`${runtimeConfig.apiUrl}/api/capabilities`);
   if (!response.ok) throw new Error(`Capabilities request failed with ${response.status}`);
@@ -139,8 +159,12 @@ const presets = [
   { name: 'Fallen Angel', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Воздушная ткань, мягкое контровое освещение, замедленное движение.' },
   { name: 'Bullet time', tag: 'Популярное', video: presetVideos[0], poster: presetPosters[0], aspectRatio: 4 / 3, prompt: 'Заморозьте момент, затем обведите героя камерой по плавной дуге.' },
   { name: 'FAIRYTALE CASTLE', tag: 'New', video: presetVideos[1], poster: presetPosters[1], aspectRatio: 9 / 16, prompt: 'Сказочная архитектура, тёплая дымка, кинематографичный пролёт камеры.' },
+  { name: 'OFFICE CHASE', tag: 'New', video: presetVideos[2], poster: presetPosters[2], aspectRatio: 16 / 9, prompt: 'Динамичная офисная сцена, естественный свет, следуйте за героем плавной камерой.' },
+  { name: 'NEON PULSE', tag: 'Популярное', video: presetVideos[3], poster: presetPosters[3], aspectRatio: 16 / 9, prompt: 'Ночной фестиваль, неоновые лучи и живое движение камеры в ритме музыки.' },
+  { name: 'OCEAN RIDE', tag: 'New', video: presetVideos[4], poster: presetPosters[4], aspectRatio: 4 / 3, prompt: 'Невероятный серфинг по волнам, яркий дневной свет и широкий объектив.' },
+  { name: 'WINGS & EARTH', tag: 'Популярное', video: presetVideos[5], poster: presetPosters[5], aspectRatio: 1 / 2, prompt: 'Мифологическая трансформация у моря, мягкий ветер и плавное вертикальное движение.' },
 ];
-const feedPresetIndices: [number[], number[]] = [[0, 3, 4], [1, 2, 5]];
+const feedPresetIndices: [number[], number[]] = [[0, 6, 3, 8, 4], [1, 7, 2, 9, 5]];
 
 const STARTING_CREDITS = 8;
 const BOTTOM_NAV_HEIGHT = 64;
@@ -245,7 +269,7 @@ function MosaicTemplateCard({
       <View style={[styles.mosaicPlay, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={12} color={theme.secondaryForeground} /></View>
       <View style={styles.mosaicCaption}>
         <Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{preset.name}</Text>
-        <Text style={[styles.mosaicMeta, { color: 'rgba(255, 250, 243, 0.78)' }]}>Видео · 9:16</Text>
+        <Text style={[styles.mosaicMeta, { color: 'rgba(255, 250, 243, 0.78)' }]}>Видео · {videoAspectLabel(preset.aspectRatio)}</Text>
       </View>
     </Pressable>
   );
@@ -1316,7 +1340,7 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <Header theme={theme} title="Шаблон" onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.greeting, { color: theme.tint }]}>{preset.tag}</Text><Text style={[styles.screenTitle, { color: theme.foreground }]}>{preset.name}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>Примените движение к своему фото или создайте новый ролик по промпту.</Text>
-        <View style={[styles.detailVisual, { backgroundColor: theme.card }]}><TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} /><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.detailBadge, { color: theme.secondaryForeground, backgroundColor: theme.primaryForeground }]}>Шаблон видео · 9:16</Text></View>
+        <View style={[styles.detailVisual, { backgroundColor: theme.card }]}><TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} /><LinearGradient colors={['transparent', theme.background]} style={StyleSheet.absoluteFill} /><Text style={[styles.detailBadge, { color: theme.secondaryForeground, backgroundColor: theme.primaryForeground }]}>Шаблон видео · {videoAspectLabel(preset.aspectRatio)}</Text></View>
         <SectionTitle theme={theme} title="Что загружено" caption="1 изображение" />
         <View style={[styles.uploadCard, { backgroundColor: theme.card, borderColor: theme.border }]}><ImageBackground source={presetImages[0]} imageStyle={styles.uploadImage} style={styles.uploadThumb} /><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>lookbook-green.webp</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Исходник для движения и стилизации.</Text></View></View>
         <SectionTitle theme={theme} title="Промпт" />
