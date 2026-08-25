@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ClerkProvider,
   SignIn,
@@ -11,6 +11,8 @@ import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   getGetAdminOverviewQueryKey,
+  setAuthTokenGetter,
+  useBootstrapAdmin,
   useGetAdminOverview,
 } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -152,12 +154,33 @@ function SignUpPage() {
 }
 
 function AdminAccessBoundary() {
+  const { getToken } = useAuth();
+  const [isAuthBridgeReady, setIsAuthBridgeReady] = useState(false);
+
+  useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    setIsAuthBridgeReady(true);
+
+    return () => {
+      setAuthTokenGetter(null);
+    };
+  }, [getToken]);
+
   const { data, isLoading, error } = useGetAdminOverview({
-    query: { queryKey: getGetAdminOverviewQueryKey() },
+    query: {
+      enabled: isAuthBridgeReady,
+      queryKey: getGetAdminOverviewQueryKey(),
+    },
   });
+  const bootstrapMutation = useBootstrapAdmin();
   const status = getErrorStatus(error);
 
-  if (isLoading) {
+  async function bootstrapAdmin(code: string): Promise<void> {
+    await bootstrapMutation.mutateAsync({ data: { code } });
+    await queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+  }
+
+  if (!isAuthBridgeReady || isLoading) {
     return <Access state="loading" />;
   }
 
@@ -165,8 +188,19 @@ function AdminAccessBoundary() {
     return <Access state="forbidden" />;
   }
 
+  if (status === 428) {
+    return (
+      <Access
+        state="unconfigured"
+        onBootstrap={bootstrapAdmin}
+        isBootstrapping={bootstrapMutation.isPending}
+        bootstrapError={getBootstrapErrorMessage(bootstrapMutation.error)}
+      />
+    );
+  }
+
   if (status === 503) {
-    return <Access state="unconfigured" />;
+    return <Access state="not-configured" />;
   }
 
   if (error || !data) {
@@ -200,6 +234,21 @@ function getErrorStatus(error: unknown): number | null {
     return error.status;
   }
   return null;
+}
+
+function getBootstrapErrorMessage(error: unknown): string | null {
+  if (!error) return null;
+  const status = getErrorStatus(error);
+  if (status === 403) {
+    return "Код неверный или администратор уже был назначен."
+  }
+  if (status === 409) {
+    return "Администратор уже настроен через allowlist."
+  }
+  if (status === 503) {
+    return "Код первоначальной настройки пока не задан в защищённой конфигурации."
+  }
+  return "Не удалось назначить администратора. Попробуйте ещё раз."
 }
 
 function ClerkQueryClientCacheInvalidator() {

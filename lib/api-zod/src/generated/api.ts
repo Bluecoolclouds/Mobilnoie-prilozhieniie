@@ -11,8 +11,6 @@ import * as zod from 'zod';
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })
-
-
 export const ReadinessCheckResponse = zod.object({
   "status": zod.string(),
   "database": zod.string()
@@ -54,7 +52,6 @@ export const ListProjectsResponse = zod.object({
   "createdAt": zod.coerce.date()
 }))
 })
-
 
 export const createProjectBodyTitleMax = 120;
 
@@ -399,6 +396,18 @@ export const SendAiChatResponse = zod.object({
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi'])
 })
 })]).nullable()
+})
+
+
+export const bootstrapAdminBodyCodeRegExp = new RegExp('^[\\s\\S]{16,128}$');
+
+
+export const BootstrapAdminBody = zod.object({
+  "code": zod.string().regex(bootstrapAdminBodyCodeRegExp)
+})
+
+export const BootstrapAdminResponse = zod.object({
+  "status": zod.enum(['granted'])
 })
 
 

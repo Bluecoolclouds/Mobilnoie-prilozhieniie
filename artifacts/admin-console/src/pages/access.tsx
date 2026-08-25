@@ -1,10 +1,13 @@
+import { useState, type FormEvent } from "react"
 import { useAuth, useClerk } from "@clerk/react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { AlertCircle, LockKeyhole, Settings2 } from "lucide-react"
 import { Link } from "wouter"
 
-type AccessState = "signed-out" | "loading" | "forbidden" | "unconfigured" | "error"
+type AccessState = "signed-out" | "loading" | "forbidden" | "unconfigured" | "not-configured" | "error"
 
 const ACCESS_COPY: Record<AccessState, { title: string; description: string; detail: string }> = {
   "signed-out": {
@@ -23,9 +26,14 @@ const ACCESS_COPY: Record<AccessState, { title: string; description: string; det
     detail: "Войдите с другим аккаунтом или попросите владельца проекта добавить ваш Clerk user ID.",
   },
   unconfigured: {
+    title: "Настройте доступ администратора",
+    description: "Введите одноразовый код владельца, чтобы назначить этот аккаунт администратором.",
+    detail: "Код работает только до первого успешного назначения и не сохраняется в браузере.",
+  },
+  "not-configured": {
     title: "Панель ещё не настроена",
-    description: "Доступ закрыт, пока не задан allowlist администраторов.",
-    detail: "Владелец проекта должен добавить ADMIN_CLERK_USER_IDS в защищённую конфигурацию.",
+    description: "Код первоначальной настройки администратора не задан.",
+    detail: "Добавьте ADMIN_BOOTSTRAP_TOKEN в защищённую конфигурацию и обновите страницу.",
   },
   error: {
     title: "Не удалось проверить доступ",
@@ -34,12 +42,31 @@ const ACCESS_COPY: Record<AccessState, { title: string; description: string; det
   },
 }
 
-export default function Access({ state = "signed-out" }: { state?: AccessState }) {
+type AccessProps = {
+  state?: AccessState
+  onBootstrap?: (code: string) => Promise<void>
+  isBootstrapping?: boolean
+  bootstrapError?: string | null
+}
+
+export default function Access({
+  state = "signed-out",
+  onBootstrap,
+  isBootstrapping = false,
+  bootstrapError = null,
+}: AccessProps) {
   const { isSignedIn } = useAuth()
   const { signOut } = useClerk()
+  const [bootstrapCode, setBootstrapCode] = useState("")
   const copy = ACCESS_COPY[state]
   const isSetupIssue = state === "unconfigured"
   const Icon = isSetupIssue ? Settings2 : state === "error" ? AlertCircle : LockKeyhole
+
+  async function handleBootstrap(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!onBootstrap || !bootstrapCode) return
+    await onBootstrap(bootstrapCode)
+  }
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-background p-4">
@@ -59,7 +86,30 @@ export default function Access({ state = "signed-out" }: { state?: AccessState }
           <div className="p-4 bg-secondary/50 rounded-lg text-sm text-secondary-foreground text-center">
             {copy.detail}
           </div>
-          {state === "signed-out" ? (
+          {state === "unconfigured" && isSignedIn && onBootstrap ? (
+            <form className="space-y-4" onSubmit={(event) => void handleBootstrap(event)}>
+              <div className="space-y-2 text-left">
+                <Label htmlFor="admin-bootstrap-code">Одноразовый код владельца</Label>
+                <Input
+                  id="admin-bootstrap-code"
+                  value={bootstrapCode}
+                  onChange={(event) => setBootstrapCode(event.target.value)}
+                  type="password"
+                  minLength={16}
+                  maxLength={128}
+                  autoComplete="off"
+                  required
+                  disabled={isBootstrapping}
+                />
+              </div>
+              {bootstrapError ? (
+                <p className="text-sm text-destructive text-center">{bootstrapError}</p>
+              ) : null}
+              <Button className="w-full" size="lg" type="submit" disabled={isBootstrapping}>
+                {isBootstrapping ? "Назначаем администратора…" : "Назначить этот аккаунт администратором"}
+              </Button>
+            </form>
+          ) : state === "signed-out" ? (
             <Button className="w-full" size="lg" asChild>
               <Link href="/sign-in">Войти в панель</Link>
             </Button>

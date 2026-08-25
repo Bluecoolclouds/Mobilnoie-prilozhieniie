@@ -367,7 +367,6 @@ export const AiChatImageGenerationProposalSettingsQuality = {
 export type AiChatImageGenerationProposalSettings = {
   quality: AiChatImageGenerationProposalSettingsQuality;
 };
-
 export interface AiChatImageGenerationProposal {
   kind: AiChatImageGenerationProposalKind;
   /**
@@ -396,7 +395,6 @@ export const AiChatVideoGenerationProposalSettingsDurationSeconds = {
 export type AiChatVideoGenerationProposalSettings = {
   durationSeconds: AiChatVideoGenerationProposalSettingsDurationSeconds;
 };
-
 export interface AiChatVideoGenerationProposal {
   kind: AiChatVideoGenerationProposalKind;
   /**
@@ -463,6 +461,22 @@ export interface AdminMetricSet {
   generations: number;
   credits: number;
   storageBytes: number;
+}
+
+export interface AdminBootstrapInput {
+  /** @pattern ^[\s\S]{16,128}$ */
+  code: string;
+}
+
+export type AdminBootstrapStatusStatus = typeof AdminBootstrapStatusStatus[keyof typeof AdminBootstrapStatusStatus];
+
+
+export const AdminBootstrapStatusStatus = {
+  granted: 'granted',
+} as const;
+
+export interface AdminBootstrapStatus {
+  status: AdminBootstrapStatusStatus;
 }
 
 export interface AdminActivity {

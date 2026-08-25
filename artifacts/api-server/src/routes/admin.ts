@@ -1,6 +1,8 @@
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
+  BootstrapAdminBody,
+  BootstrapAdminResponse,
   GetAdminOverviewResponse,
   ListAdminActivityQueryParams,
   ListAdminActivityResponse,
@@ -23,7 +25,12 @@ import {
   projects,
   users,
 } from "@workspace/db";
-import { requireAdmin } from "../middlewares/admin";
+import {
+  attemptAdminBootstrap,
+  hasConfiguredAdminIds,
+  requireAdmin,
+} from "../middlewares/admin";
+import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -96,6 +103,54 @@ async function listRecentActivity(limit: number) {
     })),
   ].sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime()).slice(0, limit);
 }
+
+router.post("/admin/bootstrap", requireAuth, async (req, res): Promise<void> => {
+  const input = BootstrapAdminBody.safeParse(req.body);
+  if (!input.success) {
+    req.log.warn({ errors: input.error.message }, "Invalid administrator bootstrap request");
+    res.status(400).json({ error: "Код должен содержать от 16 до 128 символов" });
+    return;
+  }
+
+  if (hasConfiguredAdminIds()) {
+    res.status(409).type("application/problem+json").json({
+      type: "https://meduha.app/problems/admin-already-configured",
+      title: "Администраторы уже настроены",
+      status: 409,
+      requestId: req.id,
+    });
+    return;
+  }
+
+  const result = await attemptAdminBootstrap({
+    userId: (req as AuthenticatedRequest).userId,
+    submittedCode: input.data.code,
+    expectedCode: process.env.ADMIN_BOOTSTRAP_TOKEN,
+  });
+
+  if (result === "granted") {
+    res.json(BootstrapAdminResponse.parse({ status: "granted" }));
+    return;
+  }
+
+  if (result === "not-configured") {
+    req.log.error("Administrator bootstrap was requested without ADMIN_BOOTSTRAP_TOKEN");
+    res.status(503).type("application/problem+json").json({
+      type: "https://meduha.app/problems/admin-bootstrap-not-configured",
+      title: "Код первоначальной настройки не задан",
+      status: 503,
+      requestId: req.id,
+    });
+    return;
+  }
+
+  res.status(403).type("application/problem+json").json({
+    type: "https://meduha.app/problems/admin-bootstrap-denied",
+    title: "Не удалось назначить администратора",
+    status: 403,
+    requestId: req.id,
+  });
+});
 
 router.get("/admin/overview", requireAdmin, async (_req, res): Promise<void> => {
   const [

@@ -4,3 +4,4 @@ export * from "./media";
 export * from "./generations";
 export * from "./rate-limits";
 export * from "./ai";
+export * from "./admin";
