@@ -1474,18 +1474,6 @@ function AuthFirstSheet({
           <Pressable testID="close-auth-first" accessibilityLabel="Закрыть предложение регистрации" onPress={onClose} style={styles.authFirstClose}>
             <Feather name="x" size={19} color={theme.foreground} />
           </Pressable>
-          <View style={[styles.authFirstHero, { backgroundColor: theme.accent, borderColor: theme.border }]}>
-            <View style={styles.authFirstHeroTop}>
-              <View style={[styles.authFirstIcon, { backgroundColor: theme.primary }]}>
-                <Feather name="star" size={20} color={theme.primaryForeground} />
-              </View>
-              <View style={[styles.authFirstCreditBadge, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.authFirstCreditValue, { color: theme.foreground }]}>+{STARTING_CREDITS}</Text>
-                <Text style={[styles.authFirstCreditLabel, { color: theme.mutedForeground }]}>кредитов</Text>
-              </View>
-            </View>
-            <Text style={[styles.greeting, { color: theme.tint }]}>ВАША ПЕРВАЯ РАБОТА</Text>
-          </View>
           <Text style={[styles.authFirstTitle, { color: theme.foreground }]}>Сначала создадим бесплатный аккаунт</Text>
           <Text style={[styles.authFirstText, { color: theme.mutedForeground }]}>Он сохранит вашу идею, референсы и {STARTING_CREDITS} стартовых кредитов для будущих запусков.</Text>
           <View style={[styles.authFirstBenefits, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -1917,12 +1905,6 @@ const taskStyles = StyleSheet.create({
   sheet: { padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
   authFirstSheet: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
   authFirstClose: { position: 'absolute', right: 16, top: 14, width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
-  authFirstHero: { marginTop: 18, padding: 14, paddingTop: 13, paddingBottom: 12, borderRadius: 20, borderWidth: 1 },
-  authFirstHeroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 35 },
-  authFirstIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
-  authFirstCreditBadge: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
-  authFirstCreditValue: { fontSize: 18, letterSpacing: -0.4, fontFamily: 'Inter_700Bold' },
-  authFirstCreditLabel: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   authFirstTitle: { maxWidth: 310, marginTop: 16, fontSize: 24, lineHeight: 29, letterSpacing: -0.7, fontFamily: 'Inter_700Bold' },
   authFirstText: { marginTop: 9, maxWidth: 315, fontSize: 12, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   authFirstBenefits: { marginTop: 17, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 16, borderWidth: 1 },
