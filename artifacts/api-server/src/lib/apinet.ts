@@ -23,6 +23,25 @@ export type ApinetChatResult = {
   usage: ApinetUsage;
 };
 
+export type ApinetMediaRequest = {
+  kind: "image" | "video";
+  model: string;
+  prompt: string;
+  quality?: "standard" | "hd";
+  durationSeconds?: 5 | 10;
+  referenceUrl?: string;
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+};
+
+export type ApinetMediaResult = {
+  state: "completed" | "pending";
+  providerTaskId: string | null;
+  contentType: string | null;
+  base64Data: string | null;
+  downloadUrl: string | null;
+};
+
 export type ApinetModelScenario = "chat" | "image";
 
 export class ApinetError extends Error {
@@ -225,6 +244,128 @@ export async function createApinetChatCompletion(input: {
       providerCostUsd: providerCost,
     },
   };
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function stringAt(record: Record<string, unknown>, ...keys: string[]): string | null {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+export function parseApinetMediaResult(payload: unknown, responseStatus: number): ApinetMediaResult {
+  const root = recordOf(payload);
+  const data = Array.isArray(root.data) ? root.data[0] : root.data;
+  const primary = recordOf(data);
+  const candidates = [
+    primary,
+    recordOf(primary.output),
+    recordOf(primary.result),
+    recordOf(root.output),
+    recordOf(root.result),
+    root,
+  ];
+  for (const candidate of candidates) {
+    const base64Data = stringAt(candidate, "b64_json", "base64", "base64_data");
+    const downloadUrl = stringAt(candidate, "url", "output_url", "video_url", "result_url", "file_url");
+    if (base64Data || downloadUrl) {
+      return {
+        state: "completed",
+        providerTaskId: stringAt(primary, "id", "task_id") ?? stringAt(root, "id", "task_id"),
+        contentType: stringAt(candidate, "content_type", "mime_type", "mimeType")
+          ?? stringAt(primary, "content_type", "mime_type", "mimeType")
+          ?? stringAt(root, "content_type", "mime_type", "mimeType"),
+        base64Data,
+        downloadUrl,
+      };
+    }
+  }
+
+  const status = candidates
+    .map((candidate) => stringAt(candidate, "status", "state"))
+    .find((value): value is string => Boolean(value))
+    ?.toLowerCase() ?? "";
+  if (["failed", "failure", "cancelled", "canceled", "error"].includes(status)) {
+    throw new ApinetError("APInet media task failed", responseStatus, "AI_PROVIDER_MEDIA_FAILED");
+  }
+  if (["completed", "complete", "succeeded", "success", "done"].includes(status)) {
+    throw new ApinetError("APInet completed a media task without an output", responseStatus, "AI_PROVIDER_INVALID_RESPONSE");
+  }
+  const providerTaskId = stringAt(primary, "id", "task_id", "request_id")
+    ?? stringAt(root, "id", "task_id", "request_id");
+  if (
+    providerTaskId
+    && (!status || ["queued", "pending", "processing", "running", "in_progress"].includes(status))
+  ) {
+    return {
+      state: "pending",
+      providerTaskId,
+      contentType: null,
+      base64Data: null,
+      downloadUrl: null,
+    };
+  }
+  throw new ApinetError("APInet returned an invalid media response", responseStatus, "AI_PROVIDER_INVALID_RESPONSE");
+}
+
+async function parseMediaResponse(response: Response): Promise<ApinetMediaResult> {
+  if (!response.ok) throw await parseProviderError(response);
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApinetError("APInet returned an invalid media response", response.status, "AI_PROVIDER_INVALID_RESPONSE");
+  }
+  return parseApinetMediaResult(payload, response.status);
+}
+
+export async function createApinetMediaGeneration(input: ApinetMediaRequest): Promise<ApinetMediaResult> {
+  const body = input.kind === "image"
+    ? {
+      model: input.model,
+      prompt: input.prompt,
+      quality: input.quality ?? "standard",
+      response_format: "b64_json",
+    }
+    : {
+      model: input.model,
+      prompt: input.prompt,
+      duration: input.durationSeconds ?? 5,
+      response_format: "url",
+      ...(input.referenceUrl ? { image_url: input.referenceUrl } : {}),
+    };
+  const response = await providerFetch(
+    input.kind === "image" ? "/images/generations" : "/videos/generations",
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : undefined,
+      signal: input.signal ?? AbortSignal.timeout(input.kind === "image" ? 90_000 : 120_000),
+    },
+  );
+  return parseMediaResponse(response);
+}
+
+export async function getApinetMediaTask(input: {
+  kind: "image" | "video";
+  providerTaskId: string;
+  signal?: AbortSignal;
+}): Promise<ApinetMediaResult> {
+  const encodedTaskId = encodeURIComponent(input.providerTaskId);
+  const response = await providerFetch(
+    input.kind === "image"
+      ? `/images/generations/${encodedTaskId}`
+      : `/videos/generations/${encodedTaskId}`,
+    { method: "GET", signal: input.signal ?? AbortSignal.timeout(30_000) },
+  );
+  return parseMediaResponse(response);
 }
 
 export function calculateEstimatedCost(

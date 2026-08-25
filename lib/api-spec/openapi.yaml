@@ -428,6 +428,7 @@ components:
       required: [durationSeconds]
       additionalProperties: false
       properties:
+        modelId: { type: string, minLength: 1, maxLength: 160 }
         durationSeconds: { type: integer, enum: [5, 10] }
     MusicGenerationSettings:
       type: object
@@ -469,7 +470,7 @@ components:
         kind: { type: string }
         prompt: { type: string }
         settings: { $ref: "#/components/schemas/GenerationSettings" }
-        status: { type: string }
+        status: { type: string, enum: [queued, running, completed, failed] }
         creditsCost: { type: string }
         failureCode: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }

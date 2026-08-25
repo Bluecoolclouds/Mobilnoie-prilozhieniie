@@ -1,6 +1,7 @@
 import { generationJobs, mediaAssets } from "@workspace/db";
 import { DEFAULT_IMAGE_MODEL_ID } from "./imageModels";
 import { createReadUrl } from "./objectStorage";
+import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
 
 type GenerationJobRow = typeof generationJobs.$inferSelect;
 type MediaAssetRow = typeof mediaAssets.$inferSelect;
@@ -20,7 +21,10 @@ function effectiveSettings(kind: string, settings: EffectiveGenerationSettings |
     };
   }
   if (kind === "video") {
-    return { durationSeconds: settings?.durationSeconds === 10 ? 10 : 5 };
+    return {
+      durationSeconds: settings?.durationSeconds === 10 ? 10 : 5,
+      modelId: settings?.modelId ?? DEFAULT_VIDEO_TEXT_MODEL_ID,
+    };
   }
   return { genre: settings?.genre === "electronic" || settings?.genre === "lo-fi" ? settings.genre : "cinematic-pop" };
 }
@@ -29,8 +33,9 @@ export async function serializeGenerationJob(
   job: GenerationJobRow,
   asset: MediaAssetRow | null,
 ) {
+  const { claimToken: _claimToken, claimedAt: _claimedAt, attemptCount: _attemptCount, providerTaskId: _providerTaskId, ...publicJob } = job;
   return {
-    ...job,
+    ...publicJob,
     settings: effectiveSettings(job.kind, job.settings),
     media: asset?.status === "ready"
       ? {

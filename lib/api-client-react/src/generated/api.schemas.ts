@@ -144,6 +144,11 @@ export const VideoGenerationSettingsDurationSeconds = {
 } as const;
 
 export interface VideoGenerationSettings {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  modelId?: string;
   durationSeconds: VideoGenerationSettingsDurationSeconds;
 }
 
@@ -248,6 +253,16 @@ export interface ImageModelsResponse {
   defaultModelId: string;
 }
 
+export type GenerationJobStatus = typeof GenerationJobStatus[keyof typeof GenerationJobStatus];
+
+
+export const GenerationJobStatus = {
+  queued: 'queued',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
 export interface MediaPreview {
   assetId: string;
   contentType: string;
@@ -264,7 +279,7 @@ export interface GenerationJob {
   kind: string;
   prompt: string;
   settings: GenerationSettings;
-  status: string;
+  status: GenerationJobStatus;
   creditsCost: string;
   failureCode?: string | null;
   createdAt: string;
@@ -367,6 +382,7 @@ export const AiChatImageGenerationProposalSettingsQuality = {
 export type AiChatImageGenerationProposalSettings = {
   quality: AiChatImageGenerationProposalSettingsQuality;
 };
+
 export interface AiChatImageGenerationProposal {
   kind: AiChatImageGenerationProposalKind;
   /**
@@ -395,6 +411,7 @@ export const AiChatVideoGenerationProposalSettingsDurationSeconds = {
 export type AiChatVideoGenerationProposalSettings = {
   durationSeconds: AiChatVideoGenerationProposalSettingsDurationSeconds;
 };
+
 export interface AiChatVideoGenerationProposal {
   kind: AiChatVideoGenerationProposalKind;
   /**

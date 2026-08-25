@@ -14,6 +14,8 @@ import {
 } from "@workspace/db";
 import feedRouter from "./feed";
 import generationsRouter from "./generations";
+import { finalizeGenerationFailure } from "../lib/generationWorker";
+import { ApinetError, parseApinetMediaResult } from "../lib/apinet";
 
 const clerkUserId = `test_${randomUUID()}`;
     const idempotencyKey = `generation_${randomUUID()}`;
@@ -211,37 +213,134 @@ test("lists catalog models but only permits verified photo models", async () => 
   assert.equal(userAfter.creditsBalance, userBefore.creditsBalance);
 });
 
-test("persists the selected duration and music genre", async () => {
-  const cases = [
-    { kind: "video" as const, settings: { durationSeconds: 10 as const }, prompt: "Сделай короткий динамичный ролик" },
-    { kind: "music" as const, settings: { genre: "lo-fi" as const }, prompt: "Создай мягкий вечерний трек" },
-  ];
+test("persists a selected video duration and its routed model", async () => {
+  const response = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      project: { title: "Настройки видео" },
+      kind: "video",
+      prompt: "Сделай короткий динамичный ролик",
+      settings: { durationSeconds: 10 },
+    }),
+  });
+  const body = await response.json() as GenerationResponse;
+  assert.equal(response.status, 202);
+  assert.deepEqual(body.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
 
-  for (const entry of cases) {
-    const idempotencyKey = `generation_${randomUUID()}`;
-    const response = await fetch(`${baseUrl}/api/generations`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": idempotencyKey,
-      },
-      body: JSON.stringify({
-        project: { title: `Настройки ${entry.kind}` },
-        kind: entry.kind,
-        prompt: entry.prompt,
-        settings: entry.settings,
-      }),
-    });
-    const body = await response.json() as GenerationResponse;
-    assert.equal(response.status, 202);
-    assert.deepEqual(body.settings, entry.settings);
+  const [storedJob] = await db
+    .select({ settings: generationJobs.settings })
+    .from(generationJobs)
+    .where(eq(generationJobs.id, body.id));
+  assert.deepEqual(storedJob.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
+});
 
-    const [storedJob] = await db
-      .select({ settings: generationJobs.settings })
-      .from(generationJobs)
-      .where(eq(generationJobs.id, body.id));
-    assert.deepEqual(storedJob.settings, entry.settings);
-  }
+test("keeps music unavailable without reserving a credit", async () => {
+  const [before] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  const response = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "music",
+      prompt: "Создай мягкий вечерний трек",
+      settings: { genre: "lo-fi" },
+    }),
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json() as { code?: string };
+  assert.equal(body.code, "MUSIC_GENERATION_UNAVAILABLE");
+  const [after] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  assert.equal(after.creditsBalance, before.creditsBalance);
+});
+
+test("returns a claimed job's reserved credits exactly once after a terminal worker failure", async () => {
+  const [refundUser] = await db.insert(users)
+    .values({ clerkUserId: `refund_${randomUUID()}`, creditsBalance: 6 })
+    .returning({ id: users.id });
+  const claimToken = randomUUID();
+  const [job] = await db.insert(generationJobs).values({
+    ownerId: refundUser.id,
+    kind: "image",
+    prompt: "Тест финальной ошибки",
+    settings: { quality: "standard", modelId: "gpt-image-2" },
+    status: "running",
+    creditsCost: "2",
+    idempotencyKey: `refund_${randomUUID()}`,
+    claimToken,
+    claimedAt: new Date(),
+    attemptCount: "1",
+  }).returning();
+
+  await Promise.all([
+    finalizeGenerationFailure(job, "provider_unavailable"),
+    finalizeGenerationFailure(job, "provider_unavailable"),
+  ]);
+
+  const [updatedJob] = await db.select({
+    status: generationJobs.status,
+    failureCode: generationJobs.failureCode,
+  }).from(generationJobs).where(eq(generationJobs.id, job.id));
+  const [updatedUser] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, refundUser.id));
+  const refunds = await db.select().from(creditLedger).where(and(
+    eq(creditLedger.userId, refundUser.id),
+    eq(creditLedger.reason, "generation_refund"),
+    eq(creditLedger.referenceId, job.id),
+  ));
+
+  assert.equal(updatedJob.status, "failed");
+  assert.equal(updatedJob.failureCode, "provider_unavailable");
+  assert.equal(updatedUser.creditsBalance, 8);
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0].amount, 2);
+  await db.delete(users).where(eq(users.id, refundUser.id));
+});
+
+test("parses synchronous and asynchronous APInet media response fixtures without treating a terminal task as pending", () => {
+  assert.deepEqual(parseApinetMediaResult({
+    data: [{ b64_json: "aGVsbG8=", mime_type: "image/png", id: "image-request" }],
+  }, 200), {
+    state: "completed",
+    providerTaskId: "image-request",
+    contentType: "image/png",
+    base64Data: "aGVsbG8=",
+    downloadUrl: null,
+  });
+  assert.deepEqual(parseApinetMediaResult({
+    id: "video-task",
+    status: "queued",
+  }, 202), {
+    state: "pending",
+    providerTaskId: "video-task",
+    contentType: null,
+    base64Data: null,
+    downloadUrl: null,
+  });
+  assert.deepEqual(parseApinetMediaResult({
+    data: {
+      id: "video-task",
+      status: "completed",
+      output: { video_url: "https://apinet.cloud/media/video.mp4", content_type: "video/mp4" },
+    },
+  }, 200), {
+    state: "completed",
+    providerTaskId: "video-task",
+    contentType: "video/mp4",
+    base64Data: null,
+    downloadUrl: "https://apinet.cloud/media/video.mp4",
+  });
+  assert.throws(
+    () => parseApinetMediaResult({ id: "broken-task", status: "completed" }, 200),
+    (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
+  );
 });
 
 test("keeps legacy requests working and rejects invalid setting combinations", async () => {
@@ -259,7 +358,7 @@ test("keeps legacy requests working and rejects invalid setting combinations", a
   });
   const legacyBody = await legacyResponse.json() as GenerationResponse;
   assert.equal(legacyResponse.status, 202);
-  assert.deepEqual(legacyBody.settings, { durationSeconds: 5 });
+  assert.deepEqual(legacyBody.settings, { durationSeconds: 5, modelId: "wan2.6-t2v" });
 
   const legacyImageResponse = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",
@@ -366,10 +465,16 @@ test("normalizes empty legacy settings in generation history and feed", async ()
   const generationsResponse = await fetch(`${baseUrl}/api/generations`);
   const generationsBody = await generationsResponse.json() as { data: Array<GenerationResponse> };
   assert.equal(generationsResponse.status, 200);
-  assert.deepEqual(generationsBody.data.find((job) => job.id === legacyJob.id)?.settings, { durationSeconds: 5 });
+  assert.deepEqual(
+    generationsBody.data.find((job) => job.id === legacyJob.id)?.settings,
+    { durationSeconds: 5, modelId: "wan2.6-t2v" },
+  );
 
   const feedResponse = await fetch(`${baseUrl}/api/feed`);
   const feedBody = await feedResponse.json() as { data: Array<GenerationResponse> };
   assert.equal(feedResponse.status, 200);
-  assert.deepEqual(feedBody.data.find((job) => job.id === legacyJob.id)?.settings, { durationSeconds: 5 });
+  assert.deepEqual(
+    feedBody.data.find((job) => job.id === legacyJob.id)?.settings,
+    { durationSeconds: 5, modelId: "wan2.6-t2v" },
+  );
 });

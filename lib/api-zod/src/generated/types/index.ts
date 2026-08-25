@@ -69,6 +69,7 @@ export * from './creditLedgerList';
 export * from './creditLedgerResponse';
 export * from './feedResponse';
 export * from './generationJob';
+export * from './generationJobStatus';
 export * from './generationList';
 export * from './generationSettings';
 export * from './generationSettingsDurationSeconds';

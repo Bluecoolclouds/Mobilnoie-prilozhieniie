@@ -57,6 +57,13 @@
       "when": 1787672496987,
       "tag": "0007_sudden_yellow_claw",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1787674800000,
+      "tag": "0008_generation-worker-leases",
+      "breakpoints": true
     }
   ]
 }

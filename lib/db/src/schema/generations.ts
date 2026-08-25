@@ -25,11 +25,16 @@ export const generationJobs = pgTable(
     idempotencyKey: text("idempotency_key").notNull(),
     resultAssetId: uuid("result_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
     failureCode: text("failure_code"),
+    claimToken: uuid("claim_token"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    attemptCount: text("attempt_count").notNull().default("0"),
+    providerTaskId: text("provider_task_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("generation_jobs_owner_created_idx").on(table.ownerId, table.createdAt),
+    index("generation_jobs_queue_claim_idx").on(table.status, table.createdAt),
     uniqueIndex("generation_jobs_owner_idempotency_idx").on(table.ownerId, table.idempotencyKey),
   ],
 );

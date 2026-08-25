@@ -8,5 +8,10 @@
 import type { VideoGenerationSettingsDurationSeconds } from './videoGenerationSettingsDurationSeconds';
 
 export interface VideoGenerationSettings {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  modelId?: string;
   durationSeconds: VideoGenerationSettingsDurationSeconds;
 }

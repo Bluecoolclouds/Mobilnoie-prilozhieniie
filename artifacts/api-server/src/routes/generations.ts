@@ -9,6 +9,11 @@ import {
   IMAGE_MODEL_CATALOG,
   isSupportedImageModel,
 } from "../lib/imageModels";
+import {
+  DEFAULT_VIDEO_REFERENCE_MODEL_ID,
+  DEFAULT_VIDEO_TEXT_MODEL_ID,
+  isSupportedVideoModel,
+} from "../lib/videoModels";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -27,7 +32,7 @@ function defaultSettingsFor(kind: "image" | "video" | "music") {
       modelId: DEFAULT_IMAGE_MODEL_ID,
     };
   }
-  if (kind === "video") return { durationSeconds: 5 as const };
+  if (kind === "video") return { durationSeconds: 5 as const, modelId: DEFAULT_VIDEO_TEXT_MODEL_ID };
   return { genre: "cinematic-pop" as const };
 }
 
@@ -49,7 +54,7 @@ const bodySchema = z.object({
   const allowedSettings = input.kind === "image"
     ? ["quality", "modelId"]
     : input.kind === "video"
-      ? ["durationSeconds"]
+      ? ["durationSeconds", "modelId"]
       : ["genre"];
   const requiredSetting = allowedSettings[0];
   const providedSettings = Object.keys(input.settings);
@@ -69,6 +74,17 @@ const bodySchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["settings", "modelId"],
       message: "Выберите проверенную модель, доступную для запуска",
+    });
+  }
+  if (
+    input.kind === "video"
+    && input.settings.modelId
+    && !isSupportedVideoModel(input.settings.modelId, Boolean(input.sourceAssetId))
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["settings", "modelId"],
+      message: "Выберите модель видео, подходящую для текста или референса",
     });
   }
 });
@@ -109,6 +125,13 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const input = parsed.data;
+    if (input.kind === "music") {
+      res.status(503).json({
+        error: "Генерация музыки пока недоступна: для неё не выбрана подходящая модель",
+        code: "MUSIC_GENERATION_UNAVAILABLE",
+      });
+      return;
+    }
     const defaults = defaultSettingsFor(input.kind);
     const settings = input.kind === "image"
       ? {
@@ -116,7 +139,11 @@ router.post("/generations", requireAuth, async (req, res, next) => {
         modelId: input.settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID,
       }
       : input.kind === "video"
-        ? { durationSeconds: input.settings?.durationSeconds ?? defaults.durationSeconds }
+        ? {
+          durationSeconds: input.settings?.durationSeconds ?? defaults.durationSeconds,
+          modelId: input.settings?.modelId
+            ?? (input.sourceAssetId ? DEFAULT_VIDEO_REFERENCE_MODEL_ID : DEFAULT_VIDEO_TEXT_MODEL_ID),
+        }
         : { genre: input.settings?.genre ?? defaults.genre };
     const idempotencyKey = req.header("idempotency-key");
     if (!idempotencyKey || idempotencyKey.length > 128) {
@@ -144,12 +171,33 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       }
     }
     if (input.sourceAssetId) {
-      const [asset] = await db.select({ id: mediaAssets.id }).from(mediaAssets)
+      const [asset] = await db.select({
+        id: mediaAssets.id,
+        contentType: mediaAssets.contentType,
+      }).from(mediaAssets)
         .where(and(eq(mediaAssets.id, input.sourceAssetId), eq(mediaAssets.ownerId, user.id), eq(mediaAssets.status, "ready"))).limit(1);
       if (!asset) {
         res.status(404).json({ error: "Исходный файл не готов" });
         return;
       }
+      if (input.kind === "image") {
+        res.status(400).json({ error: "Генерация фото по референсу ещё не поддерживается выбранной моделью" });
+        return;
+      }
+      if (input.kind === "video" && !asset.contentType.startsWith("image/")) {
+        res.status(400).json({ error: "Для видео-референса выберите изображение" });
+        return;
+      }
+    }
+    if (
+      input.kind === "video"
+      && !isSupportedVideoModel(
+        (settings as { modelId: string }).modelId,
+        Boolean(input.sourceAssetId),
+      )
+    ) {
+      res.status(400).json({ error: "Модель видео не соответствует выбранному типу генерации" });
+      return;
     }
     const creditsCost = costFor(input.kind);
     let job;

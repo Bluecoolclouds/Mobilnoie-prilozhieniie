@@ -11,6 +11,8 @@ import * as zod from 'zod';
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })
+
+
 export const ReadinessCheckResponse = zod.object({
   "status": zod.string(),
   "database": zod.string()
@@ -52,6 +54,7 @@ export const ListProjectsResponse = zod.object({
   "createdAt": zod.coerce.date()
 }))
 })
+
 
 export const createProjectBodyTitleMax = 120;
 
@@ -163,7 +166,7 @@ export const ListGenerationsResponse = zod.object({
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
-  "status": zod.string(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
@@ -202,6 +205,8 @@ export const createGenerationBodyTwoProjectDescriptionMax = 1000;
 export const createGenerationBodyTwoPromptMin = 3;
 export const createGenerationBodyTwoPromptMax = 2000;
 
+export const createGenerationBodyTwoSettingsModelIdMax = 160;
+
 export const createGenerationBodyThreeProjectTitleMax = 120;
 
 export const createGenerationBodyThreeProjectDescriptionMax = 1000;
@@ -234,6 +239,7 @@ export const CreateGenerationBody = zod.union([zod.object({
   "kind": zod.enum(['video']),
   "prompt": zod.string().min(createGenerationBodyTwoPromptMin).max(createGenerationBodyTwoPromptMax),
   "settings": zod.object({
+  "modelId": zod.string().min(1).max(createGenerationBodyTwoSettingsModelIdMax).optional(),
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)])
 }).optional()
 }),zod.object({
@@ -264,7 +270,7 @@ export const CreateGenerationResponse = zod.object({
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
-  "status": zod.string(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
@@ -304,7 +310,7 @@ export const GetPersonalFeedResponse = zod.object({
   "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
-  "status": zod.string(),
+  "status": zod.enum(['queued', 'running', 'completed', 'failed']),
   "creditsCost": zod.string(),
   "failureCode": zod.string().nullish(),
   "createdAt": zod.coerce.date(),

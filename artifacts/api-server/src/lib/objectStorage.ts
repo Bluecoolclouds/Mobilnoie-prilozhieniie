@@ -70,6 +70,24 @@ export async function deleteObject(objectPath: string) {
   await getPrivateFile(objectPath).delete({ ignoreNotFound: true });
 }
 
+export async function storeGeneratedObject(input: {
+  ownerId: string;
+  contentType: "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm";
+  data: Uint8Array;
+  maxBytes: number;
+}) {
+  if (input.data.byteLength < 1 || input.data.byteLength > input.maxBytes) {
+    throw new Error("Generated media exceeds the permitted size");
+  }
+  const objectPath = `/objects/media/${input.ownerId}/generated/${randomUUID()}`;
+  const file = getPrivateFile(objectPath);
+  await file.save(input.data, {
+    resumable: false,
+    metadata: { contentType: input.contentType },
+  });
+  return { objectPath, sizeBytes: input.data.byteLength };
+}
+
 export async function verifyUploadedObject(
   objectPath: string,
   expected: { contentType: string; maxBytes: number },

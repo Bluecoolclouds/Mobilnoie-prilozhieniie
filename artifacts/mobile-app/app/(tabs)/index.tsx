@@ -1278,7 +1278,7 @@ function generationKindLabel(kind: string) {
 
 function generationStatusLabel(status: string) {
   if (status === 'queued') return 'в очереди';
-  if (status === 'processing') return 'создаётся';
+  if (status === 'running') return 'создаётся';
   if (status === 'completed') return 'готово';
   if (status === 'failed') return 'ошибка';
   return status;
@@ -1368,7 +1368,7 @@ function ChatGenerationLoadingCard({ theme, status }: { theme: Theme; status: st
           {[0, 1, 2].map((dot) => <View key={dot} style={[styles.chatLoaderDot, { backgroundColor: colors.dark.primaryForeground }]} />)}
         </View>
         <Text style={[styles.chatGenerationTitle, { color: colors.dark.primaryForeground }]}>Собираем результат</Text>
-        <Text style={[styles.chatGenerationDetail, { color: colors.dark.primaryForeground }]}>{status === 'processing' ? 'Модель работает над сценой' : status === 'completed' ? 'Подготавливаем превью' : 'Генерация в очереди'}</Text>
+        <Text style={[styles.chatGenerationDetail, { color: colors.dark.primaryForeground }]}>{status === 'running' ? 'Модель работает над сценой' : status === 'completed' ? 'Подготавливаем превью' : 'Генерация в очереди'}</Text>
       </View>
     </View>
   );
@@ -1383,7 +1383,7 @@ function ChatGenerationCard({
   job: GenerationJob | undefined;
   onOpenMedia: (url: string) => void;
 }) {
-  if (!job || job.status === 'queued' || job.status === 'processing' || (job.status === 'completed' && !job.media)) {
+  if (!job || job.status === 'queued' || job.status === 'running' || (job.status === 'completed' && !job.media)) {
     return <ChatGenerationLoadingCard theme={theme} status={job?.status ?? 'queued'} />;
   }
   if (job.status === 'completed' && job.media) {
