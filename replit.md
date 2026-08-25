@@ -13,6 +13,13 @@
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required services: Replit PostgreSQL and Replit-managed Clerk authentication
 
+### Replit setup
+
+- Dependencies are installed from the committed `pnpm-lock.yaml` with `pnpm install --frozen-lockfile`.
+- Managed workflows serve the API at `/api`, the admin console at `/admin/`, and the Expo app at `/`.
+- Replit PostgreSQL and Replit-managed Clerk are provisioned for development.
+- The admin console requires the authenticated administrator's Clerk user ID in `ADMIN_CLERK_USER_IDS` before protected data is available.
+
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
