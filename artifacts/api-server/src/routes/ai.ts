@@ -11,19 +11,37 @@ const router: IRouter = Router();
 const bodySchema = z.object({
   message: z.string().trim().min(1).max(1_200),
   mode: z.enum(["Фото", "Видео", "Музыка"]).optional(),
+  hasReference: z.boolean().optional(),
   history: z.array(z.object({
     role: z.enum(["user", "assistant"]),
     message: z.string().trim().min(1).max(1_200),
   })).max(12).optional(),
 });
 
-const responseSchema = z.object({
+const generationProposalSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("image"),
+    prompt: z.string().trim().min(3).max(2_000),
+    settings: z.object({ quality: z.enum(["standard", "hd"]) }).strict(),
+  }).strict(),
+  z.object({
+    kind: z.literal("video"),
+    prompt: z.string().trim().min(3).max(2_000),
+    settings: z.object({ durationSeconds: z.union([z.literal(5), z.literal(10)]) }).strict(),
+  }).strict(),
+  z.object({
+    kind: z.literal("music"),
+    prompt: z.string().trim().min(3).max(2_000),
+    settings: z.object({ genre: z.enum(["cinematic-pop", "electronic", "lo-fi"]) }).strict(),
+  }).strict(),
+]);
+
+export const aiChatResponseSchema = z.object({
   reply: z.string().trim().min(1),
   mode: z.enum(["Фото", "Видео", "Музыка"]),
   nextAction: z.string().trim().min(1),
-});
-
-const modeSchema = z.enum(["Фото", "Видео", "Музыка"]);
+  generation: generationProposalSchema.nullable(),
+}).strict();
 
 router.post("/ai/chat", requireAuth, async (req, res, next) => {
   try {
@@ -57,11 +75,13 @@ router.post("/ai/chat", requireAuth, async (req, res, next) => {
             role: "system",
             content: [
               "Ты — гид Meduha по созданию медиа.",
-              "Отвечай на русском языке и только json-объектом с полями reply, mode и nextAction.",
+              "Отвечай на русском языке и только json-объектом с полями reply, mode, nextAction и generation.",
               "mode должен быть ровно одним из: Фото, Видео, Музыка.",
-              "nextAction должен быть коротким понятным действием, например: Открыть создание фото.",
-              "Помоги уточнить замысел, выбери наиболее подходящий режим и не запускай генерацию без подтверждения пользователя.",
-              "Если пользователь прикрепил референс, он будет передан на шаг создания; не утверждай, что ты визуально проанализировал файл.",
+              "generation должен быть null, если пользователь не просит явно создать или запустить результат прямо сейчас.",
+              "Если пользователь явно просит создать или запустить результат, верни generation с kind: image, video или music, точным готовым prompt и settings: для image только quality standard или hd; для video только durationSeconds 5 или 10; для music только genre cinematic-pop, electronic или lo-fi.",
+              "nextAction для generation должен быть коротким подтверждением, например: Запустить генерацию фото. Генерация не начнётся без нажатия пользователя.",
+              "Если замысел недостаточно ясен, задай один полезный вопрос и верни generation: null.",
+              "Если hasReference равно true, референс будет передан на запуск; не утверждай, что ты визуально проанализировал файл.",
             ].join(" "),
           },
           ...(input.history ?? []).map((turn) => ({
@@ -73,6 +93,7 @@ router.post("/ai/chat", requireAuth, async (req, res, next) => {
             content: JSON.stringify({
               message: input.message,
               currentMode: input.mode ?? null,
+              hasReference: input.hasReference === true,
             }),
           },
         ],
@@ -88,8 +109,8 @@ router.post("/ai/chat", requireAuth, async (req, res, next) => {
           "AI_PROVIDER_INVALID_RESPONSE",
         );
       }
-      const result = responseSchema.safeParse(parsed);
-      if (!result.success || !modeSchema.safeParse(result.data.mode).success) {
+      const result = aiChatResponseSchema.safeParse(parsed);
+      if (!result.success) {
         throw new ApinetError(
           "APInet returned an incomplete response",
           502,

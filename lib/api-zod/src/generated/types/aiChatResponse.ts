@@ -5,10 +5,12 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
+import type { AiChatGenerationProposal } from './aiChatGenerationProposal';
 import type { AiChatResponseMode } from './aiChatResponseMode';
 
 export interface AiChatResponse {
   reply: string;
   mode: AiChatResponseMode;
   nextAction: string;
+  generation: AiChatGenerationProposal | null;
 }

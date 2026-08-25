@@ -505,6 +505,7 @@ components:
       properties:
         message: { type: string, minLength: 1, maxLength: 1200 }
         mode: { type: string, enum: [Фото, Видео, Музыка] }
+        hasReference: { type: boolean }
         history:
           type: array
           maxItems: 12
@@ -517,11 +518,56 @@ components:
         message: { type: string, minLength: 1, maxLength: 1200 }
     AiChatResponse:
       type: object
-      required: [reply, mode, nextAction]
+      required: [reply, mode, nextAction, generation]
       properties:
         reply: { type: string }
         mode: { type: string, enum: [Фото, Видео, Музыка] }
         nextAction: { type: string }
+        generation: { $ref: "#/components/schemas/AiChatGenerationProposal", nullable: true }
+    AiChatGenerationProposal:
+      oneOf:
+        - $ref: "#/components/schemas/AiChatImageGenerationProposal"
+        - $ref: "#/components/schemas/AiChatVideoGenerationProposal"
+        - $ref: "#/components/schemas/AiChatMusicGenerationProposal"
+    AiChatImageGenerationProposal:
+      type: object
+      required: [kind, prompt, settings]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [image] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings:
+          type: object
+          required: [quality]
+          additionalProperties: false
+          properties:
+            quality: { type: string, enum: [standard, hd] }
+    AiChatVideoGenerationProposal:
+      type: object
+      required: [kind, prompt, settings]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [video] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings:
+          type: object
+          required: [durationSeconds]
+          additionalProperties: false
+          properties:
+            durationSeconds: { type: integer, enum: [5, 10] }
+    AiChatMusicGenerationProposal:
+      type: object
+      required: [kind, prompt, settings]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [music] }
+        prompt: { type: string, minLength: 3, maxLength: 2000 }
+        settings:
+          type: object
+          required: [genre]
+          additionalProperties: false
+          properties:
+            genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
     FeedResponse:
       type: object
       required: [data]

@@ -1,4 +1,4 @@
-ALTER TABLE "generation_jobs" ADD COLUMN "settings" jsonb DEFAULT '{}'::jsonb NOT NULL;
+ALTER TABLE "generation_jobs" ADD COLUMN IF NOT EXISTS "settings" jsonb DEFAULT '{}'::jsonb NOT NULL;
 --> statement-breakpoint
 UPDATE "generation_jobs"
 SET "settings" = CASE "kind"

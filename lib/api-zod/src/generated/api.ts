@@ -358,16 +358,47 @@ export const sendAiChatBodyHistoryMax = 12;
 export const SendAiChatBody = zod.object({
   "message": zod.string().min(1).max(sendAiChatBodyMessageMax),
   "mode": zod.enum(['Фото', 'Видео', 'Музыка']).optional(),
+  "hasReference": zod.boolean().optional(),
   "history": zod.array(zod.object({
   "role": zod.enum(['user', 'assistant']),
   "message": zod.string().min(1).max(sendAiChatBodyHistoryItemMessageMax)
 })).max(sendAiChatBodyHistoryMax).optional()
 })
 
+export const sendAiChatResponseGenerationOnePromptMin = 3;
+export const sendAiChatResponseGenerationOnePromptMax = 2000;
+
+export const sendAiChatResponseGenerationTwoPromptMin = 3;
+export const sendAiChatResponseGenerationTwoPromptMax = 2000;
+
+export const sendAiChatResponseGenerationThreePromptMin = 3;
+export const sendAiChatResponseGenerationThreePromptMax = 2000;
+
+
+
 export const SendAiChatResponse = zod.object({
   "reply": zod.string(),
   "mode": zod.enum(['Фото', 'Видео', 'Музыка']),
-  "nextAction": zod.string()
+  "nextAction": zod.string(),
+  "generation": zod.union([zod.object({
+  "kind": zod.enum(['image']),
+  "prompt": zod.string().min(sendAiChatResponseGenerationOnePromptMin).max(sendAiChatResponseGenerationOnePromptMax),
+  "settings": zod.object({
+  "quality": zod.enum(['standard', 'hd'])
+})
+}),zod.object({
+  "kind": zod.enum(['video']),
+  "prompt": zod.string().min(sendAiChatResponseGenerationTwoPromptMin).max(sendAiChatResponseGenerationTwoPromptMax),
+  "settings": zod.object({
+  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)])
+})
+}),zod.object({
+  "kind": zod.enum(['music']),
+  "prompt": zod.string().min(sendAiChatResponseGenerationThreePromptMin).max(sendAiChatResponseGenerationThreePromptMax),
+  "settings": zod.object({
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi'])
+})
+})]).nullable()
 })
 
 

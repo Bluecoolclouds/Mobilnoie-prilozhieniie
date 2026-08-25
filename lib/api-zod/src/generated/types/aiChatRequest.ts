@@ -15,6 +15,7 @@ export interface AiChatRequest {
      */
   message: string;
   mode?: AiChatRequestMode;
+  hasReference?: boolean;
   /** @maxItems 12 */
   history?: AiChatHistoryMessage[];
 }

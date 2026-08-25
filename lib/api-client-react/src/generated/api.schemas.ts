@@ -335,6 +335,7 @@ export interface AiChatRequest {
      */
   message: string;
   mode?: AiChatRequestMode;
+  hasReference?: boolean;
   /** @maxItems 12 */
   history?: AiChatHistoryMessage[];
 }
@@ -348,10 +349,101 @@ export const AiChatResponseMode = {
   Музыка: 'Музыка',
 } as const;
 
+export type AiChatImageGenerationProposalKind = typeof AiChatImageGenerationProposalKind[keyof typeof AiChatImageGenerationProposalKind];
+
+
+export const AiChatImageGenerationProposalKind = {
+  image: 'image',
+} as const;
+
+export type AiChatImageGenerationProposalSettingsQuality = typeof AiChatImageGenerationProposalSettingsQuality[keyof typeof AiChatImageGenerationProposalSettingsQuality];
+
+
+export const AiChatImageGenerationProposalSettingsQuality = {
+  standard: 'standard',
+  hd: 'hd',
+} as const;
+
+export type AiChatImageGenerationProposalSettings = {
+  quality: AiChatImageGenerationProposalSettingsQuality;
+};
+
+export interface AiChatImageGenerationProposal {
+  kind: AiChatImageGenerationProposalKind;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  prompt: string;
+  settings: AiChatImageGenerationProposalSettings;
+}
+
+export type AiChatVideoGenerationProposalKind = typeof AiChatVideoGenerationProposalKind[keyof typeof AiChatVideoGenerationProposalKind];
+
+
+export const AiChatVideoGenerationProposalKind = {
+  video: 'video',
+} as const;
+
+export type AiChatVideoGenerationProposalSettingsDurationSeconds = typeof AiChatVideoGenerationProposalSettingsDurationSeconds[keyof typeof AiChatVideoGenerationProposalSettingsDurationSeconds];
+
+
+export const AiChatVideoGenerationProposalSettingsDurationSeconds = {
+  NUMBER_5: 5,
+  NUMBER_10: 10,
+} as const;
+
+export type AiChatVideoGenerationProposalSettings = {
+  durationSeconds: AiChatVideoGenerationProposalSettingsDurationSeconds;
+};
+
+export interface AiChatVideoGenerationProposal {
+  kind: AiChatVideoGenerationProposalKind;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  prompt: string;
+  settings: AiChatVideoGenerationProposalSettings;
+}
+
+export type AiChatMusicGenerationProposalKind = typeof AiChatMusicGenerationProposalKind[keyof typeof AiChatMusicGenerationProposalKind];
+
+
+export const AiChatMusicGenerationProposalKind = {
+  music: 'music',
+} as const;
+
+export type AiChatMusicGenerationProposalSettingsGenre = typeof AiChatMusicGenerationProposalSettingsGenre[keyof typeof AiChatMusicGenerationProposalSettingsGenre];
+
+
+export const AiChatMusicGenerationProposalSettingsGenre = {
+  'cinematic-pop': 'cinematic-pop',
+  electronic: 'electronic',
+  'lo-fi': 'lo-fi',
+} as const;
+
+export type AiChatMusicGenerationProposalSettings = {
+  genre: AiChatMusicGenerationProposalSettingsGenre;
+};
+
+export interface AiChatMusicGenerationProposal {
+  kind: AiChatMusicGenerationProposalKind;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  prompt: string;
+  settings: AiChatMusicGenerationProposalSettings;
+}
+
+export type AiChatGenerationProposal = AiChatImageGenerationProposal | AiChatVideoGenerationProposal | AiChatMusicGenerationProposal;
+
 export interface AiChatResponse {
   reply: string;
   mode: AiChatResponseMode;
   nextAction: string;
+  generation: AiChatGenerationProposal | null;
 }
 
 export interface FeedResponse {

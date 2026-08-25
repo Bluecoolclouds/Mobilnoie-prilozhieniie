@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
   ImageBackground,
   Linking,
@@ -40,7 +41,9 @@ import {
   getListGenerationsQueryKey,
   getListImageModelsQueryKey,
   getListProjectsQueryKey,
+  createGeneration,
   type Asset,
+  type AiChatGenerationProposal,
   type CreditEntry,
   type GenerationJob,
   type ImageModel,
@@ -76,6 +79,12 @@ type ChatMessage = {
   text: string;
   mode?: CreationMode;
   nextAction?: string;
+  generation?: AiChatGenerationProposal | null;
+  generationJobId?: string;
+  generationJob?: GenerationJob;
+  generationIdempotencyKey?: string;
+  generationStartError?: string;
+  sourceAssetId?: string;
 };
 type SourceReference = {
   asset: Asset;
@@ -431,6 +440,7 @@ function AuthenticatedMeduhaApp() {
   const [chatMode, setChatMode] = useState<CreationMode | null>(null);
   const [chatStatus, setChatStatus] = useState<'idle' | 'provider-unavailable' | 'error'>('idle');
   const [referenceUploading, setReferenceUploading] = useState(false);
+  const [chatLaunchPendingId, setChatLaunchPendingId] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [selectedImageModelId, setSelectedImageModelId] = useState('gpt-image-2');
   const createGenerationMutation = useCreateGeneration({
@@ -692,6 +702,7 @@ function AuthenticatedMeduhaApp() {
   const sendChatMessage = async (message = chatInput, nextMode?: CreationMode) => {
     const normalizedMessage = message.trim();
     const effectiveMode = nextMode ?? chatMode;
+    const referenceForReply = sourceReference;
     if (!normalizedMessage || sendAiChatMutation.isPending) return;
     if (!accountActive) {
       setAuthIntent({ target: 'chat' });
@@ -711,6 +722,7 @@ function AuthenticatedMeduhaApp() {
         data: {
           message: normalizedMessage,
           ...(effectiveMode ? { mode: effectiveMode } : {}),
+          hasReference: Boolean(referenceForReply),
           ...(chatMessages.length ? {
             history: chatMessages.slice(-12).map((chatMessage) => ({
               role: chatMessage.role,
@@ -726,12 +738,113 @@ function AuthenticatedMeduhaApp() {
         text: response.reply,
         mode: response.mode,
         nextAction: response.nextAction,
+        generation: response.generation,
+        sourceAssetId: referenceForReply?.asset.id,
       }]);
     } catch (error) {
       const status = typeof error === 'object' && error !== null && 'status' in error
         ? (error as { status?: number }).status
         : undefined;
       setChatStatus(status === 503 ? 'provider-unavailable' : 'error');
+    }
+  };
+
+  const startChatGeneration = async (messageId: string) => {
+    const message = chatMessages.find((item) => item.id === messageId);
+    const proposal = message?.generation;
+    if (!message || !proposal || message.generationJobId || chatLaunchPendingId) return;
+    if (!generationAvailable) {
+      toast(generationMessage);
+      return;
+    }
+    if (!accountActive) {
+      setAuthIntent({ target: 'chat' });
+      setAuthGateOpen(true);
+      return;
+    }
+    const cost = proposal.kind === 'image' ? 2 : 3;
+    if (credits < cost) {
+      toast('Недостаточно кредитов для этого запуска');
+      return;
+    }
+
+    const selectedImageModel = imageModels.find((model) => (
+      model.id === selectedImageModelId && model.verificationStatus === 'tested'
+    )) ?? imageModels.find((model) => (
+      model.id === imageModelsQuery.data?.defaultModelId && model.verificationStatus === 'tested'
+    ));
+    if (proposal.kind === 'image' && !selectedImageModel) {
+      toast(imageModelsQuery.isError ? 'Не удалось загрузить каталог моделей' : 'Загружаем проверенную модель');
+      return;
+    }
+
+    const baseRequest = {
+      project: {
+        title: `AI · ${generationKindLabel(proposal.kind)}`,
+        description: proposal.prompt.slice(0, 1_000),
+      },
+      prompt: proposal.prompt,
+      ...(message.sourceAssetId ? { sourceAssetId: message.sourceAssetId } : {}),
+    };
+    const request = proposal.kind === 'image'
+      ? {
+        ...baseRequest,
+        kind: 'image' as const,
+        settings: {
+          quality: proposal.settings.quality,
+          modelId: selectedImageModel!.id,
+        },
+      }
+      : proposal.kind === 'video'
+        ? {
+          ...baseRequest,
+          kind: 'video' as const,
+          settings: { durationSeconds: proposal.settings.durationSeconds },
+        }
+        : {
+          ...baseRequest,
+          kind: 'music' as const,
+          settings: { genre: proposal.settings.genre },
+        };
+
+    const generationIdempotencyKey = message.generationIdempotencyKey ?? createIdempotencyKey();
+    setChatLaunchPendingId(messageId);
+    setChatMessages((messages) => messages.map((item) => (
+      item.id === messageId
+        ? { ...item, generationIdempotencyKey, generationStartError: undefined }
+        : item
+    )));
+    try {
+      const job = await createGeneration(request, {
+        headers: { 'Idempotency-Key': generationIdempotencyKey },
+      });
+      setChatMessages((messages) => messages.map((item) => (
+        item.id === messageId
+          ? { ...item, generationJobId: job.id, generationJob: job, generationStartError: undefined }
+          : item
+      )));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetCurrentUserQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetCreditLedgerQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetPersonalFeedQueryKey() }),
+      ]);
+      setSourceReference(null);
+      toast(`${generationKindLabel(proposal.kind)} добавлено в историю`);
+    } catch (error) {
+      const status = typeof error === 'object' && error !== null && 'status' in error
+        ? (error as { status?: number }).status
+        : undefined;
+      const generationStartError = status === 402
+        ? 'Недостаточно кредитов для этого запуска.'
+        : 'Не удалось запустить генерацию. Попробуйте ещё раз.';
+      setChatMessages((messages) => messages.map((item) => (
+        item.id === messageId ? { ...item, generationStartError } : item
+      )));
+      toast(status === 402 ? 'Недостаточно кредитов для этого запуска' : 'Не удалось запустить генерацию');
+    } finally {
+      setChatLaunchPendingId(null);
     }
   };
 
@@ -826,6 +939,8 @@ function AuthenticatedMeduhaApp() {
           reference={sourceReference}
           uploadingReference={referenceUploading}
           sending={sendAiChatMutation.isPending}
+          launchingMessageId={chatLaunchPendingId}
+          generations={generationsQuery.data?.data ?? []}
           status={chatStatus}
           onInputChange={setChatInput}
           onQuickAction={(nextMode) => {
@@ -836,6 +951,8 @@ function AuthenticatedMeduhaApp() {
           onRemoveReference={clearReference}
           onSend={() => { void sendChatMessage(); }}
           onOpenCreator={(nextMode, nextPrompt) => openCreator(nextMode, nextPrompt, sourceReference)}
+          onStartGeneration={(messageId) => { void startChatGeneration(messageId); }}
+          onOpenMedia={openSignedMedia}
         />
       );
     }
@@ -917,6 +1034,7 @@ function AuthenticatedMeduhaApp() {
     chatInput,
     chatMode,
     chatStatus,
+    chatLaunchPendingId,
     chatAvailable,
     accountActive,
     generationAvailable,
@@ -1203,6 +1321,103 @@ function HistoryScreen({
   );
 }
 
+function ChatGenerationLoadingCard({ theme, status }: { theme: Theme; status: string }) {
+  const flakes = useRef(Array.from({ length: 6 }, () => new Animated.Value(0))).current;
+
+  useEffect(() => {
+    const animations = flakes.map((flake, index) => Animated.loop(Animated.sequence([
+      Animated.delay(index * 240),
+      Animated.timing(flake, {
+        toValue: 1,
+        duration: 1_900 + index * 110,
+        useNativeDriver: true,
+      }),
+      Animated.timing(flake, {
+        toValue: 0,
+        duration: 0,
+        useNativeDriver: true,
+      }),
+    ])));
+    animations.forEach((animation) => animation.start());
+    return () => animations.forEach((animation) => animation.stop());
+  }, [flakes]);
+
+  return (
+    <View testID="chat-generation-loading" accessibilityLabel={`Генерация: ${generationStatusLabel(status)}`} style={[styles.chatGenerationCard, { backgroundColor: theme.secondaryForeground }]}>
+      <View pointerEvents="none" style={styles.chatSnowField}>
+        {flakes.map((flake, index) => (
+          <Animated.View
+            key={index}
+            style={[
+              styles.chatSnowflake,
+              {
+                left: `${10 + index * 15}%`,
+                opacity: flake.interpolate({ inputRange: [0, 0.1, 0.84, 1], outputRange: [0, 0.86, 0.86, 0] }),
+                transform: [
+                  { translateY: flake.interpolate({ inputRange: [0, 1], outputRange: [-14, 138] }) },
+                  { translateX: flake.interpolate({ inputRange: [0, 1], outputRange: [0, index % 2 ? 10 : -8] }) },
+                  { rotate: flake.interpolate({ inputRange: [0, 1], outputRange: ['0deg', index % 2 ? '150deg' : '-150deg'] }) },
+                ],
+              },
+            ]}
+          >
+            <Feather name="star" size={12 + (index % 2) * 3} color={colors.dark.primaryForeground} />
+          </Animated.View>
+        ))}
+      </View>
+      <View style={styles.chatGenerationLoaderCopy}>
+        <View style={styles.chatLoaderDots}>
+          {[0, 1, 2].map((dot) => <View key={dot} style={[styles.chatLoaderDot, { backgroundColor: colors.dark.primaryForeground }]} />)}
+        </View>
+        <Text style={[styles.chatGenerationTitle, { color: colors.dark.primaryForeground }]}>Собираем результат</Text>
+        <Text style={[styles.chatGenerationDetail, { color: colors.dark.primaryForeground }]}>{status === 'processing' ? 'Модель работает над сценой' : status === 'completed' ? 'Подготавливаем превью' : 'Генерация в очереди'}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ChatGenerationCard({
+  theme,
+  job,
+  onOpenMedia,
+}: {
+  theme: Theme;
+  job: GenerationJob | undefined;
+  onOpenMedia: (url: string) => void;
+}) {
+  if (!job || job.status === 'queued' || job.status === 'processing' || (job.status === 'completed' && !job.media)) {
+    return <ChatGenerationLoadingCard theme={theme} status={job?.status ?? 'queued'} />;
+  }
+  if (job.status === 'completed' && job.media) {
+    return (
+      <Pressable
+        testID={`chat-generation-result-${job.id}`}
+        accessibilityRole="button"
+        accessibilityLabel="Открыть результат генерации"
+        onPress={() => onOpenMedia(job.media!.url)}
+        style={[styles.chatGenerationResult, { backgroundColor: theme.secondary, borderColor: theme.border }]}
+      >
+        <MediaArtwork theme={theme} media={job.media} index={0} style={styles.chatGenerationArtwork} />
+        <View style={styles.flexOne}>
+          <Text style={[styles.chatGenerationResultLabel, { color: theme.tint }]}>РЕЗУЛЬТАТ ГОТОВ</Text>
+          <Text numberOfLines={2} style={[styles.chatGenerationResultPrompt, { color: theme.foreground }]}>{job.prompt}</Text>
+          <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)} · открыть</Text>
+        </View>
+        <Feather name="external-link" size={15} color={theme.tint} />
+      </Pressable>
+    );
+  }
+  return (
+    <View testID={`chat-generation-failed-${job.id}`} accessibilityLabel="Генерация завершилась с ошибкой" style={[styles.chatGenerationFailed, { backgroundColor: theme.accent, borderColor: theme.border }]}>
+      <Feather name="alert-circle" size={17} color={theme.tint} />
+      <View style={styles.flexOne}>
+        <Text style={[styles.chatGenerationFailedTitle, { color: theme.foreground }]}>Не удалось создать результат</Text>
+        <Text style={[styles.chatGenerationFailedDetail, { color: theme.mutedForeground }]}>Попробуйте переформулировать идею и запустить новую генерацию.</Text>
+      </View>
+    </View>
+  );
+}
+
 function ChatScreen({
   theme,
   isSignedIn,
@@ -1215,6 +1430,8 @@ function ChatScreen({
   reference,
   uploadingReference,
   sending,
+  launchingMessageId,
+  generations,
   status,
   onInputChange,
   onQuickAction,
@@ -1222,6 +1439,8 @@ function ChatScreen({
   onRemoveReference,
   onSend,
   onOpenCreator,
+  onStartGeneration,
+  onOpenMedia,
 }: {
   theme: Theme;
   isSignedIn: boolean;
@@ -1234,6 +1453,8 @@ function ChatScreen({
   reference: SourceReference | null;
   uploadingReference: boolean;
   sending: boolean;
+  launchingMessageId: string | null;
+  generations: GenerationJob[];
   status: 'idle' | 'provider-unavailable' | 'error';
   onInputChange: (value: string) => void;
   onQuickAction: (mode: CreationMode) => void;
@@ -1241,6 +1462,8 @@ function ChatScreen({
   onRemoveReference: () => void;
   onSend: () => void;
   onOpenCreator: (mode: CreationMode, prompt: string) => void;
+  onStartGeneration: (messageId: string) => void;
+  onOpenMedia: (url: string) => void;
 }) {
   const chatBottomSpace = bottomInset + CHAT_NAV_RESERVED_BOTTOM;
   const [inputFocused, setInputFocused] = useState(false);
@@ -1310,18 +1533,43 @@ function ChatScreen({
             </>
           ) : null}
           <View style={styles.chatMessages} accessibilityLabel="Сообщения чата">
-            {messages.map((message) => (
-              <View key={message.id} style={[styles.chatBubble, message.role === 'user' ? styles.chatBubbleUser : styles.chatBubbleAssistant, { backgroundColor: message.role === 'user' ? theme.primary : theme.card, borderColor: message.role === 'user' ? theme.primary : theme.border }]}>
-                <Text style={[styles.chatBubbleLabel, { color: message.role === 'user' ? theme.primaryForeground : theme.tint }]}>{message.role === 'user' ? 'ВЫ' : 'MEDUHA AI'}</Text>
-                <Text style={[styles.chatBubbleText, { color: message.role === 'user' ? theme.primaryForeground : theme.foreground }]}>{message.text}</Text>
-                {message.role === 'assistant' && message.mode && generationAvailable ? (
-                  <Pressable testID={`chat-open-creator-${message.id}`} accessibilityRole="button" onPress={() => onOpenCreator(message.mode!, message.text)} style={[styles.chatCreateAction, { backgroundColor: theme.secondary }]}>
-                    <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction ?? `Открыть создание ${message.mode.toLowerCase()}`}</Text>
-                    <Feather name="arrow-right" size={14} color={theme.tint} />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
+            {messages.map((message) => {
+              const job = message.generationJobId
+                ? generations.find((item) => item.id === message.generationJobId) ?? message.generationJob
+                : undefined;
+              const hasProposal = message.role === 'assistant' && Boolean(message.generation);
+              return (
+                <View key={message.id} style={[styles.chatBubble, message.role === 'user' ? styles.chatBubbleUser : styles.chatBubbleAssistant, { backgroundColor: message.role === 'user' ? theme.primary : theme.card, borderColor: message.role === 'user' ? theme.primary : theme.border }]}>
+                  <Text style={[styles.chatBubbleLabel, { color: message.role === 'user' ? theme.primaryForeground : theme.tint }]}>{message.role === 'user' ? 'ВЫ' : 'MEDUHA AI'}</Text>
+                  <Text style={[styles.chatBubbleText, { color: message.role === 'user' ? theme.primaryForeground : theme.foreground }]}>{message.text}</Text>
+                  {hasProposal && !message.generationJobId ? (
+                    <>
+                      <Pressable
+                        testID={`chat-start-generation-${message.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel="Запустить предложенную генерацию"
+                        disabled={!generationAvailable || launchingMessageId !== null}
+                        onPress={() => onStartGeneration(message.id)}
+                        style={[styles.chatCreateAction, { backgroundColor: theme.secondary, opacity: !generationAvailable || launchingMessageId !== null ? 0.55 : 1 }]}
+                      >
+                        {launchingMessageId === message.id
+                          ? <ActivityIndicator size="small" color={theme.secondaryForeground} />
+                          : <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction || `Запустить ${generationKindLabel(message.generation!.kind).toLowerCase()}`}</Text>}
+                        <Feather name="zap" size={14} color={theme.tint} />
+                      </Pressable>
+                      {message.generationStartError ? <Text style={[styles.chatGenerationInlineError, { color: theme.tint }]}>{message.generationStartError}</Text> : null}
+                    </>
+                  ) : null}
+                  {message.role === 'assistant' && message.generationJobId ? <ChatGenerationCard theme={theme} job={job} onOpenMedia={onOpenMedia} /> : null}
+                  {message.role === 'assistant' && !hasProposal && message.mode && generationAvailable ? (
+                    <Pressable testID={`chat-open-creator-${message.id}`} accessibilityRole="button" onPress={() => onOpenCreator(message.mode!, message.text)} style={[styles.chatCreateAction, { backgroundColor: theme.secondary }]}>
+                      <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction ?? `Открыть создание ${message.mode.toLowerCase()}`}</Text>
+                      <Feather name="arrow-right" size={14} color={theme.tint} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })}
             {sending ? <View testID="chat-loading" style={[styles.chatTyping, { backgroundColor: theme.card, borderColor: theme.border }]}><ActivityIndicator size="small" color={theme.tint} /><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Агент подбирает следующий шаг…</Text></View> : null}
           </View>
           {!chatAvailable || status === 'provider-unavailable' ? (
@@ -2143,6 +2391,23 @@ const chatStyles = StyleSheet.create({
   chatTyping: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 8, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderRadius: 16 },
   chatCreateAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 38, paddingHorizontal: 11, borderRadius: 11 },
   chatCreateActionText: { flex: 1, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  chatGenerationInlineError: { marginTop: 8, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_500Medium' },
+  chatGenerationCard: { width: '100%', aspectRatio: 1, marginTop: 12, overflow: 'hidden', borderRadius: 13 },
+  chatSnowField: { ...StyleSheet.absoluteFillObject },
+  chatSnowflake: { position: 'absolute', top: 0 },
+  chatGenerationLoaderCopy: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  chatLoaderDots: { flexDirection: 'row', gap: 7, marginBottom: 14 },
+  chatLoaderDot: { width: 6, height: 6, borderRadius: 6 },
+  chatGenerationTitle: { fontSize: typography.body, fontFamily: 'Inter_700Bold', textAlign: 'center' },
+  chatGenerationDetail: { marginTop: 5, fontSize: typography.micro, fontFamily: 'Inter_400Regular', opacity: 0.72, textAlign: 'center' },
+  chatGenerationResult: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 9, borderWidth: 1, borderRadius: 13 },
+  chatGenerationArtwork: { width: 62, height: 62, borderRadius: 9 },
+  chatGenerationResultLabel: { fontSize: 9, letterSpacing: 0.7, fontFamily: 'Inter_700Bold' },
+  chatGenerationResultPrompt: { marginTop: 3, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_600SemiBold' },
+  chatGenerationResultDetail: { marginTop: 4, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  chatGenerationFailed: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 12, padding: 11, borderWidth: 1, borderRadius: 13 },
+  chatGenerationFailedTitle: { fontSize: typography.micro, fontFamily: 'Inter_700Bold' },
+  chatGenerationFailedDetail: { marginTop: 3, fontSize: 10, lineHeight: 14, fontFamily: 'Inter_400Regular' },
   chatStatus: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: 13, borderWidth: 1, borderRadius: 15 },
   chatAuthHint: { marginTop: 13, fontSize: typography.micro, lineHeight: 16, fontFamily: 'Inter_500Medium' },
   chatComposer: { paddingHorizontal: 16, paddingTop: 9, paddingBottom: 12 },
