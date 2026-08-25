@@ -342,7 +342,7 @@ export async function createApinetMediaGeneration(input: ApinetMediaRequest): Pr
       ...(input.referenceUrl ? { image_url: input.referenceUrl } : {}),
     };
   const response = await providerFetch(
-    input.kind === "image" ? "/images/generations" : "/videos/generations",
+      input.kind === "image" ? "/images/generations" : "/video/generations",
     {
       method: "POST",
       body: JSON.stringify(body),
@@ -362,7 +362,7 @@ export async function getApinetMediaTask(input: {
   const response = await providerFetch(
     input.kind === "image"
       ? `/images/generations/${encodedTaskId}`
-      : `/videos/generations/${encodedTaskId}`,
+      : `/video/generations/${encodedTaskId}`,
     { method: "GET", signal: input.signal ?? AbortSignal.timeout(30_000) },
   );
   return parseMediaResponse(response);
