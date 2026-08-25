@@ -184,7 +184,6 @@ export async function createApinetChatCompletion(input: {
     body: JSON.stringify({
       model: input.model,
       max_completion_tokens: 512,
-      response_format: { type: "json_object" },
       messages: input.messages,
     }),
     signal: AbortSignal.timeout(30_000),
