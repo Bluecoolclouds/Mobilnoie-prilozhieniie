@@ -26,3 +26,8 @@ channel = "stable-25_05"
 
 [userenv.development]
 ADMIN_ACCESS_MODE = "all-authenticated"
+
+[userenv.shared]
+APINET_CHAT_MODEL = "gpt-5.4"
+APINET_FALLBACK_MODEL = ""
+APINET_IMAGE_MODEL = "gpt-image-2"

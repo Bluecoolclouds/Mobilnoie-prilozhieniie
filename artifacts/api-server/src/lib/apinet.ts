@@ -23,6 +23,8 @@ export type ApinetChatResult = {
   usage: ApinetUsage;
 };
 
+export type ApinetModelScenario = "chat" | "image";
+
 export class ApinetError extends Error {
   constructor(
     message: string,
@@ -34,6 +36,11 @@ export class ApinetError extends Error {
   }
 }
 
+function normalizeModelId(value: string | undefined): string | null {
+  const normalized = value?.trim();
+  return normalized || null;
+}
+
 export function getApinetConfig() {
   const baseUrl = (
     process.env.APINET_BASE_URL
@@ -41,12 +48,20 @@ export function getApinetConfig() {
     ?? DEFAULT_APINET_BASE_URL
   ).replace(/\/+$/, "");
   const apiKey = process.env.APINET_API_KEY ?? process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
-  const defaultModel = process.env.APINET_MODEL ?? process.env.AI_MODEL ?? "gpt-4o";
+  const chatModel = normalizeModelId(process.env.APINET_CHAT_MODEL)
+    ?? normalizeModelId(process.env.APINET_MODEL)
+    ?? normalizeModelId(process.env.AI_MODEL)
+    ?? "gpt-5.4";
+  const imageModel = normalizeModelId(process.env.APINET_IMAGE_MODEL) ?? "gpt-image-2";
+  const fallbackModel = normalizeModelId(process.env.APINET_FALLBACK_MODEL);
 
   return {
     baseUrl,
     apiKey,
-    defaultModel,
+    defaultModel: chatModel,
+    chatModel,
+    imageModel,
+    fallbackModel,
     configured: Boolean(apiKey),
   };
 }
@@ -132,17 +147,31 @@ export async function listApinetModels(): Promise<ApinetModel[]> {
   });
 }
 
-export async function getActiveApinetModel(): Promise<{ modelId: string; localModel: typeof aiModels.$inferSelect | null }> {
+export async function getActiveApinetModel(
+  scenario: ApinetModelScenario = "chat",
+): Promise<{ modelId: string; localModel: typeof aiModels.$inferSelect | null }> {
   const config = getApinetConfig();
-  const [localModel] = await db
+  const configuredModelId = scenario === "image" ? config.imageModel : config.chatModel;
+  const [configuredModel] = configuredModelId
+    ? await db
+      .select()
+      .from(aiModels)
+      .where(and(
+        eq(aiModels.provider, "apinet"),
+        eq(aiModels.enabled, true),
+        eq(aiModels.providerModelId, configuredModelId),
+      ))
+      .limit(1)
+    : [];
+  const [defaultModel] = await db
     .select()
     .from(aiModels)
     .where(and(eq(aiModels.provider, "apinet"), eq(aiModels.enabled, true), eq(aiModels.isDefault, true)))
     .limit(1);
 
   return {
-    modelId: localModel?.providerModelId ?? config.defaultModel,
-    localModel: localModel ?? null,
+    modelId: configuredModel?.providerModelId ?? configuredModelId ?? defaultModel?.providerModelId ?? config.defaultModel,
+    localModel: configuredModel ?? (scenario === "chat" ? defaultModel ?? null : null),
   };
 }
 

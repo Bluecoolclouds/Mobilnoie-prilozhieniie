@@ -7,3 +7,4 @@
 - [AI chat provider setup](ai-chat-provider-setup.md) — Guided chat must expose unavailable AI configuration instead of simulating an assistant response.
 - [Approved AI chat montage](approved-ai-chat-montage.md) — AI chat welcome uses a four-image centered montage; keep quick-start actions unchanged.
 - [OpenAPI Zod UUID compatibility](openapi-zod-uuid-compatibility.md) — Avoid `format: uuid` on request parameters until the generator stack is upgraded.
+- [APInet model routing](apinet-model-routing.md) — Chat and image model choices are scenario-specific; do not silently route one through the other.
