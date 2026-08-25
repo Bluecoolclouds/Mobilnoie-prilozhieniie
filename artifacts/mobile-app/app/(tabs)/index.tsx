@@ -278,7 +278,6 @@ function MosaicTemplateCard({
     <Pressable testID={`preset-${index}`} onPress={() => onPress(index)} style={[styles.mosaicTemplate, sizeStyle, { backgroundColor: theme.card }]}>
       <TemplateVideo source={preset.video} poster={preset.poster} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
-      <View style={[styles.mosaicPlay, { backgroundColor: theme.primaryForeground }]}><Feather name="film" size={12} color={theme.secondaryForeground} /></View>
       <View style={styles.mosaicCaption}>
         <Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{preset.name}</Text>
       </View>
@@ -1207,7 +1206,6 @@ function MediaArtwork({
   }
   return (
     <Art theme={theme} index={index} style={style}>
-      {media ? <View style={styles.mediaTypeIcon}><Feather name="play" size={14} color={theme.primaryForeground} /></View> : null}
     </Art>
   );
 }
@@ -1981,7 +1979,6 @@ const mainStyles = StyleSheet.create({
   templateColumn: { flex: 1, gap: 8 },
   templateCarouselContent: { gap: 8, paddingRight: 20 },
   mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
-  mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
   mosaicName: { fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   mosaicMeta: { marginTop: 3, fontSize: typography.micro, fontFamily: 'Inter_500Medium' },
@@ -2000,7 +1997,6 @@ const mainStyles = StyleSheet.create({
   mediaArtwork: { overflow: 'hidden', backgroundColor: colors.dark.card },
   artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
   artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
-  mediaTypeIcon: { position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.36)' },
   featuredCard: { overflow: 'hidden', borderRadius: 19 },
   featuredVisual: { position: 'relative', height: 210, overflow: 'hidden', justifyContent: 'flex-end' },
   featuredCopy: { padding: 16 },
@@ -2191,7 +2187,6 @@ const taskStyles = StyleSheet.create({
   templateColumn: { flex: 1, gap: 8 },
   templateCarouselContent: { gap: 8, paddingRight: 20 },
   mosaicTemplate: { position: 'relative', overflow: 'hidden', borderRadius: 16 },
-  mosaicPlay: { position: 'absolute', right: 9, top: 9, width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   mosaicCaption: { position: 'absolute', left: 10, right: 10, bottom: 10 },
   mosaicName: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   mosaicMeta: { marginTop: 3, fontSize: 8, fontFamily: 'Inter_500Medium' },
@@ -2210,7 +2205,6 @@ const taskStyles = StyleSheet.create({
   mediaArtwork: { overflow: 'hidden', backgroundColor: colors.dark.card },
   artRing: { position: 'absolute', right: -13, top: 14, width: 62, height: 62, borderRadius: 31, borderWidth: 9 },
   artShape: { position: 'absolute', left: 35, bottom: -15, width: 38, height: 76, borderTopLeftRadius: 28, borderTopRightRadius: 28, transform: [{ rotate: '-14deg' }] },
-  mediaTypeIcon: { position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.36)' },
   featuredCard: { overflow: 'hidden', borderRadius: 19 },
   featuredVisual: { position: 'relative', height: 210, overflow: 'hidden', justifyContent: 'flex-end' },
   featuredCopy: { padding: 16 },

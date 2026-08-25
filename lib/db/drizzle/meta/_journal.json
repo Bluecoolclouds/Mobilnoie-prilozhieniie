@@ -43,6 +43,13 @@
       "when": 1787669367102,
       "tag": "0005_generation-job-settings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787669800000,
+      "tag": "0006_ai-runtime-tables",
+      "breakpoints": true
     }
   ]
 }
