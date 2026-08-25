@@ -1255,7 +1255,7 @@ function ChatScreen({
           {!isSignedIn ? <Text testID="chat-auth-hint" style={[styles.chatAuthHint, { color: theme.mutedForeground }]}>Войдите, чтобы получить ответ агента и продолжить к созданию.</Text> : null}
         </View>
       </KeyboardAwareScrollViewCompat>
-      <View style={[styles.chatComposer, { marginBottom: chatBottomSpace, backgroundColor: theme.background, borderTopColor: theme.background }]}>
+      <View style={[styles.chatComposer, { marginBottom: chatBottomSpace, backgroundColor: 'transparent', borderTopColor: 'transparent' }]}>
         {reference || uploadingReference ? (
           <View testID="chat-reference-preview" style={[styles.chatReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {reference?.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.chatReferenceImage} /> : <View style={[styles.chatReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={16} color={theme.tint} /></View>}
@@ -1955,10 +1955,10 @@ const chatStyles = StyleSheet.create({
   chatReferenceVideo: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   chatReferenceRemove: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
   chatModeHint: { marginBottom: 5, fontSize: typography.micro, fontFamily: 'Inter_500Medium' },
-  chatInputShell: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 54, padding: 6, borderWidth: 1, borderRadius: 999, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 2 },
+  chatInputShell: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 54, maxHeight: BOTTOM_NAV_HEIGHT, padding: 6, borderWidth: 1, borderRadius: 999, shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 2 },
   chatInputShellFocused: { shadowOpacity: 0.16, shadowRadius: 18, elevation: 4 },
   chatAttachButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
-  chatInput: { flex: 1, minHeight: 40, maxHeight: 96, paddingHorizontal: 7, paddingVertical: 0, textAlignVertical: 'center', fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
+  chatInput: { flex: 1, minHeight: 40, maxHeight: 40, paddingHorizontal: 7, paddingVertical: 0, textAlignVertical: 'center', fontSize: typography.caption, lineHeight: 19, fontFamily: 'Inter_400Regular' },
   chatInputWeb: { paddingTop: 10 },
   chatSendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   creatorReference: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, padding: 10, borderWidth: 1, borderRadius: 15 },
