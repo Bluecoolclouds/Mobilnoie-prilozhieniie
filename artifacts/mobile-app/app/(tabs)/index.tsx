@@ -825,6 +825,10 @@ function AuthenticatedMeduhaApp() {
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
         onCampaign={() => setScreen('campaign')}
         onHistory={() => setScreen('history')}
+        onOpenRegistration={() => {
+          setAuthIntent({ target: 'quick' });
+          setAuthGateOpen(true);
+        }}
         onToast={toast}
       />
     );
@@ -913,6 +917,7 @@ function StudioScreen({
   onPreset,
   onCampaign,
   onHistory,
+  onOpenRegistration,
   onToast,
 }: {
   theme: Theme;
@@ -925,6 +930,7 @@ function StudioScreen({
   onPreset: (index: number) => void;
   onCampaign: () => void;
   onHistory: () => void;
+  onOpenRegistration: () => void;
   onToast: (message: string) => void;
 }) {
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
@@ -948,20 +954,26 @@ function StudioScreen({
               <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
             </View>
           ) : (
-            <LinearGradient
+            <Pressable
               testID="guest-studio-hint"
+              accessibilityRole="button"
               accessibilityLabel={`+${STARTING_CREDITS} кредитов за регистрацию`}
-              colors={[theme.accent, theme.card]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.creditCard, styles.highlightCreditCard, { borderColor: theme.tint }]}
+              onPress={onOpenRegistration}
+              style={[styles.creditCard, styles.highlightCreditCard, { borderColor: theme.tint, overflow: 'hidden' }]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={[theme.accent, theme.card]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <View style={styles.rewardToken}>
                 <Text style={[styles.rewardNumber, { color: theme.foreground }]}>+{STARTING_CREDITS}</Text>
                 <Text style={[styles.rewardUnit, { color: theme.accentForeground }]}>кредитов</Text>
               </View>
               <Text style={[styles.rewardCondition, { color: theme.mutedForeground }]}>за регистрацию</Text>
-            </LinearGradient>
+            </Pressable>
           )}
         </View>
         <SectionTitle theme={theme} title="В студии" caption={generationAvailable ? 'Подготовьте запуск.' : unavailableMessage} action={generationAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
