@@ -41,6 +41,43 @@ type TokenAnalytics = {
   byUser: Array<{ userName: string; totalTokens: number }>;
 };
 
+type CostAnalytics = {
+  from: string;
+  to: string;
+  summary: {
+    requests: number;
+    successfulRequests: number;
+    failedRequests: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    providerCostUsd: number;
+  };
+  byModel: Array<{
+    key: string;
+    requests: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    providerCostUsd: number;
+  }>;
+  byScenario: Array<{
+    key: string;
+    requests: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    providerCostUsd: number;
+  }>;
+  data: Array<{
+    userName: string;
+    modelId: string;
+    scenario: string;
+    status: string;
+    estimatedCostUsd: number | null;
+    providerCostUsd: number | null;
+  }>;
+};
+
 type ModelsResponse = {
   data: Array<{
     providerModelId: string;
@@ -97,6 +134,12 @@ async function requestCosts(
   });
 }
 
+async function costs(query: string): Promise<CostAnalytics> {
+  const response = await requestCosts(query);
+  assert.equal(response.status, 200);
+  return response.json() as Promise<CostAnalytics>;
+}
+
 async function requestModels(userId = administratorId): Promise<Response> {
   return fetch(`${baseUrl}/api/admin/ai/models`, {
     headers: { "x-test-clerk-user": userId },
@@ -119,6 +162,24 @@ function assertSummary(
   assert.equal(result.summary.promptTokens, expected.promptTokens);
   assert.equal(result.summary.completionTokens, expected.completionTokens);
   assert.equal(result.summary.totalTokens, expected.totalTokens);
+}
+
+function assertCostSummary(
+  result: CostAnalytics,
+  expected: Pick<
+    CostAnalytics["summary"],
+    | "requests"
+    | "successfulRequests"
+    | "failedRequests"
+    | "estimatedCostUsd"
+    | "providerCostUsd"
+  >,
+): void {
+  assert.equal(result.summary.requests, expected.requests);
+  assert.equal(result.summary.successfulRequests, expected.successfulRequests);
+  assert.equal(result.summary.failedRequests, expected.failedRequests);
+  assert.equal(result.summary.estimatedCostUsd, expected.estimatedCostUsd);
+  assert.equal(result.summary.providerCostUsd, expected.providerCostUsd);
 }
 
 async function cleanFixture(): Promise<void> {
@@ -169,6 +230,8 @@ before(async () => {
       completionTokens: 800,
       totalTokens: 2000,
       status: "completed",
+      estimatedCostUsd: "0.01230000",
+      providerCostUsd: "0.01000000",
       createdAt: new Date(now - 60_000),
     },
     {
@@ -179,6 +242,8 @@ before(async () => {
       completionTokens: 100,
       totalTokens: 400,
       status: "failed",
+      estimatedCostUsd: "0.00450000",
+      providerCostUsd: null,
       createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000),
     },
     {
@@ -189,6 +254,8 @@ before(async () => {
       completionTokens: 200,
       totalTokens: 700,
       status: "completed",
+      estimatedCostUsd: "0.00770000",
+      providerCostUsd: "0.00650000",
       createdAt: new Date(now - 10 * 24 * 60 * 60 * 1000),
     },
     {
@@ -199,6 +266,8 @@ before(async () => {
       completionTokens: 600,
       totalTokens: 1500,
       status: "completed",
+      estimatedCostUsd: "0.01550000",
+      providerCostUsd: "0.02000000",
       createdAt: new Date(now - 40 * 24 * 60 * 60 * 1000),
     },
   ]);
@@ -302,6 +371,181 @@ test("returns filtered token analytics and rankings and stays stable after reloa
   assertSummary(
     await analytics("all=true&status=failed"),
     { requests: 1, promptTokens: 300, completionTokens: 100, totalTokens: 400 },
+  );
+});
+
+test("returns isolated cost totals, groupings, and filters for an administrator", async () => {
+  const now = new Date();
+  const to = encodeURIComponent(now.toISOString());
+  const from = encodeURIComponent(new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000).toISOString());
+  const allTime = await costs(`from=${from}&to=${to}`);
+
+  assertCostSummary(allTime, {
+    requests: 4,
+    successfulRequests: 3,
+    failedRequests: 1,
+    estimatedCostUsd: 0.04,
+    providerCostUsd: 0.0365,
+  });
+  assert.deepEqual(
+    allTime.byModel
+      .map(({ key, requests, totalTokens, estimatedCostUsd, providerCostUsd }) => ({
+        key,
+        requests,
+        totalTokens,
+        estimatedCostUsd,
+        providerCostUsd,
+      }))
+      .sort((left, right) => left.key.localeCompare(right.key)),
+    [
+      {
+        key: modelAlpha,
+        requests: 2,
+        totalTokens: 2700,
+        estimatedCostUsd: 0.02,
+        providerCostUsd: 0.0165,
+      },
+      {
+        key: modelBeta,
+        requests: 2,
+        totalTokens: 1900,
+        estimatedCostUsd: 0.02,
+        providerCostUsd: 0.02,
+      },
+    ],
+  );
+  assert.deepEqual(
+    allTime.byScenario
+      .map(({ key, requests, totalTokens, estimatedCostUsd, providerCostUsd }) => ({
+        key,
+        requests,
+        totalTokens,
+        estimatedCostUsd,
+        providerCostUsd,
+      }))
+      .sort((left, right) => left.key.localeCompare(right.key)),
+    [
+      {
+        key: "chat",
+        requests: 3,
+        totalTokens: 4200,
+        estimatedCostUsd: 0.0355,
+        providerCostUsd: 0.0365,
+      },
+      {
+        key: "generation",
+        requests: 1,
+        totalTokens: 400,
+        estimatedCostUsd: 0.0045,
+        providerCostUsd: 0,
+      },
+    ],
+  );
+  assert.deepEqual(
+    allTime.data.map(({ modelId, scenario, status, estimatedCostUsd, providerCostUsd }) => ({
+      modelId,
+      scenario,
+      status,
+      estimatedCostUsd,
+      providerCostUsd,
+    })),
+    [
+      {
+        modelId: modelAlpha,
+        scenario: "chat",
+        status: "completed",
+        estimatedCostUsd: 0.0123,
+        providerCostUsd: 0.01,
+      },
+      {
+        modelId: modelBeta,
+        scenario: "generation",
+        status: "failed",
+        estimatedCostUsd: 0.0045,
+        providerCostUsd: null,
+      },
+      {
+        modelId: modelAlpha,
+        scenario: "chat",
+        status: "completed",
+        estimatedCostUsd: 0.0077,
+        providerCostUsd: 0.0065,
+      },
+      {
+        modelId: modelBeta,
+        scenario: "chat",
+        status: "completed",
+        estimatedCostUsd: 0.0155,
+        providerCostUsd: 0.02,
+      },
+    ],
+  );
+
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const sevenDaysAgo = new Date(todayStart);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const thirtyDaysAgo = new Date(todayStart);
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  assertCostSummary(
+    await costs(`from=${encodeURIComponent(todayStart.toISOString())}&to=${to}`),
+    {
+      requests: 1,
+      successfulRequests: 1,
+      failedRequests: 0,
+      estimatedCostUsd: 0.0123,
+      providerCostUsd: 0.01,
+    },
+  );
+  assertCostSummary(
+    await costs(`from=${encodeURIComponent(sevenDaysAgo.toISOString())}&to=${to}`),
+    {
+      requests: 2,
+      successfulRequests: 1,
+      failedRequests: 1,
+      estimatedCostUsd: 0.0168,
+      providerCostUsd: 0.01,
+    },
+  );
+  assertCostSummary(
+    await costs(`from=${encodeURIComponent(thirtyDaysAgo.toISOString())}&to=${to}`),
+    {
+      requests: 3,
+      successfulRequests: 2,
+      failedRequests: 1,
+      estimatedCostUsd: 0.0245,
+      providerCostUsd: 0.0165,
+    },
+  );
+  assertCostSummary(
+    await costs(`from=${from}&to=${to}&modelId=${encodeURIComponent(modelAlpha)}`),
+    {
+      requests: 2,
+      successfulRequests: 2,
+      failedRequests: 0,
+      estimatedCostUsd: 0.02,
+      providerCostUsd: 0.0165,
+    },
+  );
+  assertCostSummary(
+    await costs(`from=${from}&to=${to}&scenario=chat`),
+    {
+      requests: 3,
+      successfulRequests: 3,
+      failedRequests: 0,
+      estimatedCostUsd: 0.0355,
+      providerCostUsd: 0.0365,
+    },
+  );
+  assertCostSummary(
+    await costs(`from=${from}&to=${to}&status=failed`),
+    {
+      requests: 1,
+      successfulRequests: 0,
+      failedRequests: 1,
+      estimatedCostUsd: 0.0045,
+      providerCostUsd: 0,
+    },
   );
 });
 

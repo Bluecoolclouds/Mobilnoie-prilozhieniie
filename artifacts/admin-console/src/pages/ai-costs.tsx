@@ -30,7 +30,7 @@ function getTimeRangeDates(range: TimeRange) {
     case '30d':
       return { from: startOfDay(subDays(now, 30)).toISOString(), to: endOfDay(now).toISOString() };
     case 'all':
-      return { from: undefined, to: undefined };
+      return { from: new Date(0).toISOString(), to: undefined };
   }
 }
 
