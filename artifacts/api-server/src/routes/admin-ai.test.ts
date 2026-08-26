@@ -88,6 +88,15 @@ async function requestTokens(
   });
 }
 
+async function requestCosts(
+  query: string,
+  userId = administratorId,
+): Promise<Response> {
+  return fetch(`${baseUrl}/api/admin/ai/costs?${query}`, {
+    headers: { "x-test-clerk-user": userId },
+  });
+}
+
 async function requestModels(userId = administratorId): Promise<Response> {
   return fetch(`${baseUrl}/api/admin/ai/models`, {
     headers: { "x-test-clerk-user": userId },
@@ -304,6 +313,14 @@ test("denies the token analytics endpoint to an authenticated regular user", asy
   assert.doesNotMatch(JSON.stringify(body), /metric-total-tokens/);
 });
 
+test("denies the cost analytics endpoint to an authenticated regular user", async () => {
+  const response = await requestCosts("from=2026-08-01T00%3A00%3A00.000Z&to=2026-08-26T23%3A59%3A59.999Z", regularUserId);
+  assert.equal(response.status, 403);
+  const body = await response.json() as { type: string };
+  assert.equal(body.type, "https://meduha.app/problems/admin-forbidden");
+  assert.doesNotMatch(JSON.stringify(body), /providerCostUsd|estimatedCostUsd/);
+});
+
 test("returns safe validation errors for malformed token analytics filters", async () => {
   const invalidFromResponse = await requestTokens(
     `from=${encodeURIComponent("not-a-date")}&to=${encodeURIComponent(new Date().toISOString())}`,
@@ -339,5 +356,34 @@ test("returns safe validation errors for malformed token analytics filters", asy
   assert.equal(invalidAllResponse.status, 400);
   assert.deepEqual(await invalidAllResponse.json(), {
     error: "Параметр all должен быть true или false",
+  });
+});
+
+test("returns safe validation errors for malformed cost analytics filters", async () => {
+  const invalidFromResponse = await requestCosts(
+    `from=${encodeURIComponent("not-a-date")}&to=${encodeURIComponent(new Date().toISOString())}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(invalidFromResponse.status, 400);
+  assert.deepEqual(await invalidFromResponse.json(), {
+    error: "Укажите корректный диапазон дат",
+  });
+
+  const invalidToResponse = await requestCosts(
+    `from=${encodeURIComponent(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())}&to=${encodeURIComponent("not-a-date")}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(invalidToResponse.status, 400);
+  assert.deepEqual(await invalidToResponse.json(), {
+    error: "Укажите корректный диапазон дат",
+  });
+
+  const reversedRangeResponse = await requestCosts(
+    `from=${encodeURIComponent(new Date().toISOString())}&to=${encodeURIComponent(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(reversedRangeResponse.status, 400);
+  assert.deepEqual(await reversedRangeResponse.json(), {
+    error: "Укажите корректный диапазон дат",
   });
 });

@@ -34,6 +34,19 @@ function getTimeRangeDates(range: TimeRange) {
   }
 }
 
+function getAnalyticsErrorMessage(error: unknown): string {
+  if (
+    typeof error === 'object'
+    && error !== null
+    && 'status' in error
+    && error.status === 400
+  ) {
+    return 'Проверьте выбранный период и значения фильтров, затем попробуйте снова.';
+  }
+
+  return 'Не удалось загрузить аналитику. Попробуйте обновить страницу позже.';
+}
+
 function MetricCard({ title, value, subtitle, icon: Icon, testId }: { title: string, value: string | React.ReactNode, subtitle?: string, icon: any, testId: string }) {
   return (
     <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col justify-between" data-testid={testId}>
@@ -119,9 +132,9 @@ function AiCostsContent() {
       <div className="p-6 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" data-testid="status-error">
         <div className="flex items-center gap-2 font-semibold mb-2">
           <AlertCircle className="w-5 h-5" />
-          Failed to load AI costs
+          Не удалось загрузить аналитику затрат
         </div>
-        <p className="text-sm">{(error as any)?.message || "Unknown error occurred."}</p>
+        <p className="text-sm" data-testid="status-error-message">{getAnalyticsErrorMessage(error)}</p>
       </div>
     );
   }
