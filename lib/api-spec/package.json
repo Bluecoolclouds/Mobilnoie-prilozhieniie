@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "codegen": "orval --config ./orval.config.ts && pnpm -w run typecheck:libs",
-    "codegen:check": "node ./scripts/check-generated.mjs"
+    "codegen:check": "node ./scripts/check-generated.mjs",
+    "test": "node --test ./scripts/check-generated.test.mjs"
   },
   "devDependencies": {
     "orval": "^8.23.0"
