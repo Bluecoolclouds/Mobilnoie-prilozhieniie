@@ -45,6 +45,19 @@ function getTimeRangeDates(range: TimeRange) {
   }
 }
 
+function getAnalyticsErrorMessage(error: unknown): string {
+  if (
+    typeof error === 'object'
+    && error !== null
+    && 'status' in error
+    && error.status === 400
+  ) {
+    return 'Проверьте выбранный период и значения фильтров, затем попробуйте снова.';
+  }
+
+  return 'Не удалось загрузить аналитику. Попробуйте обновить страницу позже.';
+}
+
 function MetricCard({ title, value, subtitle, icon: Icon, testId }: { title: string, value: string | React.ReactNode, subtitle?: string, icon: any, testId: string }) {
   return (
     <div className="bg-card border rounded-xl p-5 shadow-sm flex flex-col justify-between" data-testid={testId}>
@@ -99,18 +112,6 @@ function AiTokensContent() {
     const model = modelsResponse.data.find(m => m.id === id || m.providerModelId === id);
     return model ? model.displayName : id;
   };
-
-  if (error) {
-    return (
-      <div className="p-6 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" data-testid="status-error">
-        <div className="flex items-center gap-2 font-semibold mb-2">
-          <AlertCircle className="w-5 h-5" />
-          Ошибка при загрузке данных
-        </div>
-        <p className="text-sm">{(error as any)?.message || "Произошла неизвестная ошибка."}</p>
-      </div>
-    );
-  }
 
   const summary = data?.summary;
   const requests = summary?.requests || 0;
@@ -200,7 +201,15 @@ function AiTokensContent() {
         </div>
       </div>
 
-      {isLoading && !data ? (
+      {error ? (
+        <div className="p-6 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive" data-testid="status-error">
+          <div className="flex items-center gap-2 font-semibold mb-2">
+            <AlertCircle className="w-5 h-5" />
+            Не удалось загрузить аналитику
+          </div>
+          <p className="text-sm" data-testid="status-error-message">{getAnalyticsErrorMessage(error)}</p>
+        </div>
+      ) : isLoading && !data ? (
         <div className="flex items-center justify-center h-64 text-muted-foreground" data-testid="status-loading">
           <RefreshCw className="w-6 h-6 animate-spin" />
         </div>

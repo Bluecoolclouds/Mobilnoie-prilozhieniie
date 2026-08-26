@@ -19,6 +19,7 @@ import adminAiRouter from "./admin-ai";
 
 const fixtureId = randomUUID();
 const administratorId = `admin_ai_tokens_${fixtureId}`;
+const invalidFilterAdministratorId = `admin_ai_invalid_filters_${fixtureId}`;
 const regularUserId = `regular_ai_tokens_${fixtureId}`;
 const modelAlpha = `ai_tokens_${fixtureId}_alpha`;
 const modelBeta = `ai_tokens_${fixtureId}_beta`;
@@ -121,7 +122,7 @@ async function cleanFixture(): Promise<void> {
 }
 
 before(async () => {
-  process.env.ADMIN_CLERK_USER_IDS = administratorId;
+  process.env.ADMIN_CLERK_USER_IDS = `${administratorId},${invalidFilterAdministratorId}`;
   await cleanFixture();
 
   const [alpha, beta] = await db.insert(users).values([
@@ -301,4 +302,42 @@ test("denies the token analytics endpoint to an authenticated regular user", asy
   const body = await response.json() as { type: string };
   assert.equal(body.type, "https://meduha.app/problems/admin-forbidden");
   assert.doesNotMatch(JSON.stringify(body), /metric-total-tokens/);
+});
+
+test("returns safe validation errors for malformed token analytics filters", async () => {
+  const invalidFromResponse = await requestTokens(
+    `from=${encodeURIComponent("not-a-date")}&to=${encodeURIComponent(new Date().toISOString())}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(invalidFromResponse.status, 400);
+  assert.deepEqual(await invalidFromResponse.json(), {
+    error: "Укажите корректный диапазон дат",
+  });
+
+  const invalidToResponse = await requestTokens(
+    `from=${encodeURIComponent(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())}&to=${encodeURIComponent("not-a-date")}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(invalidToResponse.status, 400);
+  assert.deepEqual(await invalidToResponse.json(), {
+    error: "Укажите корректный диапазон дат",
+  });
+
+  const reversedRangeResponse = await requestTokens(
+    `from=${encodeURIComponent(new Date().toISOString())}&to=${encodeURIComponent(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(reversedRangeResponse.status, 400);
+  assert.deepEqual(await reversedRangeResponse.json(), {
+    error: "Укажите корректный диапазон дат",
+  });
+
+  const invalidAllResponse = await requestTokens(
+    `all=${encodeURIComponent("sometimes")}`,
+    invalidFilterAdministratorId,
+  );
+  assert.equal(invalidAllResponse.status, 400);
+  assert.deepEqual(await invalidAllResponse.json(), {
+    error: "Параметр all должен быть true или false",
+  });
 });
