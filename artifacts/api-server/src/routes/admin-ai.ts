@@ -14,6 +14,7 @@ import {
 } from "@workspace/api-zod";
 import { aiModels, aiUsageEvents, db, users } from "@workspace/db";
 import { ApinetError, getApinetConfig, listApinetModels } from "../lib/apinet";
+import { getTogetherConfig } from "../lib/together";
 import { getDailyChartStart, parseAllTimeQueryFlag } from "../lib/tokenAnalytics";
 import { requireAdmin } from "../middlewares/admin";
 
@@ -51,10 +52,10 @@ function serializeModel(model: typeof aiModels.$inferSelect) {
 
 async function getModelsResponse() {
   const config = getApinetConfig();
+  const togetherConfig = getTogetherConfig();
   const models = await db
     .select()
     .from(aiModels)
-    .where(eq(aiModels.provider, "apinet"))
     .orderBy(desc(aiModels.isDefault), desc(aiModels.enabled), aiModels.providerModelId);
   const lastSyncedAt = models.reduce<Date | null>((latest, model) => {
     if (!model.lastSeenAt) return latest;
@@ -62,9 +63,9 @@ async function getModelsResponse() {
   }, null);
 
   return {
-    provider: "apinet",
+    provider: "multiple",
     baseUrl: config.baseUrl,
-    configured: config.configured,
+    configured: config.configured || togetherConfig.configured,
     lastSyncedAt,
     data: models.map(serializeModel),
   };

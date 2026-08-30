@@ -8,20 +8,36 @@ import {
   creditLedger,
   db,
   generationJobs,
+  aiModels,
   pool,
   projects,
   users,
 } from "@workspace/db";
 import feedRouter from "./feed";
 import generationsRouter from "./generations";
-import { finalizeGenerationFailure } from "../lib/generationWorker";
+import {
+  finalizeGenerationFailure,
+  isAllowedMediaUrl,
+  materializeProviderResult,
+} from "../lib/generationWorker";
 import { ApinetError, parseApinetMediaResult } from "../lib/apinet";
+import {
+  createTogetherVideoGeneration,
+  getTogetherVideoTask,
+  parseTogetherVideoResult,
+  TOGETHER_SEEDANCE_MODEL_ID,
+} from "../lib/together";
 
 const clerkUserId = `test_${randomUUID()}`;
     const idempotencyKey = `generation_${randomUUID()}`;
 let databaseUserId: string;
 let server: Server;
 let baseUrl: string;
+let togetherCreateRequest: {
+  body: unknown;
+  authorization: string | undefined;
+  idempotencyKey: string | undefined;
+} | null = null;
 
 type GenerationResponse = {
   id: string;
@@ -78,6 +94,7 @@ async function requestGeneration() {
 before(async () => {
   process.env.MEDUHA_GENERATION_ENABLED = "true";
   process.env.APINET_VIDEO_GENERATION_ENABLED = "true";
+  process.env.TOGETHER_API_KEY = "test-together-key";
   const [user] = await db
     .insert(users)
     .values({ clerkUserId, creditsBalance: 20 })
@@ -86,6 +103,25 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
+  app.post("/mock-together/v2/videos", (req, res) => {
+    togetherCreateRequest = {
+      body: req.body,
+      authorization: req.header("authorization"),
+      idempotencyKey: req.header("idempotency-key"),
+    };
+    res.status(202).json({
+      id: "together-video-task",
+      status: "pending",
+      received: req.body,
+    });
+  });
+  app.get("/mock-together/v2/videos/:taskId", (req, res) => {
+    res.json({
+      id: req.params.taskId,
+      status: "completed",
+      outputs: { video_url: "https://cdn.together.ai/generated/video.mp4" },
+    });
+  });
   app.use(attachTestAuth);
   app.use("/api", generationsRouter);
   app.use("/api", feedRouter);
@@ -97,6 +133,7 @@ before(async () => {
     throw new Error("Test server did not expose a TCP address");
   }
   baseUrl = `http://127.0.0.1:${address.port}`;
+  process.env.TOGETHER_BASE_URL = `${baseUrl}/mock-together`;
 });
 
 after(async () => {
@@ -108,6 +145,8 @@ after(async () => {
   await db.delete(users).where(eq(users.id, databaseUserId));
   delete process.env.MEDUHA_GENERATION_ENABLED;
   delete process.env.APINET_VIDEO_GENERATION_ENABLED;
+  delete process.env.TOGETHER_API_KEY;
+  delete process.env.TOGETHER_BASE_URL;
   await pool.end();
 });
 
@@ -240,6 +279,77 @@ test("persists a selected video duration and its routed model", async () => {
   assert.deepEqual(storedJob.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
 });
 
+test("accepts Seedance 2.5 for text-to-video and image-to-video jobs", async () => {
+  const textResponse = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": `generation_${randomUUID()}`,
+    },
+    body: JSON.stringify({
+      kind: "video",
+      prompt: "Сделай динамичный ролик с синхронным звуком",
+      settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+    }),
+  });
+  const textBody = await textResponse.json() as GenerationResponse;
+  assert.equal(textResponse.status, 202);
+  assert.deepEqual(textBody.settings, {
+    durationSeconds: 5,
+    modelId: TOGETHER_SEEDANCE_MODEL_ID,
+  });
+});
+
+test("does not reserve credits when Seedance is disabled or Together is not configured", async () => {
+  const [before] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  await db.update(aiModels)
+    .set({ enabled: false })
+    .where(eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID));
+  try {
+    const disabledResponse = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        kind: "video",
+        prompt: "Отключённая модель не должна списывать кредиты",
+        settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+      }),
+    });
+    assert.equal(disabledResponse.status, 503);
+  } finally {
+    await db.update(aiModels)
+      .set({ enabled: true })
+      .where(eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID));
+  }
+
+  delete process.env.TOGETHER_API_KEY;
+  try {
+    const missingKeyResponse = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        kind: "video",
+        prompt: "Без ключа задача не должна попасть в очередь",
+        settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+      }),
+    });
+    assert.equal(missingKeyResponse.status, 503);
+  } finally {
+    process.env.TOGETHER_API_KEY = "test-together-key";
+  }
+
+  const [after] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  assert.equal(after.creditsBalance, before.creditsBalance);
+});
+
 test("keeps unavailable video from reserving credits or creating a job", async () => {
   const before = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId)).limit(1);
@@ -370,6 +480,122 @@ test("parses synchronous and asynchronous APInet media response fixtures without
   });
   assert.throws(
     () => parseApinetMediaResult({ id: "broken-task", status: "completed" }, 200),
+    (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
+  );
+});
+
+test("creates, polls, parses, and downloads a Together Seedance video", async () => {
+  const created = await createTogetherVideoGeneration({
+    model: TOGETHER_SEEDANCE_MODEL_ID,
+    prompt: "Animate the reference image",
+    durationSeconds: 10,
+    referenceUrl: "https://storage.googleapis.com/reference.png",
+    idempotencyKey: "together-idempotency",
+  });
+  assert.deepEqual(created, {
+    state: "pending",
+    providerTaskId: "together-video-task",
+    contentType: null,
+    base64Data: null,
+    downloadUrl: null,
+  });
+  assert.deepEqual(togetherCreateRequest, {
+    body: {
+      model: TOGETHER_SEEDANCE_MODEL_ID,
+      prompt: "Animate the reference image",
+      resolution: "720p",
+      seconds: "10",
+      media: {
+        frame_images: [{
+          input_image: "https://storage.googleapis.com/reference.png",
+          frame: "first",
+        }],
+      },
+    },
+    authorization: "Bearer test-together-key",
+    idempotencyKey: "together-idempotency",
+  });
+
+  const completed = await getTogetherVideoTask({ providerTaskId: "together-video-task" });
+  assert.deepEqual(completed, {
+    state: "completed",
+    providerTaskId: "together-video-task",
+    contentType: "video/mp4",
+    base64Data: null,
+    downloadUrl: "https://cdn.together.ai/generated/video.mp4",
+  });
+  assert.equal(isAllowedMediaUrl(new URL(completed.downloadUrl!), "together"), true);
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    assert.equal(String(input), completed.downloadUrl);
+    return new Response(new Uint8Array([0, 1, 2, 3]), {
+      status: 200,
+      headers: { "content-type": "video/mp4", "content-length": "4" },
+    });
+  };
+  try {
+    const materialized = await materializeProviderResult(
+      completed,
+      "video",
+      new AbortController().signal,
+      "together",
+    );
+    assert.equal(materialized.contentType, "video/mp4");
+    assert.deepEqual([...materialized.data], [0, 1, 2, 3]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("keeps APInet and Together media host overrides isolated and rejects untrusted redirects", async () => {
+  process.env.APINET_MEDIA_HOSTS = "private-apinet.example";
+  process.env.TOGETHER_MEDIA_HOSTS = "private-together.example";
+  try {
+    assert.equal(isAllowedMediaUrl(new URL("https://private-apinet.example/file"), "apinet"), true);
+    assert.equal(isAllowedMediaUrl(new URL("https://apinet.cloud/file"), "apinet"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://private-together.example/file"), "together"), true);
+    assert.equal(isAllowedMediaUrl(new URL("https://cdn.together.ai/file"), "together"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://private-apinet.example/file"), "together"), false);
+
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests += 1;
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://cdn.together.ai/untrusted.mp4" },
+      });
+    };
+    try {
+      await assert.rejects(
+        () => materializeProviderResult({
+          state: "completed",
+          providerTaskId: "redirect-task",
+          contentType: "video/mp4",
+          base64Data: null,
+          downloadUrl: "https://private-together.example/video.mp4",
+        }, "video", new AbortController().signal, "together"),
+        (error: unknown) => error instanceof ApinetError
+          && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
+      );
+      assert.equal(requests, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  } finally {
+    delete process.env.APINET_MEDIA_HOSTS;
+    delete process.env.TOGETHER_MEDIA_HOSTS;
+  }
+});
+
+test("rejects terminal Together responses without usable output", () => {
+  assert.throws(
+    () => parseTogetherVideoResult({ id: "failed-task", status: "failed" }, 200),
+    (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_MEDIA_FAILED",
+  );
+  assert.throws(
+    () => parseTogetherVideoResult({ id: "empty-task", status: "completed", outputs: {} }, 200),
     (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
   );
 });

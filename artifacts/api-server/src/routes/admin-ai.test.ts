@@ -80,6 +80,7 @@ type CostAnalytics = {
 
 type ModelsResponse = {
   data: Array<{
+    provider: string;
     providerModelId: string;
     displayName: string;
   }>;
@@ -341,6 +342,16 @@ test("returns filtered token analytics and rankings and stays stable after reloa
       { providerModelId: modelBeta, displayName: `E2E Beta ${fixtureId}` },
     ],
   );
+  const seedance = models.data.find(({ providerModelId }) => providerModelId === "ByteDance/Seedance-2.5");
+  assert.deepEqual(seedance && {
+    provider: seedance.provider,
+    providerModelId: seedance.providerModelId,
+    displayName: seedance.displayName,
+  }, {
+    provider: "together",
+    providerModelId: "ByteDance/Seedance-2.5",
+    displayName: "Seedance 2.5",
+  });
 
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);

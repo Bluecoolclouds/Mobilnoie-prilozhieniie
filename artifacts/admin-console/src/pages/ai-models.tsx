@@ -74,9 +74,9 @@ function AiModelsContent() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center border-2 border-dashed rounded-xl bg-card" data-testid="status-unconfigured">
         <Server className="w-12 h-12 text-muted-foreground mb-4 opacity-50" />
-        <h3 className="text-xl font-bold mb-2">APInet is not configured</h3>
+          <h3 className="text-xl font-bold mb-2">AI providers are not configured</h3>
         <p className="text-muted-foreground max-w-md">
-          The system cannot manage AI models because the APInet integration is missing or incomplete. 
+            The system cannot manage AI models because APInet and Together AI are missing or incomplete.
           Please check your environment variables and backend configuration.
         </p>
       </div>
@@ -89,7 +89,7 @@ function AiModelsContent() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">AI Models</h1>
           <p className="text-muted-foreground">
-            Manage APInet model catalog, routing, and cost estimates.
+             Manage APInet and Together AI model routing and cost estimates.
             {response?.lastSyncedAt && ` Last synced: ${new Date(response.lastSyncedAt).toLocaleString()}`}
           </p>
         </div>

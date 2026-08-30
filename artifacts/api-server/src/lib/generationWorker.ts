@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { creditLedger, db, generationJobs, mediaAssets, users } from "@workspace/db";
+import { aiModels, creditLedger, db, generationJobs, mediaAssets, users } from "@workspace/db";
 import {
   ApinetError,
   createApinetMediaGeneration,
@@ -9,9 +9,12 @@ import {
 } from "./apinet";
 import { logger } from "./logger";
 import { createReadUrl, deleteObject, storeGeneratedObject } from "./objectStorage";
+import { createTogetherVideoGeneration, getTogetherVideoTask } from "./together";
+import { isTogetherVideoModel } from "./videoModels";
 
 type ClaimedJob = typeof generationJobs.$inferSelect;
 type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm";
+type MediaProvider = "apinet" | "together";
 
 const POLL_DELAY_MS = 4_000;
 const MAX_TASK_POLLS = 150;
@@ -74,17 +77,34 @@ async function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function allowedMediaHosts(): string[] {
-  const fromEnvironment = process.env.APINET_MEDIA_HOSTS?.split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
-  return fromEnvironment?.length
-    ? fromEnvironment
-    : ["apinet.cloud", "*.apinet.cloud", "oaidalleapiprodscus.blob.core.windows.net"];
+function allowedMediaHosts(provider: MediaProvider): string[] {
+  const configured = (
+    provider === "together"
+      ? process.env.TOGETHER_MEDIA_HOSTS
+      : process.env.APINET_MEDIA_HOSTS
+  )?.split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean);
+  if (configured?.length) return configured;
+  return provider === "together"
+    ? [
+        "together.ai",
+        "*.together.ai",
+        "together.xyz",
+        "*.together.xyz",
+        "together-video.s3.amazonaws.com",
+      ]
+    : [
+        "apinet.cloud",
+        "*.apinet.cloud",
+        "oaidalleapiprodscus.blob.core.windows.net",
+      ];
 }
 
-function isAllowedMediaUrl(url: URL): boolean {
+export function isAllowedMediaUrl(url: URL, provider: MediaProvider = "apinet"): boolean {
   if (url.protocol !== "https:") return false;
   const host = url.hostname.toLowerCase();
-  return allowedMediaHosts().some((allowed) => (
+  return allowedMediaHosts(provider).some((allowed) => (
     allowed.startsWith("*.") ? host.endsWith(allowed.slice(1)) : host === allowed
   ));
 }
@@ -114,7 +134,12 @@ async function readResponseWithLimit(response: Response, maxBytes: number): Prom
   return data;
 }
 
-async function fetchRemoteMedia(url: string, kind: "image" | "video", signal: AbortSignal) {
+async function fetchRemoteMedia(
+  url: string,
+  kind: "image" | "video",
+  provider: MediaProvider,
+  signal: AbortSignal,
+) {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -123,7 +148,7 @@ async function fetchRemoteMedia(url: string, kind: "image" | "video", signal: Ab
   }
   let response: Response;
   for (let redirectCount = 0; redirectCount <= MAX_MEDIA_REDIRECTS; redirectCount += 1) {
-    if (!isAllowedMediaUrl(parsed)) {
+    if (!isAllowedMediaUrl(parsed, provider)) {
       throw new ApinetError("APInet returned a media URL outside its approved hosts", 502, "AI_PROVIDER_INVALID_RESPONSE");
     }
     try {
@@ -155,7 +180,12 @@ async function fetchRemoteMedia(url: string, kind: "image" | "video", signal: Ab
   return { data, contentType: contentTypeFor(response.headers.get("content-type"), kind) };
 }
 
-async function materializeResult(result: ApinetMediaResult, kind: "image" | "video", signal: AbortSignal) {
+export async function materializeProviderResult(
+  result: ApinetMediaResult,
+  kind: "image" | "video",
+  signal: AbortSignal,
+  provider: MediaProvider = "apinet",
+) {
   if (result.base64Data) {
     const data = new Uint8Array(Buffer.from(result.base64Data, "base64"));
     const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
@@ -164,7 +194,7 @@ async function materializeResult(result: ApinetMediaResult, kind: "image" | "vid
     }
     return { data, contentType: contentTypeFor(result.contentType, kind) };
   }
-  if (result.downloadUrl) return fetchRemoteMedia(result.downloadUrl, kind, signal);
+  if (result.downloadUrl) return fetchRemoteMedia(result.downloadUrl, kind, provider, signal);
   throw new ApinetError("APInet returned no completed media", 502, "AI_PROVIDER_INVALID_RESPONSE");
 }
 
@@ -268,11 +298,16 @@ export class GenerationWorker {
       }
       await pause(POLL_DELAY_MS, signal);
       try {
-        result = await getApinetMediaTask({
-          kind: job.kind as "image" | "video",
-          providerTaskId: result.providerTaskId,
-          signal,
-        });
+        result = job.kind === "video" && isTogetherVideoModel(job.settings.modelId ?? "")
+          ? await getTogetherVideoTask({
+              providerTaskId: result.providerTaskId,
+              signal,
+            })
+          : await getApinetMediaTask({
+              kind: job.kind as "image" | "video",
+              providerTaskId: result.providerTaskId,
+              signal,
+            });
       } catch (error) {
         if (!(error instanceof ApinetError) || (error.status !== null && error.status < 500)) throw error;
         if (poll >= 2) throw error;
@@ -293,6 +328,22 @@ export class GenerationWorker {
     const settings = job.settings;
     const modelId = settings.modelId;
     if (!modelId) throw new ApinetError("Generation job has no model", 400, "AI_PROVIDER_INVALID_RESPONSE");
+    if (job.kind === "video" && isTogetherVideoModel(modelId)) {
+      const [localModel] = await db.select({ enabled: aiModels.enabled })
+        .from(aiModels)
+        .where(and(
+          eq(aiModels.provider, "together"),
+          eq(aiModels.providerModelId, modelId),
+        ))
+        .limit(1);
+      if (localModel?.enabled === false) {
+        throw new ApinetError(
+          "Together AI video model is disabled",
+          404,
+          "AI_PROVIDER_MODEL_UNAVAILABLE",
+        );
+      }
+    }
 
     let referenceUrl: string | undefined;
     if (job.sourceAssetId) {
@@ -321,16 +372,25 @@ export class GenerationWorker {
         base64Data: null,
         downloadUrl: null,
       }
-      : await createApinetMediaGeneration({
-        kind: job.kind,
-        model: modelId,
-        prompt: job.prompt,
-        quality: settings.quality,
-        durationSeconds: settings.durationSeconds,
-        referenceUrl,
-        idempotencyKey: job.id,
-        signal,
-      });
+      : job.kind === "video" && isTogetherVideoModel(modelId)
+        ? await createTogetherVideoGeneration({
+            model: modelId,
+            prompt: job.prompt,
+            durationSeconds: settings.durationSeconds ?? 5,
+            referenceUrl,
+            idempotencyKey: job.id,
+            signal,
+          })
+        : await createApinetMediaGeneration({
+            kind: job.kind,
+            model: modelId,
+            prompt: job.prompt,
+            quality: settings.quality,
+            durationSeconds: settings.durationSeconds,
+            referenceUrl,
+            idempotencyKey: job.id,
+            signal,
+          });
     if (created.providerTaskId) {
       await db.update(generationJobs)
         .set({ providerTaskId: created.providerTaskId, updatedAt: new Date() })
@@ -341,7 +401,12 @@ export class GenerationWorker {
         ));
     }
     const completed = await this.pollTask(job, created, signal);
-    const media = await materializeResult(completed, job.kind, signal);
+    const media = await materializeProviderResult(
+      completed,
+      job.kind,
+      signal,
+      job.kind === "video" && isTogetherVideoModel(modelId) ? "together" : "apinet",
+    );
     const stored = await storeGeneratedObject({
       ownerId: job.ownerId,
       contentType: media.contentType,

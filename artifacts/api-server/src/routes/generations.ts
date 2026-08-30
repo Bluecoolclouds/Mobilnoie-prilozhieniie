@@ -2,7 +2,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { ListImageModelsResponse } from "@workspace/api-zod";
-import { creditLedger, db, generationJobs, mediaAssets, projects, users } from "@workspace/db";
+import { aiModels, creditLedger, db, generationJobs, mediaAssets, projects, users } from "@workspace/db";
 import { serializeGenerationJob } from "../lib/generationResponse";
 import {
   DEFAULT_IMAGE_MODEL_ID,
@@ -14,6 +14,7 @@ import {
   DEFAULT_VIDEO_TEXT_MODEL_ID,
   isVideoGenerationAvailable,
   isSupportedVideoModel,
+  isTogetherVideoModel,
 } from "../lib/videoModels";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -133,13 +134,6 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       });
       return;
     }
-    if (input.kind === "video" && !isVideoGenerationAvailable()) {
-      res.status(503).json({
-        error: "Генерация видео временно недоступна: для выбранных моделей не подключён рабочий канал провайдера",
-        code: "VIDEO_GENERATION_UNAVAILABLE",
-      });
-      return;
-    }
     const defaults = defaultSettingsFor(input.kind);
     const settings = input.kind === "image"
       ? {
@@ -153,6 +147,27 @@ router.post("/generations", requireAuth, async (req, res, next) => {
             ?? (input.sourceAssetId ? DEFAULT_VIDEO_REFERENCE_MODEL_ID : DEFAULT_VIDEO_TEXT_MODEL_ID),
         }
         : { genre: input.settings?.genre ?? defaults.genre };
+    if (input.kind === "video") {
+      const videoModelId = (settings as { modelId: string }).modelId;
+      let enabledByAdministrator = true;
+      if (isTogetherVideoModel(videoModelId)) {
+        const [localModel] = await db.select({ enabled: aiModels.enabled })
+          .from(aiModels)
+          .where(and(
+            eq(aiModels.provider, "together"),
+            eq(aiModels.providerModelId, videoModelId),
+          ))
+          .limit(1);
+        enabledByAdministrator = localModel?.enabled ?? true;
+      }
+      if (!enabledByAdministrator || !isVideoGenerationAvailable(videoModelId)) {
+        res.status(503).json({
+          error: "Генерация видео временно недоступна: для выбранной модели не подключён рабочий канал провайдера",
+          code: "VIDEO_GENERATION_UNAVAILABLE",
+        });
+        return;
+      }
+    }
     const idempotencyKey = req.header("idempotency-key");
     if (!idempotencyKey || idempotencyKey.length > 128) {
       res.status(400).json({ error: "Для запуска требуется Idempotency-Key" });
