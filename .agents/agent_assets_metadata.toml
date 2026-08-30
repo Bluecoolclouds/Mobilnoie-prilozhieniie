@@ -14,3 +14,17 @@ mtime_ms = 1787538965832
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:c5e01c3a-b506-46b9-8a8b-0c475d87dcef/7746616f-4743-47ca-aca4-758c40aa07bc/23fc4e92-90a1-44d8-adc1-682d48318b71"
 storage_version_token = "1787538974419724"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "wWjNc6uf9s2atqbbLlLnk"
+uri = "file://artifacts/api-server/test-output/seedance-2.5-real-test.mp4"
+type = "video"
+title = "Seedance 2.5 — реальный тестовый ролик"
+description = "Реальная text-to-video генерация через Together AI: 5 секунд, 720p, ByteDance/Seedance-2.5. Видео успешно получено со статусом completed и скачано как MP4."
+logical_id = "166621c7-5902-4d5d-805e-b335f08b1ec8"
+content_hash = "sha256:dd2d40a57559938890bf8802f3ffb61fc2a5e80c3867f6647cefdc504228407e"
+size = 11985207
+mtime_ms = 1788132199877
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:3cd1df5d-fc5e-4ade-9e4e-01316caaa535/166621c7-5902-4d5d-805e-b335f08b1ec8/25cb37ae-d59e-4db1-b8cb-e8a7e7041c0e"
+storage_version_token = "1788132208505526"
+content_type = "video/mp4"
