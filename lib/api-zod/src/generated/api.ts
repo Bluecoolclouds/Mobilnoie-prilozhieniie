@@ -151,6 +151,14 @@ export const DeleteAssetParams = zod.object({
 export const DeleteAssetResponse = zod.void()
 
 
+export const listGenerationsResponseDataItemSettingsOutputCompressionMin = 0;
+export const listGenerationsResponseDataItemSettingsOutputCompressionMax = 100;
+
+export const listGenerationsResponseDataItemSettingsDurationSecondsMin = 4;
+export const listGenerationsResponseDataItemSettingsDurationSecondsMax = 30;
+
+
+
 export const ListGenerationsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
@@ -161,9 +169,19 @@ export const ListGenerationsResponse = zod.object({
   "kind": zod.string(),
   "prompt": zod.string(),
   "settings": zod.object({
-  "quality": zod.enum(['standard', 'hd']).optional(),
+  "quality": zod.enum(['standard', 'hd', 'low', 'medium', 'high', 'auto']).optional(),
   "modelId": zod.string().optional(),
-  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "size": zod.string().optional(),
+  "background": zod.enum(['transparent', 'opaque', 'auto']).optional(),
+  "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
+  "outputCompression": zod.number().min(listGenerationsResponseDataItemSettingsOutputCompressionMin).max(listGenerationsResponseDataItemSettingsOutputCompressionMax).optional(),
+  "moderation": zod.enum(['low', 'auto']).optional(),
+  "durationSeconds": zod.number().min(listGenerationsResponseDataItemSettingsDurationSecondsMin).max(listGenerationsResponseDataItemSettingsDurationSecondsMax).optional(),
+  "resolution": zod.enum(['480p', '720p']).optional(),
+  "frameImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceVideoAssetIds": zod.array(zod.string()).optional(),
+  "referenceAudioAssetIds": zod.array(zod.string()).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
   "status": zod.enum(['queued', 'running', 'completed', 'failed']),
@@ -198,6 +216,10 @@ export const createGenerationBodyOnePromptMax = 2000;
 
 export const createGenerationBodyOneSettingsModelIdMax = 160;
 
+export const createGenerationBodyOneSettingsSizeRegExp = new RegExp('^(auto|[0-9]+x[0-9]+)$');
+export const createGenerationBodyOneSettingsOutputCompressionMin = 0;
+export const createGenerationBodyOneSettingsOutputCompressionMax = 100;
+
 export const createGenerationBodyTwoProjectTitleMax = 120;
 
 export const createGenerationBodyTwoProjectDescriptionMax = 1000;
@@ -206,6 +228,17 @@ export const createGenerationBodyTwoPromptMin = 3;
 export const createGenerationBodyTwoPromptMax = 2000;
 
 export const createGenerationBodyTwoSettingsModelIdMax = 160;
+
+export const createGenerationBodyTwoSettingsDurationSecondsMin = 4;
+export const createGenerationBodyTwoSettingsDurationSecondsMax = 30;
+
+export const createGenerationBodyTwoSettingsFrameImageAssetIdsMax = 2;
+
+export const createGenerationBodyTwoSettingsReferenceImageAssetIdsMax = 30;
+
+export const createGenerationBodyTwoSettingsReferenceVideoAssetIdsMax = 10;
+
+export const createGenerationBodyTwoSettingsReferenceAudioAssetIdsMax = 10;
 
 export const createGenerationBodyThreeProjectTitleMax = 120;
 
@@ -226,8 +259,13 @@ export const CreateGenerationBody = zod.union([zod.object({
   "kind": zod.enum(['image']),
   "prompt": zod.string().min(createGenerationBodyOnePromptMin).max(createGenerationBodyOnePromptMax),
   "settings": zod.object({
-  "quality": zod.enum(['standard', 'hd']),
-  "modelId": zod.string().min(1).max(createGenerationBodyOneSettingsModelIdMax).optional()
+  "quality": zod.enum(['standard', 'hd', 'low', 'medium', 'high', 'auto']),
+  "modelId": zod.string().min(1).max(createGenerationBodyOneSettingsModelIdMax).optional(),
+  "size": zod.string().regex(createGenerationBodyOneSettingsSizeRegExp).optional(),
+  "background": zod.enum(['transparent', 'opaque', 'auto']).optional(),
+  "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
+  "outputCompression": zod.number().min(createGenerationBodyOneSettingsOutputCompressionMin).max(createGenerationBodyOneSettingsOutputCompressionMax).optional(),
+  "moderation": zod.enum(['low', 'auto']).optional()
 }).optional()
 }),zod.object({
   "projectId": zod.string().optional(),
@@ -240,7 +278,12 @@ export const CreateGenerationBody = zod.union([zod.object({
   "prompt": zod.string().min(createGenerationBodyTwoPromptMin).max(createGenerationBodyTwoPromptMax),
   "settings": zod.object({
   "modelId": zod.string().min(1).max(createGenerationBodyTwoSettingsModelIdMax).optional(),
-  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)])
+  "durationSeconds": zod.number().min(createGenerationBodyTwoSettingsDurationSecondsMin).max(createGenerationBodyTwoSettingsDurationSecondsMax),
+  "resolution": zod.enum(['480p', '720p']).optional(),
+  "frameImageAssetIds": zod.array(zod.string()).max(createGenerationBodyTwoSettingsFrameImageAssetIdsMax).optional(),
+  "referenceImageAssetIds": zod.array(zod.string()).max(createGenerationBodyTwoSettingsReferenceImageAssetIdsMax).optional(),
+  "referenceVideoAssetIds": zod.array(zod.string()).max(createGenerationBodyTwoSettingsReferenceVideoAssetIdsMax).optional(),
+  "referenceAudioAssetIds": zod.array(zod.string()).max(createGenerationBodyTwoSettingsReferenceAudioAssetIdsMax).optional()
 }).optional()
 }),zod.object({
   "projectId": zod.string().optional(),
@@ -256,6 +299,14 @@ export const CreateGenerationBody = zod.union([zod.object({
 }).optional()
 })])
 
+export const createGenerationResponseSettingsOutputCompressionMin = 0;
+export const createGenerationResponseSettingsOutputCompressionMax = 100;
+
+export const createGenerationResponseSettingsDurationSecondsMin = 4;
+export const createGenerationResponseSettingsDurationSecondsMax = 30;
+
+
+
 export const CreateGenerationResponse = zod.object({
   "id": zod.string(),
   "ownerId": zod.string(),
@@ -265,9 +316,19 @@ export const CreateGenerationResponse = zod.object({
   "kind": zod.string(),
   "prompt": zod.string(),
   "settings": zod.object({
-  "quality": zod.enum(['standard', 'hd']).optional(),
+  "quality": zod.enum(['standard', 'hd', 'low', 'medium', 'high', 'auto']).optional(),
   "modelId": zod.string().optional(),
-  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "size": zod.string().optional(),
+  "background": zod.enum(['transparent', 'opaque', 'auto']).optional(),
+  "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
+  "outputCompression": zod.number().min(createGenerationResponseSettingsOutputCompressionMin).max(createGenerationResponseSettingsOutputCompressionMax).optional(),
+  "moderation": zod.enum(['low', 'auto']).optional(),
+  "durationSeconds": zod.number().min(createGenerationResponseSettingsDurationSecondsMin).max(createGenerationResponseSettingsDurationSecondsMax).optional(),
+  "resolution": zod.enum(['480p', '720p']).optional(),
+  "frameImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceVideoAssetIds": zod.array(zod.string()).optional(),
+  "referenceAudioAssetIds": zod.array(zod.string()).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
   "status": zod.enum(['queued', 'running', 'completed', 'failed']),
@@ -295,6 +356,42 @@ export const ListImageModelsResponse = zod.object({
 })
 
 
+export const listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMin = 4;
+export const listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMax = 30;
+
+
+
+
+export const ListVideoModelsResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "available": zod.boolean(),
+  "durationMin": zod.number(),
+  "durationMax": zod.number(),
+  "resolutions": zod.array(zod.enum(['480p', '720p'])),
+  "maxFrameImages": zod.number(),
+  "maxReferenceImages": zod.number(),
+  "maxReferenceVideos": zod.number(),
+  "maxReferenceAudios": zod.number(),
+  "creditOptions": zod.array(zod.object({
+  "resolution": zod.enum(['480p', '720p']),
+  "durationSeconds": zod.number().min(listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMin).max(listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMax),
+  "credits": zod.number().min(1)
+}))
+})),
+  "defaultModelId": zod.string()
+})
+
+
+export const getPersonalFeedResponseDataItemSettingsOutputCompressionMin = 0;
+export const getPersonalFeedResponseDataItemSettingsOutputCompressionMax = 100;
+
+export const getPersonalFeedResponseDataItemSettingsDurationSecondsMin = 4;
+export const getPersonalFeedResponseDataItemSettingsDurationSecondsMax = 30;
+
+
+
 export const GetPersonalFeedResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
@@ -305,9 +402,19 @@ export const GetPersonalFeedResponse = zod.object({
   "kind": zod.string(),
   "prompt": zod.string(),
   "settings": zod.object({
-  "quality": zod.enum(['standard', 'hd']).optional(),
+  "quality": zod.enum(['standard', 'hd', 'low', 'medium', 'high', 'auto']).optional(),
   "modelId": zod.string().optional(),
-  "durationSeconds": zod.union([zod.literal(5),zod.literal(10)]).optional(),
+  "size": zod.string().optional(),
+  "background": zod.enum(['transparent', 'opaque', 'auto']).optional(),
+  "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
+  "outputCompression": zod.number().min(getPersonalFeedResponseDataItemSettingsOutputCompressionMin).max(getPersonalFeedResponseDataItemSettingsOutputCompressionMax).optional(),
+  "moderation": zod.enum(['low', 'auto']).optional(),
+  "durationSeconds": zod.number().min(getPersonalFeedResponseDataItemSettingsDurationSecondsMin).max(getPersonalFeedResponseDataItemSettingsDurationSecondsMax).optional(),
+  "resolution": zod.enum(['480p', '720p']).optional(),
+  "frameImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceImageAssetIds": zod.array(zod.string()).optional(),
+  "referenceVideoAssetIds": zod.array(zod.string()).optional(),
+  "referenceAudioAssetIds": zod.array(zod.string()).optional(),
   "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']).optional()
 }),
   "status": zod.enum(['queued', 'running', 'completed', 'failed']),

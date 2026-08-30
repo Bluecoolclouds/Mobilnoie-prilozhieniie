@@ -3,11 +3,19 @@ import { ApinetError, type ApinetMediaResult } from "./apinet";
 export const DEFAULT_TOGETHER_BASE_URL = "https://api.together.ai";
 export const TOGETHER_SEEDANCE_MODEL_ID = "ByteDance/Seedance-2.5";
 
+export type TogetherVideoMedia = {
+  frameImages?: Array<{ inputImage: string; frame: "first" | "last" }>;
+  referenceImages?: string[];
+  referenceVideos?: string[];
+  referenceAudios?: string[];
+};
+
 type TogetherVideoRequest = {
   model: string;
   prompt: string;
-  durationSeconds: 5 | 10;
-  referenceUrl?: string;
+  durationSeconds: number;
+  resolution: "480p" | "720p";
+  media?: TogetherVideoMedia;
   idempotencyKey?: string;
   signal?: AbortSignal;
 };
@@ -148,20 +156,40 @@ export async function createTogetherVideoGeneration(
   if (input.model !== TOGETHER_SEEDANCE_MODEL_ID) {
     throw new ApinetError("Together AI video model is not supported", 404, "AI_PROVIDER_MODEL_UNAVAILABLE");
   }
+  if (!Number.isInteger(input.durationSeconds) || input.durationSeconds < 4 || input.durationSeconds > 30) {
+    throw new ApinetError("Together AI video duration is invalid", 400, "AI_PROVIDER_INVALID_RESPONSE");
+  }
+  const frameImages = input.media?.frameImages ?? [];
+  const referenceImages = input.media?.referenceImages ?? [];
+  const referenceVideos = input.media?.referenceVideos ?? [];
+  const referenceAudios = input.media?.referenceAudios ?? [];
+  if (frameImages.length > 2 || referenceImages.length > 30 || referenceVideos.length > 10 || referenceAudios.length > 10) {
+    throw new ApinetError("Together AI media limits were exceeded", 400, "AI_PROVIDER_INVALID_RESPONSE");
+  }
+  if (frameImages.length && (referenceImages.length || referenceVideos.length || referenceAudios.length)) {
+    throw new ApinetError("Together AI frame images cannot be combined with references", 400, "AI_PROVIDER_INVALID_RESPONSE");
+  }
+  const media = {
+    ...(frameImages.length ? {
+      frame_images: frameImages.map((item) => ({
+        input_image: item.inputImage,
+        frame: item.frame,
+      })),
+    } : {}),
+    ...(referenceImages.length ? { reference_images: referenceImages } : {}),
+    ...(referenceVideos.length ? {
+      reference_videos: referenceVideos.map((video) => ({ video })),
+    } : {}),
+    ...(referenceAudios.length ? { reference_audios: referenceAudios } : {}),
+  };
   const response = await togetherFetch("/v2/videos", {
     method: "POST",
     body: JSON.stringify({
       model: input.model,
       prompt: input.prompt,
-      resolution: "720p",
+      resolution: input.resolution,
       seconds: String(input.durationSeconds),
-      ...(input.referenceUrl
-        ? {
-            media: {
-              frame_images: [{ input_image: input.referenceUrl, frame: "first" }],
-            },
-          }
-        : {}),
+      ...(Object.keys(media).length ? { media } : {}),
     }),
     headers: input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : undefined,
     signal: input.signal ?? AbortSignal.timeout(120_000),

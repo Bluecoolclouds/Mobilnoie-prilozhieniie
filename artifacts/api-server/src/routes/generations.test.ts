@@ -86,7 +86,15 @@ async function requestGeneration() {
       },
       kind: "image",
       prompt: "Создай обложку для теста",
-      settings: { quality: "hd", modelId: "gpt-image-2" },
+      settings: {
+        quality: "high",
+        modelId: "gpt-image-2",
+        size: "1536x1024",
+        background: "opaque",
+        outputFormat: "webp",
+        outputCompression: 85,
+        moderation: "auto",
+      },
     }),
   });
 }
@@ -168,7 +176,16 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(bodies[0].id, bodies[1].id);
   assert.equal(bodies[0].projectId, bodies[1].projectId);
   assert.equal(bodies[0].creditsCost, "2");
-  assert.deepEqual(bodies[0].settings, { quality: "hd", modelId: "gpt-image-2" });
+  const expectedSettings = {
+    quality: "high",
+    modelId: "gpt-image-2",
+    size: "1536x1024",
+    background: "opaque",
+    outputFormat: "webp",
+    outputCompression: 85,
+    moderation: "auto",
+  };
+  assert.deepEqual(bodies[0].settings, expectedSettings);
 
   const storedProjects = await db
     .select()
@@ -199,7 +216,7 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(storedLedger[0].reason, "generation_reserved");
   assert.equal(storedLedger[0].referenceId, storedJobs[0].id);
   assert.equal(storedJobs[0].projectId, storedProjects[0].id);
-  assert.deepEqual(storedJobs[0].settings, { quality: "hd", modelId: "gpt-image-2" });
+  assert.deepEqual(storedJobs[0].settings, expectedSettings);
   assert.equal(storedUser.creditsBalance, 18);
 });
 
@@ -289,13 +306,14 @@ test("accepts Seedance 2.5 for text-to-video and image-to-video jobs", async () 
     body: JSON.stringify({
       kind: "video",
       prompt: "Сделай динамичный ролик с синхронным звуком",
-      settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+      settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
     }),
   });
   const textBody = await textResponse.json() as GenerationResponse;
   assert.equal(textResponse.status, 202);
   assert.deepEqual(textBody.settings, {
     durationSeconds: 5,
+    resolution: "720p",
     modelId: TOGETHER_SEEDANCE_MODEL_ID,
   });
 });
@@ -316,7 +334,7 @@ test("does not reserve credits when Seedance is disabled or Together is not conf
       body: JSON.stringify({
         kind: "video",
         prompt: "Отключённая модель не должна списывать кредиты",
-        settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+        settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
       }),
     });
     assert.equal(disabledResponse.status, 503);
@@ -337,7 +355,7 @@ test("does not reserve credits when Seedance is disabled or Together is not conf
       body: JSON.stringify({
         kind: "video",
         prompt: "Без ключа задача не должна попасть в очередь",
-        settings: { durationSeconds: 5, modelId: TOGETHER_SEEDANCE_MODEL_ID },
+        settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
       }),
     });
     assert.equal(missingKeyResponse.status, 503);
@@ -489,7 +507,13 @@ test("creates, polls, parses, and downloads a Together Seedance video", async ()
     model: TOGETHER_SEEDANCE_MODEL_ID,
     prompt: "Animate the reference image",
     durationSeconds: 10,
-    referenceUrl: "https://storage.googleapis.com/reference.png",
+    resolution: "720p",
+    media: {
+      frameImages: [{
+        inputImage: "https://storage.googleapis.com/reference.png",
+        frame: "first",
+      }],
+    },
     idempotencyKey: "together-idempotency",
   });
   assert.deepEqual(created, {

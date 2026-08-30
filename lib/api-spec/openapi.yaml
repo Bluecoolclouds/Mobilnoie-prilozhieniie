@@ -129,6 +129,13 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Supported image generation models, content: { application/json: { schema: { $ref: "#/components/schemas/ImageModelsResponse" } } } }
+  /video-models:
+    get:
+      operationId: listVideoModels
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Supported video generation models and internal credit costs, content: { application/json: { schema: { $ref: "#/components/schemas/VideoModelsResponse" } } } }
   /feed:
     get:
       operationId: getPersonalFeed
@@ -435,15 +442,25 @@ components:
       required: [quality]
       additionalProperties: false
       properties:
-        quality: { type: string, enum: [standard, hd] }
+        quality: { type: string, enum: [standard, hd, low, medium, high, auto] }
         modelId: { type: string, minLength: 1, maxLength: 160 }
+        size: { type: string, pattern: "^(auto|[0-9]+x[0-9]+)$" }
+        background: { type: string, enum: [transparent, opaque, auto] }
+        outputFormat: { type: string, enum: [png, jpeg, webp] }
+        outputCompression: { type: number, minimum: 0, maximum: 100 }
+        moderation: { type: string, enum: [low, auto] }
     VideoGenerationSettings:
       type: object
       required: [durationSeconds]
       additionalProperties: false
       properties:
         modelId: { type: string, minLength: 1, maxLength: 160 }
-        durationSeconds: { type: integer, enum: [5, 10] }
+        durationSeconds: { type: number, minimum: 4, maximum: 30 }
+        resolution: { type: string, enum: [480p, 720p] }
+        frameImageAssetIds: { type: array, maxItems: 2, items: { type: string } }
+        referenceImageAssetIds: { type: array, maxItems: 30, items: { type: string } }
+        referenceVideoAssetIds: { type: array, maxItems: 10, items: { type: string } }
+        referenceAudioAssetIds: { type: array, maxItems: 10, items: { type: string } }
     MusicGenerationSettings:
       type: object
       required: [genre]
@@ -454,9 +471,19 @@ components:
       type: object
       additionalProperties: false
       properties:
-        quality: { type: string, enum: [standard, hd] }
+        quality: { type: string, enum: [standard, hd, low, medium, high, auto] }
         modelId: { type: string }
-        durationSeconds: { type: integer, enum: [5, 10] }
+        size: { type: string }
+        background: { type: string, enum: [transparent, opaque, auto] }
+        outputFormat: { type: string, enum: [png, jpeg, webp] }
+        outputCompression: { type: number, minimum: 0, maximum: 100 }
+        moderation: { type: string, enum: [low, auto] }
+        durationSeconds: { type: number, minimum: 4, maximum: 30 }
+        resolution: { type: string, enum: [480p, 720p] }
+        frameImageAssetIds: { type: array, items: { type: string } }
+        referenceImageAssetIds: { type: array, items: { type: string } }
+        referenceVideoAssetIds: { type: array, items: { type: string } }
+        referenceAudioAssetIds: { type: array, items: { type: string } }
         genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
     ImageModel:
       type: object
@@ -471,6 +498,34 @@ components:
       required: [data, defaultModelId]
       properties:
         data: { type: array, items: { $ref: "#/components/schemas/ImageModel" } }
+        defaultModelId: { type: string }
+    VideoCreditOption:
+      type: object
+      required: [resolution, durationSeconds, credits]
+      properties:
+        resolution: { type: string, enum: [480p, 720p] }
+        durationSeconds: { type: number, minimum: 4, maximum: 30 }
+        credits: { type: number, minimum: 1 }
+    VideoModel:
+      type: object
+      required: [id, name, available, durationMin, durationMax, resolutions, maxFrameImages, maxReferenceImages, maxReferenceVideos, maxReferenceAudios, creditOptions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        available: { type: boolean }
+        durationMin: { type: number }
+        durationMax: { type: number }
+        resolutions: { type: array, items: { type: string, enum: [480p, 720p] } }
+        maxFrameImages: { type: number }
+        maxReferenceImages: { type: number }
+        maxReferenceVideos: { type: number }
+        maxReferenceAudios: { type: number }
+        creditOptions: { type: array, items: { $ref: "#/components/schemas/VideoCreditOption" } }
+    VideoModelsResponse:
+      type: object
+      required: [data, defaultModelId]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/VideoModel" } }
         defaultModelId: { type: string }
     GenerationJob:
       type: object

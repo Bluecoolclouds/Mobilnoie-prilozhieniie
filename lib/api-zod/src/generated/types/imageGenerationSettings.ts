@@ -5,6 +5,9 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
+import type { ImageGenerationSettingsBackground } from './imageGenerationSettingsBackground';
+import type { ImageGenerationSettingsModeration } from './imageGenerationSettingsModeration';
+import type { ImageGenerationSettingsOutputFormat } from './imageGenerationSettingsOutputFormat';
 import type { ImageGenerationSettingsQuality } from './imageGenerationSettingsQuality';
 
 export interface ImageGenerationSettings {
@@ -14,4 +17,14 @@ export interface ImageGenerationSettings {
      * @maxLength 160
      */
   modelId?: string;
+  /** @pattern ^(auto|[0-9]+x[0-9]+)$ */
+  size?: string;
+  background?: ImageGenerationSettingsBackground;
+  outputFormat?: ImageGenerationSettingsOutputFormat;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  outputCompression?: number;
+  moderation?: ImageGenerationSettingsModeration;
 }

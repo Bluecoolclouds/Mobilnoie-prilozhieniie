@@ -4,9 +4,19 @@ import { projects } from "./projects";
 import { mediaAssets } from "./media";
 
 export type GenerationSettings = {
-  quality?: "standard" | "hd";
+  quality?: "standard" | "hd" | "low" | "medium" | "high" | "auto";
   modelId?: string;
-  durationSeconds?: 5 | 10;
+  size?: string;
+  background?: "transparent" | "opaque" | "auto";
+  outputFormat?: "png" | "jpeg" | "webp";
+  outputCompression?: number;
+  moderation?: "low" | "auto";
+  durationSeconds?: number;
+  resolution?: "480p" | "720p";
+  frameImageAssetIds?: string[];
+  referenceImageAssetIds?: string[];
+  referenceVideoAssetIds?: string[];
+  referenceAudioAssetIds?: string[];
   genre?: "cinematic-pop" | "electronic" | "lo-fi";
 };
 

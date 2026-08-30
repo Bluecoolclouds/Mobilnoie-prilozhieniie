@@ -104,6 +104,36 @@ export type ImageGenerationSettingsQuality = typeof ImageGenerationSettingsQuali
 export const ImageGenerationSettingsQuality = {
   standard: 'standard',
   hd: 'hd',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  auto: 'auto',
+} as const;
+
+export type ImageGenerationSettingsBackground = typeof ImageGenerationSettingsBackground[keyof typeof ImageGenerationSettingsBackground];
+
+
+export const ImageGenerationSettingsBackground = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+  auto: 'auto',
+} as const;
+
+export type ImageGenerationSettingsOutputFormat = typeof ImageGenerationSettingsOutputFormat[keyof typeof ImageGenerationSettingsOutputFormat];
+
+
+export const ImageGenerationSettingsOutputFormat = {
+  png: 'png',
+  jpeg: 'jpeg',
+  webp: 'webp',
+} as const;
+
+export type ImageGenerationSettingsModeration = typeof ImageGenerationSettingsModeration[keyof typeof ImageGenerationSettingsModeration];
+
+
+export const ImageGenerationSettingsModeration = {
+  low: 'low',
+  auto: 'auto',
 } as const;
 
 export interface ImageGenerationSettings {
@@ -113,6 +143,16 @@ export interface ImageGenerationSettings {
      * @maxLength 160
      */
   modelId?: string;
+  /** @pattern ^(auto|[0-9]+x[0-9]+)$ */
+  size?: string;
+  background?: ImageGenerationSettingsBackground;
+  outputFormat?: ImageGenerationSettingsOutputFormat;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  outputCompression?: number;
+  moderation?: ImageGenerationSettingsModeration;
 }
 
 export interface CreateImageGenerationRequest {
@@ -135,12 +175,12 @@ export const CreateVideoGenerationRequestKind = {
   video: 'video',
 } as const;
 
-export type VideoGenerationSettingsDurationSeconds = typeof VideoGenerationSettingsDurationSeconds[keyof typeof VideoGenerationSettingsDurationSeconds];
+export type VideoGenerationSettingsResolution = typeof VideoGenerationSettingsResolution[keyof typeof VideoGenerationSettingsResolution];
 
 
-export const VideoGenerationSettingsDurationSeconds = {
-  NUMBER_5: 5,
-  NUMBER_10: 10,
+export const VideoGenerationSettingsResolution = {
+  '480p': '480p',
+  '720p': '720p',
 } as const;
 
 export interface VideoGenerationSettings {
@@ -149,7 +189,20 @@ export interface VideoGenerationSettings {
      * @maxLength 160
      */
   modelId?: string;
-  durationSeconds: VideoGenerationSettingsDurationSeconds;
+  /**
+     * @minimum 4
+     * @maximum 30
+     */
+  durationSeconds: number;
+  resolution?: VideoGenerationSettingsResolution;
+  /** @maxItems 2 */
+  frameImageAssetIds?: string[];
+  /** @maxItems 30 */
+  referenceImageAssetIds?: string[];
+  /** @maxItems 10 */
+  referenceVideoAssetIds?: string[];
+  /** @maxItems 10 */
+  referenceAudioAssetIds?: string[];
 }
 
 export interface CreateVideoGenerationRequest {
@@ -206,14 +259,44 @@ export type GenerationSettingsQuality = typeof GenerationSettingsQuality[keyof t
 export const GenerationSettingsQuality = {
   standard: 'standard',
   hd: 'hd',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  auto: 'auto',
 } as const;
 
-export type GenerationSettingsDurationSeconds = typeof GenerationSettingsDurationSeconds[keyof typeof GenerationSettingsDurationSeconds];
+export type GenerationSettingsBackground = typeof GenerationSettingsBackground[keyof typeof GenerationSettingsBackground];
 
 
-export const GenerationSettingsDurationSeconds = {
-  NUMBER_5: 5,
-  NUMBER_10: 10,
+export const GenerationSettingsBackground = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+  auto: 'auto',
+} as const;
+
+export type GenerationSettingsOutputFormat = typeof GenerationSettingsOutputFormat[keyof typeof GenerationSettingsOutputFormat];
+
+
+export const GenerationSettingsOutputFormat = {
+  png: 'png',
+  jpeg: 'jpeg',
+  webp: 'webp',
+} as const;
+
+export type GenerationSettingsModeration = typeof GenerationSettingsModeration[keyof typeof GenerationSettingsModeration];
+
+
+export const GenerationSettingsModeration = {
+  low: 'low',
+  auto: 'auto',
+} as const;
+
+export type GenerationSettingsResolution = typeof GenerationSettingsResolution[keyof typeof GenerationSettingsResolution];
+
+
+export const GenerationSettingsResolution = {
+  '480p': '480p',
+  '720p': '720p',
 } as const;
 
 export type GenerationSettingsGenre = typeof GenerationSettingsGenre[keyof typeof GenerationSettingsGenre];
@@ -228,7 +311,25 @@ export const GenerationSettingsGenre = {
 export interface GenerationSettings {
   quality?: GenerationSettingsQuality;
   modelId?: string;
-  durationSeconds?: GenerationSettingsDurationSeconds;
+  size?: string;
+  background?: GenerationSettingsBackground;
+  outputFormat?: GenerationSettingsOutputFormat;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  outputCompression?: number;
+  moderation?: GenerationSettingsModeration;
+  /**
+     * @minimum 4
+     * @maximum 30
+     */
+  durationSeconds?: number;
+  resolution?: GenerationSettingsResolution;
+  frameImageAssetIds?: string[];
+  referenceImageAssetIds?: string[];
+  referenceVideoAssetIds?: string[];
+  referenceAudioAssetIds?: string[];
   genre?: GenerationSettingsGenre;
 }
 
@@ -250,6 +351,52 @@ export interface ImageModel {
 
 export interface ImageModelsResponse {
   data: ImageModel[];
+  defaultModelId: string;
+}
+
+export type VideoCreditOptionResolution = typeof VideoCreditOptionResolution[keyof typeof VideoCreditOptionResolution];
+
+
+export const VideoCreditOptionResolution = {
+  '480p': '480p',
+  '720p': '720p',
+} as const;
+
+export interface VideoCreditOption {
+  resolution: VideoCreditOptionResolution;
+  /**
+     * @minimum 4
+     * @maximum 30
+     */
+  durationSeconds: number;
+  /** @minimum 1 */
+  credits: number;
+}
+
+export type VideoModelResolutionsItem = typeof VideoModelResolutionsItem[keyof typeof VideoModelResolutionsItem];
+
+
+export const VideoModelResolutionsItem = {
+  '480p': '480p',
+  '720p': '720p',
+} as const;
+
+export interface VideoModel {
+  id: string;
+  name: string;
+  available: boolean;
+  durationMin: number;
+  durationMax: number;
+  resolutions: VideoModelResolutionsItem[];
+  maxFrameImages: number;
+  maxReferenceImages: number;
+  maxReferenceVideos: number;
+  maxReferenceAudios: number;
+  creditOptions: VideoCreditOption[];
+}
+
+export interface VideoModelsResponse {
+  data: VideoModel[];
   defaultModelId: string;
 }
 

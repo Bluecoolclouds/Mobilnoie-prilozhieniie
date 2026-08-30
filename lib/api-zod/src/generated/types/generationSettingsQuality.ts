@@ -12,4 +12,8 @@ export type GenerationSettingsQuality = typeof GenerationSettingsQuality[keyof t
 export const GenerationSettingsQuality = {
   standard: 'standard',
   hd: 'hd',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  auto: 'auto',
 } as const;

@@ -5,7 +5,7 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
-import type { VideoGenerationSettingsDurationSeconds } from './videoGenerationSettingsDurationSeconds';
+import type { VideoGenerationSettingsResolution } from './videoGenerationSettingsResolution';
 
 export interface VideoGenerationSettings {
   /**
@@ -13,5 +13,18 @@ export interface VideoGenerationSettings {
      * @maxLength 160
      */
   modelId?: string;
-  durationSeconds: VideoGenerationSettingsDurationSeconds;
+  /**
+     * @minimum 4
+     * @maximum 30
+     */
+  durationSeconds: number;
+  resolution?: VideoGenerationSettingsResolution;
+  /** @maxItems 2 */
+  frameImageAssetIds?: string[];
+  /** @maxItems 30 */
+  referenceImageAssetIds?: string[];
+  /** @maxItems 10 */
+  referenceVideoAssetIds?: string[];
+  /** @maxItems 10 */
+  referenceAudioAssetIds?: string[];
 }

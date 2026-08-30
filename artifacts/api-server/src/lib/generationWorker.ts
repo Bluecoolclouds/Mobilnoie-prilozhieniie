@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { aiModels, creditLedger, db, generationJobs, mediaAssets, users } from "@workspace/db";
 import {
   ApinetError,
@@ -346,10 +346,41 @@ export class GenerationWorker {
     }
 
     let referenceUrl: string | undefined;
-    if (job.sourceAssetId) {
-      if (job.kind !== "video") {
-        throw new ApinetError("Image references are not supported by the configured provider", 400, "AI_PROVIDER_INVALID_RESPONSE");
+    let togetherMedia: import("./together").TogetherVideoMedia | undefined;
+    if (job.kind === "video" && isTogetherVideoModel(modelId)) {
+      const frameIds = [
+        ...(job.sourceAssetId ? [job.sourceAssetId] : []),
+        ...(settings.frameImageAssetIds ?? []),
+      ];
+      const imageIds = settings.referenceImageAssetIds ?? [];
+      const videoIds = settings.referenceVideoAssetIds ?? [];
+      const audioIds = settings.referenceAudioAssetIds ?? [];
+      const ids = [...frameIds, ...imageIds, ...videoIds, ...audioIds];
+      const sources = ids.length
+        ? await db.select().from(mediaAssets).where(and(
+            inArray(mediaAssets.id, ids),
+            eq(mediaAssets.ownerId, job.ownerId),
+            eq(mediaAssets.status, "ready"),
+          ))
+        : [];
+      const byId = new Map(sources.map((source) => [source.id, source]));
+      if (byId.size !== ids.length) {
+        throw new ApinetError("Source media is not available", 400, "AI_PROVIDER_INVALID_RESPONSE");
       }
+      const readUrls = new Map<string, string>();
+      for (const id of ids) readUrls.set(id, await createReadUrl(byId.get(id)!.objectPath));
+      togetherMedia = {
+        ...(frameIds.length ? {
+          frameImages: frameIds.map((id, index) => ({
+            inputImage: readUrls.get(id)!,
+            frame: index === 0 ? "first" as const : "last" as const,
+          })),
+        } : {}),
+        ...(imageIds.length ? { referenceImages: imageIds.map((id) => readUrls.get(id)!) } : {}),
+        ...(videoIds.length ? { referenceVideos: videoIds.map((id) => readUrls.get(id)!) } : {}),
+        ...(audioIds.length ? { referenceAudios: audioIds.map((id) => readUrls.get(id)!) } : {}),
+      };
+    } else if (job.sourceAssetId) {
       const [source] = await db.select().from(mediaAssets)
         .where(and(
           eq(mediaAssets.id, job.sourceAssetId),
@@ -359,7 +390,7 @@ export class GenerationWorker {
         .limit(1);
       if (!source) throw new ApinetError("Source media is not available", 400, "AI_PROVIDER_INVALID_RESPONSE");
       if (!source.contentType.startsWith("image/")) {
-        throw new ApinetError("Video references must be images", 400, "AI_PROVIDER_INVALID_RESPONSE");
+        throw new ApinetError("Generation references must be images", 400, "AI_PROVIDER_INVALID_RESPONSE");
       }
       referenceUrl = await createReadUrl(source.objectPath);
     }
@@ -377,7 +408,8 @@ export class GenerationWorker {
             model: modelId,
             prompt: job.prompt,
             durationSeconds: settings.durationSeconds ?? 5,
-            referenceUrl,
+            resolution: settings.resolution ?? "720p",
+            media: togetherMedia,
             idempotencyKey: job.id,
             signal,
           })
@@ -386,7 +418,14 @@ export class GenerationWorker {
             model: modelId,
             prompt: job.prompt,
             quality: settings.quality,
-            durationSeconds: settings.durationSeconds,
+             size: settings.size,
+             background: settings.background,
+             outputFormat: settings.outputFormat,
+             outputCompression: settings.outputCompression,
+             moderation: settings.moderation,
+            durationSeconds: job.kind === "video"
+              ? settings.durationSeconds === 10 ? 10 : 5
+              : undefined,
             referenceUrl,
             idempotencyKey: job.id,
             signal,

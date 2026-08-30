@@ -27,7 +27,12 @@ export type ApinetMediaRequest = {
   kind: "image" | "video";
   model: string;
   prompt: string;
-  quality?: "standard" | "hd";
+  quality?: "standard" | "hd" | "low" | "medium" | "high" | "auto";
+  size?: string;
+  background?: "transparent" | "opaque" | "auto";
+  outputFormat?: "png" | "jpeg" | "webp";
+  outputCompression?: number;
+  moderation?: "low" | "auto";
   durationSeconds?: 5 | 10;
   referenceUrl?: string;
   idempotencyKey?: string;
@@ -355,6 +360,12 @@ export async function createApinetMediaGeneration(input: ApinetMediaRequest): Pr
       prompt: input.prompt,
       quality: input.quality ?? "standard",
       response_format: "b64_json",
+      ...(input.size ? { size: input.size } : {}),
+      ...(input.background ? { background: input.background } : {}),
+      ...(input.outputFormat ? { output_format: input.outputFormat } : {}),
+      ...(input.outputCompression !== undefined ? { output_compression: input.outputCompression } : {}),
+      ...(input.moderation ? { moderation: input.moderation } : {}),
+      ...(input.referenceUrl ? { image_url: input.referenceUrl } : {}),
     }
     : {
       model: input.model,

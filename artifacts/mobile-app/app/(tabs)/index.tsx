@@ -22,6 +22,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useClerk, useUser } from '@clerk/expo';
@@ -58,7 +59,11 @@ import {
   useGetPersonalFeed,
   useListAssets,
   useListGenerations,
-  useListImageModels,
+    getListVideoModelsQueryKey,
+  useListVideoModels,
+  type VideoModel,
+  type VideoCreditOption,
+useListImageModels,
   useListProjects,
   useSendAiChat,
 } from '@workspace/api-client-react';
@@ -67,8 +72,13 @@ type AppScreen = 'feed' | 'chat' | 'history' | 'studio' | 'profile' | 'campaign'
 type CreationMode = 'Фото' | 'Видео' | 'Музыка';
 type Theme = typeof colors.light;
 type GenerationSettings = {
-  quality?: 'standard' | 'hd';
+  quality?: 'standard' | 'hd' | 'low' | 'medium' | 'high' | 'auto';
   modelId?: string;
+  size?: string;
+  background?: 'transparent' | 'opaque' | 'auto';
+  outputFormat?: 'png' | 'jpeg' | 'webp';
+  outputCompression?: number;
+  moderation?: 'low' | 'auto';
   durationSeconds?: 5 | 10;
   genre?: 'cinematic-pop' | 'electronic' | 'lo-fi';
 };
@@ -90,6 +100,7 @@ type SourceReference = {
   asset: Asset;
   previewUri: string;
 };
+type AppReferenceAsset = { asset: Asset; previewUri: string; type: 'image' | 'video' | 'audio' };
 type AppCapabilities = {
   generationAvailable: boolean;
   chatAvailable: boolean;
@@ -148,6 +159,8 @@ function inferReferenceContentType(uri: string) {
   if (extension === 'png') return 'image/png';
   if (extension === 'webp') return 'image/webp';
   if (extension === 'mp4') return 'video/mp4';
+  if (extension === 'mp3') return 'audio/mpeg';
+  if (extension === 'wav') return 'audio/wav';
   return null;
 }
 
@@ -187,8 +200,10 @@ const CHAT_NAV_RESERVED_BOTTOM = BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BOTTOM_OFFSET + 
 const PRICING_CARD_WIDTH = 240;
 const creatorOptionsByMode: Record<CreationMode, CreatorOption[]> = {
   Фото: [
-    { label: 'Стандарт', settings: { quality: 'standard' } },
-    { label: 'HD', settings: { quality: 'hd' } },
+    { label: 'Авто', settings: { quality: 'auto' } },
+    { label: 'Низкое', settings: { quality: 'low' } },
+    { label: 'Среднее', settings: { quality: 'medium' } },
+    { label: 'Высокое', settings: { quality: 'high' } },
   ],
   Видео: [
     { label: '5 сек', settings: { durationSeconds: 5 } },
@@ -396,6 +411,358 @@ function SectionTitle({
   );
 }
 
+
+function CreatorImageSettings({
+  theme,
+  generationAvailable,
+  imageSize,
+  imageBackground,
+  imageOutputFormat,
+  imageOutputCompression,
+  imageModeration,
+  onImageSizeChange,
+  onImageBackgroundChange,
+  onImageOutputFormatChange,
+  onImageOutputCompressionChange,
+  onImageModerationChange,
+}: {
+  theme: Theme;
+  generationAvailable: boolean;
+  imageSize: string;
+  imageBackground: 'auto' | 'opaque' | 'transparent';
+  imageOutputFormat: 'png' | 'jpeg' | 'webp';
+  imageOutputCompression: number;
+  imageModeration: 'auto' | 'low';
+  onImageSizeChange: (v: string) => void;
+  onImageBackgroundChange: (v: 'auto' | 'opaque' | 'transparent') => void;
+  onImageOutputFormatChange: (v: 'png' | 'jpeg' | 'webp') => void;
+  onImageOutputCompressionChange: (v: number) => void;
+  onImageModerationChange: (v: 'auto' | 'low') => void;
+}) {
+  const [customSize, setCustomSize] = useState(() => {
+    return ['auto', '1024x1024', '1536x1024', '1024x1536'].includes(imageSize) ? '' : imageSize;
+  });
+
+  const [compressionText, setCompressionText] = useState(imageOutputCompression.toString());
+
+  // sync compression state when prop changes
+  useEffect(() => {
+    setCompressionText(imageOutputCompression.toString());
+  }, [imageOutputCompression]);
+
+  const validateSize = (text: string) => {
+    if (text === 'auto') return true;
+    const match = text.match(/^(\d+)x(\d+)$/);
+    if (!match) return false;
+    const w = parseInt(match[1], 10);
+    const h = parseInt(match[2], 10);
+    if (w % 16 !== 0 || h % 16 !== 0) return false;
+    if (w > 3840 || h > 2160) return false;
+    const aspect = w / h;
+    if (aspect < 1/3 || aspect > 3) return false;
+    return true;
+  };
+
+  const handleCustomSizeBlur = () => {
+    if (validateSize(customSize)) {
+      onImageSizeChange(customSize);
+    } else {
+      setCustomSize(''); // reset invalid
+    }
+  };
+
+  const handleBackgroundChange = (bg: 'auto' | 'opaque' | 'transparent') => {
+    onImageBackgroundChange(bg);
+    if (bg === 'transparent' && imageOutputFormat === 'jpeg') {
+      onImageOutputFormatChange('png');
+    }
+  };
+
+  const handleFormatChange = (fmt: 'png' | 'jpeg' | 'webp') => {
+    onImageOutputFormatChange(fmt);
+    if (fmt === 'jpeg' && imageBackground === 'transparent') {
+      onImageBackgroundChange('opaque');
+    }
+  };
+
+  const isCustomSizeActive = !['auto', '1024x1024', '1536x1024', '1024x1536'].includes(imageSize);
+
+  return (
+    <View style={styles.videoSettings}>
+      <SectionTitle theme={theme} title="Разрешение" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.durationScroll}>
+        {['auto', '1024x1024', '1536x1024', '1024x1536'].map((sz) => (
+          <Pressable
+            key={sz}
+            disabled={!generationAvailable}
+            onPress={() => { onImageSizeChange(sz); setCustomSize(''); }}
+            style={[styles.durationChip, { backgroundColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.card, borderColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+          >
+            <Text style={[styles.optionText, { color: sz === imageSize && !isCustomSizeActive ? theme.primaryForeground : theme.mutedForeground }]}>{sz === 'auto' ? 'Авто' : sz}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <View style={{ marginTop: 12 }}>
+        <TextInput
+          testID="custom-image-size"
+          accessibilityLabel="Свое разрешение, например 1024x1024"
+          placeholder="Свой размер (WxH, кратно 16)"
+          placeholderTextColor={theme.mutedForeground}
+          value={customSize}
+          onChangeText={setCustomSize}
+          onBlur={handleCustomSizeBlur}
+          onSubmitEditing={handleCustomSizeBlur}
+          editable={generationAvailable}
+          style={[styles.projectInput, {
+            backgroundColor: isCustomSizeActive ? theme.secondaryForeground : theme.card,
+            borderColor: isCustomSizeActive ? theme.secondaryForeground : theme.border,
+            color: isCustomSizeActive ? theme.primaryForeground : theme.foreground
+          }]}
+        />
+        <Text style={[styles.cardDetail, { color: theme.mutedForeground, marginTop: 4 }]}>До 3840x2160, соотношение 1:3 к 3:1</Text>
+      </View>
+
+      <SectionTitle theme={theme} title="Фон" />
+      <View style={styles.optionRow}>
+        {(['auto', 'opaque', 'transparent'] as const).map((bg) => {
+          const isSelected = bg === imageBackground;
+          return (
+            <Pressable
+              key={bg}
+              disabled={!generationAvailable}
+              onPress={() => handleBackgroundChange(bg)}
+              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+            >
+              <Text style={[styles.optionText, { color: isSelected ? theme.primaryForeground : theme.mutedForeground }]}>
+                {bg === 'auto' ? 'Авто' : bg === 'opaque' ? 'Сплошной' : 'Прозрачный'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <SectionTitle theme={theme} title="Формат вывода" />
+      <View style={styles.optionRow}>
+        {(['png', 'jpeg', 'webp'] as const).map((fmt) => {
+          const isSelected = fmt === imageOutputFormat;
+          const isDisabled = !generationAvailable || (fmt === 'jpeg' && imageBackground === 'transparent');
+          return (
+            <Pressable
+              key={fmt}
+              disabled={isDisabled}
+              onPress={() => handleFormatChange(fmt)}
+              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: isDisabled ? 0.55 : 1 }]}
+            >
+              <Text style={[styles.optionText, { color: isSelected ? theme.primaryForeground : theme.mutedForeground }]}>{fmt.toUpperCase()}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {(imageOutputFormat === 'jpeg' || imageOutputFormat === 'webp') && (
+        <>
+          <SectionTitle theme={theme} title="Сжатие" caption="От 0 до 100" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <TextInput
+              testID="image-compression"
+              accessibilityLabel="Степень сжатия"
+              keyboardType="number-pad"
+              value={compressionText}
+              onChangeText={setCompressionText}
+              onBlur={() => {
+                const num = parseInt(compressionText, 10);
+                if (!isNaN(num) && num >= 0 && num <= 100) {
+                  onImageOutputCompressionChange(num);
+                  setCompressionText(num.toString());
+                } else {
+                  setCompressionText(imageOutputCompression.toString());
+                }
+              }}
+              onSubmitEditing={() => {
+                const num = parseInt(compressionText, 10);
+                if (!isNaN(num) && num >= 0 && num <= 100) {
+                  onImageOutputCompressionChange(num);
+                  setCompressionText(num.toString());
+                } else {
+                  setCompressionText(imageOutputCompression.toString());
+                }
+              }}
+              editable={generationAvailable}
+              style={[styles.projectInput, { width: 80, backgroundColor: theme.card, borderColor: theme.border, color: theme.foreground }]}
+            />
+            <Text style={{ color: theme.mutedForeground }}>{imageOutputFormat.toUpperCase()} (0-100)</Text>
+          </View>
+        </>
+      )}
+
+      <SectionTitle theme={theme} title="Модерация" />
+      <View style={styles.optionRow}>
+        {(['auto', 'low'] as const).map((mod) => {
+          const isSelected = mod === imageModeration;
+          return (
+            <Pressable
+              key={mod}
+              disabled={!generationAvailable}
+              onPress={() => onImageModerationChange(mod)}
+              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+            >
+              <Text style={[styles.optionText, { color: isSelected ? theme.primaryForeground : theme.mutedForeground }]}>{mod === 'auto' ? 'Авто' : 'Низкая'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function CreatorVideoSettings({
+  theme,
+  videoModels,
+  selectedVideoModelId,
+  videoDuration,
+  videoResolution,
+  videoFrames,
+  videoReferences,
+  generationAvailable,
+  onModelChange,
+  onDurationChange,
+  onResolutionChange,
+  onPickVideoAsset,
+  onRemoveFrame,
+  onRemoveReference,
+  sourceReference,
+  onRemoveSourceReference,
+}: {
+  theme: Theme;
+  videoModels: VideoModel[];
+  selectedVideoModelId: string;
+  videoDuration: number;
+  videoResolution: '480p' | '720p';
+  videoFrames: AppReferenceAsset[];
+  videoReferences: AppReferenceAsset[];
+  generationAvailable: boolean;
+  onModelChange: (id: string) => void;
+  onDurationChange: (d: number) => void;
+  onResolutionChange: (r: '480p' | '720p') => void;
+  onPickVideoAsset: (t: 'frame' | 'reference') => void;
+  onRemoveFrame: (idx: number) => void;
+  onRemoveReference: (idx: number) => void;
+  sourceReference: SourceReference | null;
+  onRemoveSourceReference: () => void;
+}) {
+  const selectedModel = videoModels.find(m => m.id === selectedVideoModelId);
+  const creditOption = selectedModel?.creditOptions.find(o => o.durationSeconds === videoDuration && o.resolution === videoResolution);
+  const exactCost = creditOption ? creditOption.credits : 3;
+
+  const validDurations = selectedModel ? Array.from({length: selectedModel.durationMax - selectedModel.durationMin + 1}, (_, i) => selectedModel.durationMin + i) : [4,5,6,7,8,9,10];
+  const validResolutions = selectedModel ? selectedModel.resolutions : ['480p', '720p'];
+
+  return (
+    <View style={styles.videoSettings}>
+      <SectionTitle theme={theme} title="Модель" caption={selectedModel?.available === false ? 'Временно недоступна' : undefined} />
+      <View style={styles.modelList}>
+        {videoModels.map((model) => {
+          const selected = model.id === selectedVideoModelId;
+          return (
+            <Pressable
+              key={model.id}
+              disabled={!generationAvailable || !model.available}
+              onPress={() => onModelChange(model.id)}
+              style={[styles.modelCard, { backgroundColor: theme.card, borderColor: selected ? theme.secondaryForeground : theme.border, opacity: (generationAvailable && model.available) ? 1 : 0.55 }]}
+            >
+              <View style={styles.modelHeader}>
+                <Text style={[styles.modelName, { color: theme.foreground }]}>{model.name}</Text>
+                {selected ? <Feather name="check-circle" size={14} color={theme.secondaryForeground} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <SectionTitle theme={theme} title="Разрешение" />
+      <View style={styles.optionRow}>
+        {validResolutions.map((res) => (
+          <Pressable
+            key={res}
+            disabled={!generationAvailable}
+            onPress={() => onResolutionChange(res as '480p' | '720p')}
+            style={[styles.option, { backgroundColor: res === videoResolution ? theme.secondaryForeground : theme.card, borderColor: res === videoResolution ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+          >
+            <Text style={[styles.optionText, { color: res === videoResolution ? theme.primaryForeground : theme.mutedForeground }]}>{res}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionTitle theme={theme} title="Длительность (сек)" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.durationScroll}>
+        {validDurations.map((dur) => (
+          <Pressable
+            key={dur}
+            disabled={!generationAvailable}
+            onPress={() => onDurationChange(dur)}
+            style={[styles.durationChip, { backgroundColor: dur === videoDuration ? theme.secondaryForeground : theme.card, borderColor: dur === videoDuration ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+          >
+            <Text style={[styles.optionText, { color: dur === videoDuration ? theme.primaryForeground : theme.mutedForeground }]}>{dur}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <SectionTitle theme={theme} title="Исходники" caption="Начальный кадр или референсы движения" />
+      <View style={[styles.referenceContainer, { borderColor: theme.border }]}>
+        {sourceReference ? (
+          <View style={[styles.advancedReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {sourceReference.asset.contentType.startsWith('image/') ? (
+              <Image source={{ uri: sourceReference.previewUri }} style={styles.advancedReferenceImage} resizeMode="cover" />
+            ) : sourceReference.asset.contentType.startsWith('video/') ? (
+              <Feather name="video" size={24} color={theme.mutedForeground} style={{ margin: 12 }} />
+            ) : (
+              <Feather name="music" size={24} color={theme.mutedForeground} style={{ margin: 12 }} />
+            )}
+            <Pressable onPress={onRemoveSourceReference} style={[styles.removeRefButton, { backgroundColor: theme.background }]}><Feather name="x" size={12} color={theme.foreground} /></Pressable>
+            <Text style={[styles.refLabel, { color: theme.foreground }]}>Из чата</Text>
+          </View>
+        ) : null}
+
+        {videoFrames.map((f, i) => (
+          <View key={f.asset.id} style={[styles.advancedReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Image source={{ uri: f.previewUri }} style={styles.advancedReferenceImage} resizeMode="cover" />
+            <Pressable onPress={() => onRemoveFrame(i)} style={[styles.removeRefButton, { backgroundColor: theme.background }]}><Feather name="x" size={12} color={theme.foreground} /></Pressable>
+            <Text style={[styles.refLabel, { color: theme.foreground }]}>Кадр</Text>
+          </View>
+        ))}
+        {videoReferences.map((r, i) => (
+          <View key={r.asset.id} style={[styles.advancedReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {r.type === 'image' ? <Image source={{ uri: r.previewUri }} style={styles.advancedReferenceImage} resizeMode="cover" /> :
+             r.type === 'video' ? <Feather name="video" size={24} color={theme.mutedForeground} style={{ margin: 12 }} /> :
+             <Feather name="music" size={24} color={theme.mutedForeground} style={{ margin: 12 }} />}
+            <Pressable onPress={() => onRemoveReference(i)} style={[styles.removeRefButton, { backgroundColor: theme.background }]}><Feather name="x" size={12} color={theme.foreground} /></Pressable>
+            <Text style={[styles.refLabel, { color: theme.foreground }]}>{r.type === 'image' ? 'Фото' : r.type === 'video' ? 'Видео' : 'Звук'}</Text>
+          </View>
+        ))}
+
+        {!sourceReference && videoReferences.length === 0 && (!selectedModel || videoFrames.length < selectedModel.maxFrameImages) ? (
+          <Pressable onPress={() => onPickVideoAsset('frame')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card }]}>
+            <Feather name="image" size={16} color={theme.mutedForeground} />
+            <Text style={[styles.addRefText, { color: theme.mutedForeground }]}>Добавить кадр</Text>
+          </Pressable>
+        ) : null}
+
+        {!sourceReference && videoFrames.length === 0 && (!selectedModel || videoReferences.length < (selectedModel.maxReferenceImages + selectedModel.maxReferenceVideos + selectedModel.maxReferenceAudios)) ? (
+          <Pressable onPress={() => onPickVideoAsset('reference')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card }]}>
+            <Feather name="paperclip" size={16} color={theme.mutedForeground} />
+            <Text style={[styles.addRefText, { color: theme.mutedForeground }]}>Референс</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={[styles.costBox, { backgroundColor: theme.card }]}>
+        <Feather name="zap" size={14} color={theme.tint} />
+        <Text style={[styles.costText, { color: theme.foreground }]}>Стоимость: {exactCost} кредитов</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function MeduhaApp() {
   return <AuthenticatedMeduhaApp />;
 }
@@ -420,6 +787,15 @@ function AuthenticatedMeduhaApp() {
       staleTime: 5 * 60_000,
     },
   });
+  const videoModelsQuery = useListVideoModels({
+    query: {
+      queryKey: getListVideoModelsQueryKey(),
+      enabled: accountActive,
+      staleTime: 5 * 60_000,
+    },
+  });
+  const videoModels = videoModelsQuery.data?.data ?? [];
+
   const [screen, setScreen] = useState<AppScreen>('studio');
   const [isDark, setIsDark] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -442,6 +818,17 @@ function AuthenticatedMeduhaApp() {
   const [chatLaunchPendingId, setChatLaunchPendingId] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [selectedImageModelId, setSelectedImageModelId] = useState('gpt-image-2');
+  const [imageSize, setImageSize] = useState('1024x1024');
+  const [imageBackground, setImageBackground] = useState<'auto' | 'opaque' | 'transparent'>('auto');
+  const [imageOutputFormat, setImageOutputFormat] = useState<'png' | 'jpeg' | 'webp'>('png');
+  const [imageOutputCompression, setImageOutputCompression] = useState(100);
+  const [imageModeration, setImageModeration] = useState<'auto' | 'low'>('auto');
+  const [selectedVideoModelId, setSelectedVideoModelId] = useState('');
+  const [videoDuration, setVideoDuration] = useState(5);
+  const [videoResolution, setVideoResolution] = useState<'480p' | '720p'>('480p');
+  const [videoFrames, setVideoFrames] = useState<AppReferenceAsset[]>([]);
+  const [videoReferences, setVideoReferences] = useState<AppReferenceAsset[]>([]);
+  const [videoReferenceType, setVideoReferenceType] = useState<'frame' | 'reference'>('frame');
   const createGenerationMutation = useCreateGeneration({
     request: { headers: { 'Idempotency-Key': idempotencyKey } },
   });
@@ -490,6 +877,20 @@ function AuthenticatedMeduhaApp() {
       setSelectedImageModelId(defaultModelId);
     }
   }, [imageModels, imageModelsQuery.data?.defaultModelId, selectedImageModelId]);
+
+  useEffect(() => {
+    const defaultModelId = videoModelsQuery.data?.defaultModelId;
+    if (!defaultModelId) return;
+    if (!videoModels.some((model) => model.id === selectedVideoModelId)) {
+      setSelectedVideoModelId(defaultModelId);
+      const model = videoModels.find((m) => m.id === defaultModelId);
+      if (model) {
+        if (videoDuration < model.durationMin || videoDuration > model.durationMax) {
+          setVideoDuration(model.durationMin);
+        }
+      }
+    }
+  }, [videoModels, videoModelsQuery.data?.defaultModelId, selectedVideoModelId, videoDuration]);
 
   const selectCreationMode = (nextMode: CreationMode) => {
     setMode(nextMode);
@@ -585,7 +986,12 @@ function AuthenticatedMeduhaApp() {
       setAuthGateOpen(true);
       return;
     }
-    const cost = mode === 'Фото' ? 2 : 3;
+    let cost = mode === 'Фото' ? 2 : 3;
+    if (mode === 'Видео') {
+      const model = videoModels.find(m => m.id === selectedVideoModelId);
+      const option = model?.creditOptions.find(o => o.durationSeconds === videoDuration && o.resolution === videoResolution);
+      cost = option ? option.credits : 3;
+    }
     if (credits < cost) {
       toast('Недостаточно кредитов для этого запуска');
       return;
@@ -597,6 +1003,17 @@ function AuthenticatedMeduhaApp() {
     }
     if (mode === 'Фото' && selectedImageModel?.verificationStatus !== 'tested') {
       toast('Выбранная модель пока недоступна для запуска');
+      return;
+    }
+    if (mode === 'Видео') {
+      const selectedVideoModel = videoModels.find(m => m.id === selectedVideoModelId);
+      if (!selectedVideoModel || !selectedVideoModel.available) {
+        toast('Выбранная модель пока недоступна для запуска');
+        return;
+      }
+    }
+    if (referenceUploading) {
+      toast('Загрузка файлов еще не завершена');
       return;
     }
     if (!prompt.trim() || createGenerationMutation.isPending) return;
@@ -612,12 +1029,40 @@ function AuthenticatedMeduhaApp() {
           ...sharedRequest,
           kind: 'image' as const,
           settings: {
-            quality: selectedCreatorOption.settings.quality ?? 'standard' as const,
+             quality: selectedCreatorOption.settings.quality ?? 'auto' as const,
             modelId: selectedImageModelId,
+             ...(selectedImageModelId === 'gpt-image-2' ? {
+               size: imageSize,
+               background: imageBackground,
+               outputFormat: imageOutputFormat,
+               outputCompression: imageOutputFormat === 'png' ? undefined : imageOutputCompression,
+               moderation: imageModeration,
+             } : {}),
           },
         }
         : mode === 'Видео'
-          ? { ...sharedRequest, kind: 'video' as const, settings: { durationSeconds: selectedCreatorOption.settings.durationSeconds ?? 5 as const } }
+          ? {
+              project: sharedRequest.project, // skip sourceAssetId for video in favor of exact fields
+              prompt: sharedRequest.prompt,
+              kind: 'video' as const,
+              settings: {
+                modelId: selectedVideoModelId || undefined,
+                durationSeconds: videoDuration,
+                resolution: videoResolution,
+                 frameImageAssetIds: sourceReference?.asset.contentType.startsWith('image/')
+                   ? [sourceReference.asset.id]
+                   : videoFrames.length > 0 ? videoFrames.map(f => f.asset.id) : undefined,
+                 referenceImageAssetIds: videoReferences.filter(r => r.asset.contentType.startsWith('image/')).map(r => r.asset.id),
+                 referenceVideoAssetIds: [
+                   ...(sourceReference?.asset.contentType.startsWith('video/') ? [sourceReference.asset.id] : []),
+                   ...videoReferences.filter(r => r.asset.contentType.startsWith('video/')).map(r => r.asset.id),
+                 ],
+                 referenceAudioAssetIds: [
+                   ...(sourceReference?.asset.contentType.startsWith('audio/') ? [sourceReference.asset.id] : []),
+                   ...videoReferences.filter(r => r.asset.contentType.startsWith('audio/')).map(r => r.asset.id),
+                 ],
+              }
+            }
           : { ...sharedRequest, kind: 'music' as const, settings: { genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const } };
       await createGenerationMutation.mutateAsync({
         data: generationRequest,
@@ -693,6 +1138,83 @@ function AuthenticatedMeduhaApp() {
       await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
     } catch {
       toast('Не удалось загрузить референс');
+    } finally {
+      setReferenceUploading(false);
+    }
+  };
+
+  const pickVideoAdvancedAsset = async (assetType: 'frame' | 'reference') => {
+    if (!accountActive) {
+      setAuthIntent({ target: 'creator', mode: 'Видео', prompt });
+      setAuthGateOpen(true);
+      return;
+    }
+    if (referenceUploading) return;
+
+    let mimeTypes = ['image/*', 'video/*', 'audio/*'];
+    if (assetType === 'frame') mimeTypes = ['image/*'];
+
+    try {
+      const pickerResult = await DocumentPicker.getDocumentAsync({
+        type: mimeTypes,
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+
+      if (pickerResult.canceled) return;
+
+      setReferenceUploading(true);
+      const newAssets: AppReferenceAsset[] = [];
+
+      for (const selectedAsset of pickerResult.assets) {
+        const inferredContentType = selectedAsset.mimeType ?? inferReferenceContentType(selectedAsset.name);
+        const contentType = inferredContentType === 'audio/mp3' ? 'audio/mpeg' : inferredContentType;
+        if (!contentType || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg'].includes(contentType)) {
+          toast('Формат не поддерживается');
+          continue;
+        }
+
+        const size = selectedAsset.size;
+        if (!size || size > 500 * 1024 * 1024) {
+          toast('Файл слишком большой');
+          continue;
+        }
+
+        const upload = await createAssetUploadMutation.mutateAsync({
+          data: {
+            name: selectedAsset.name,
+            size,
+            contentType,
+          },
+        });
+
+        const fileResponse = await fetch(selectedAsset.uri);
+        const fileBody = await fileResponse.blob();
+
+        const uploadResponse = await fetch(upload.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: fileBody,
+        });
+
+        if (!uploadResponse.ok) throw new Error('Upload failed');
+
+        const readyAsset = await confirmAssetUploadMutation.mutateAsync({ assetId: upload.asset.id });
+        const typePrefix = contentType.split('/')[0];
+        newAssets.push({ asset: readyAsset, previewUri: selectedAsset.uri, type: typePrefix as 'image' | 'video' | 'audio' });
+      }
+
+      if (assetType === 'frame') {
+        if (videoReferences.length > 0) setVideoReferences([]);
+        setVideoFrames(prev => [...prev, ...newAssets].slice(0, 2));
+      } else {
+        if (videoFrames.length > 0) setVideoFrames([]);
+        setVideoReferences(prev => [...prev, ...newAssets]);
+      }
+
+      await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
+    } catch {
+       toast('Ошибка при загрузке');
     } finally {
       setReferenceUploading(false);
     }
@@ -880,7 +1402,7 @@ function AuthenticatedMeduhaApp() {
           projectTitle={projectTitle}
           prompt={prompt}
           reference={sourceReference}
-          generating={createGenerationMutation.isPending}
+          generating={createGenerationMutation.isPending || referenceUploading}
           generationAvailable={generationAvailable}
           unavailableMessage={generationMessage}
           selectedOptionIndex={selectedOptionIndex}
@@ -888,8 +1410,30 @@ function AuthenticatedMeduhaApp() {
           selectedImageModelId={selectedImageModelId}
           imageModelsLoading={imageModelsQuery.isLoading}
           imageModelsError={imageModelsQuery.isError}
+          imageSize={imageSize}
+          imageBackground={imageBackground}
+          imageOutputFormat={imageOutputFormat}
+          imageOutputCompression={imageOutputCompression}
+          imageModeration={imageModeration}
+          onImageSizeChange={setImageSize}
+          onImageBackgroundChange={setImageBackground}
+          onImageOutputFormatChange={setImageOutputFormat}
+          onImageOutputCompressionChange={setImageOutputCompression}
+          onImageModerationChange={setImageModeration}
+          videoModels={videoModels}
+          selectedVideoModelId={selectedVideoModelId}
+          videoDuration={videoDuration}
+          videoResolution={videoResolution}
+          videoFrames={videoFrames}
+          videoReferences={videoReferences}
           onOptionChange={setSelectedOptionIndex}
           onImageModelChange={setSelectedImageModelId}
+          onVideoModelChange={setSelectedVideoModelId}
+          onVideoDurationChange={setVideoDuration}
+          onVideoResolutionChange={setVideoResolution}
+          onPickVideoAsset={pickVideoAdvancedAsset}
+          onRemoveVideoFrame={(idx) => setVideoFrames(prev => prev.filter((_, i) => i !== idx))}
+          onRemoveVideoReference={(idx) => setVideoReferences(prev => prev.filter((_, i) => i !== idx))}
           onProjectTitleChange={setProjectTitle}
           onPromptChange={setPrompt}
           onBack={() => setScreen('studio')}
@@ -1656,8 +2200,30 @@ function CreatorScreen({
   selectedImageModelId,
   imageModelsLoading,
   imageModelsError,
+  imageSize,
+  imageBackground,
+  imageOutputFormat,
+  imageOutputCompression,
+  imageModeration,
+  onImageSizeChange,
+  onImageBackgroundChange,
+  onImageOutputFormatChange,
+  onImageOutputCompressionChange,
+  onImageModerationChange,
+  videoModels,
+  selectedVideoModelId,
+  videoDuration,
+  videoResolution,
+  videoFrames,
+  videoReferences,
   onOptionChange,
   onImageModelChange,
+  onVideoModelChange,
+  onVideoDurationChange,
+  onVideoResolutionChange,
+  onPickVideoAsset,
+  onRemoveVideoFrame,
+  onRemoveVideoReference,
   onProjectTitleChange,
   onPromptChange,
   onBack,
@@ -1679,8 +2245,30 @@ function CreatorScreen({
   selectedImageModelId: string;
   imageModelsLoading: boolean;
   imageModelsError: boolean;
+  imageSize: string;
+  imageBackground: 'auto' | 'opaque' | 'transparent';
+  imageOutputFormat: 'png' | 'jpeg' | 'webp';
+  imageOutputCompression: number;
+  imageModeration: 'auto' | 'low';
+  onImageSizeChange: (v: string) => void;
+  onImageBackgroundChange: (v: 'auto' | 'opaque' | 'transparent') => void;
+  onImageOutputFormatChange: (v: 'png' | 'jpeg' | 'webp') => void;
+  onImageOutputCompressionChange: (v: number) => void;
+  onImageModerationChange: (v: 'auto' | 'low') => void;
+  videoModels: VideoModel[];
+  selectedVideoModelId: string;
+  videoDuration: number;
+  videoResolution: '480p' | '720p';
+  videoFrames: AppReferenceAsset[];
+  videoReferences: AppReferenceAsset[];
   onOptionChange: (index: number) => void;
   onImageModelChange: (modelId: string) => void;
+  onVideoModelChange: (modelId: string) => void;
+  onVideoDurationChange: (duration: number) => void;
+  onVideoResolutionChange: (res: '480p' | '720p') => void;
+  onPickVideoAsset: (type: 'frame' | 'reference') => void;
+  onRemoveVideoFrame: (idx: number) => void;
+  onRemoveVideoReference: (idx: number) => void;
   onProjectTitleChange: (value: string) => void;
   onPromptChange: (value: string) => void;
   onBack: () => void;
@@ -1688,15 +2276,25 @@ function CreatorScreen({
   onModeChange: (value: CreationMode) => void;
   onRemoveReference: () => void;
 }) {
-  const cost = mode === 'Фото' ? 2 : 3;
+  let cost = mode === 'Фото' ? 2 : 3;
+  if (mode === 'Видео') {
+    const model = videoModels.find((m: VideoModel) => m.id === selectedVideoModelId);
+    const option = model?.creditOptions.find((o: VideoCreditOption) => o.durationSeconds === videoDuration && o.resolution === videoResolution);
+    cost = option ? option.credits : 3;
+  }
   const creatorOptions = creatorOptionsByMode[mode];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{generationAvailable ? 'Выберите параметры перед запуском генерации.' : unavailableMessage}</Text>
         <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!generationAvailable} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
-        <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : mode === 'Видео' ? 'Длительность' : 'Качество'} />
-        <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!generationAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+        {mode === 'Фото' || mode === 'Музыка' ? (
+          <>
+            <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : 'Качество'} />
+            <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!generationAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+          </>
+        ) : null}
+
         {mode === 'Фото' ? (
           <>
             <SectionTitle theme={theme} title="Модель" caption={imageModels.length ? `${imageModels.length} вариантов · ${imageModels.filter((model) => model.verificationStatus === 'tested').length} доступна для запуска` : undefined} />
@@ -1742,11 +2340,47 @@ function CreatorScreen({
                 })}
               </View>
             )}
+            {selectedImageModelId === 'gpt-image-2' && (
+              <CreatorImageSettings
+                theme={theme}
+                generationAvailable={generationAvailable}
+                imageSize={imageSize}
+                imageBackground={imageBackground}
+                imageOutputFormat={imageOutputFormat}
+                imageOutputCompression={imageOutputCompression}
+                imageModeration={imageModeration}
+                onImageSizeChange={onImageSizeChange}
+                onImageBackgroundChange={onImageBackgroundChange}
+                onImageOutputFormatChange={onImageOutputFormatChange}
+                onImageOutputCompressionChange={onImageOutputCompressionChange}
+                onImageModerationChange={onImageModerationChange}
+              />
+            )}
           </>
+        ) : null}
+        {mode === 'Видео' ? (
+          <CreatorVideoSettings
+            theme={theme}
+            videoModels={videoModels}
+            selectedVideoModelId={selectedVideoModelId}
+            videoDuration={videoDuration}
+            videoResolution={videoResolution}
+            videoFrames={videoFrames}
+            videoReferences={videoReferences}
+            generationAvailable={generationAvailable}
+            onModelChange={onVideoModelChange}
+            onDurationChange={onVideoDurationChange}
+            onResolutionChange={onVideoResolutionChange}
+            onPickVideoAsset={onPickVideoAsset}
+            onRemoveFrame={onRemoveVideoFrame}
+            onRemoveReference={onRemoveVideoReference}
+            sourceReference={reference}
+            onRemoveSourceReference={onRemoveReference}
+          />
         ) : null}
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
-        {reference ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
+        {reference && mode !== 'Видео' ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
@@ -1942,6 +2576,21 @@ function DeleteAssetSheet({
 }
 
 const mainStyles = StyleSheet.create({
+  videoSettings: { gap: 16, marginTop: -8 },
+  modelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  durationScroll: { gap: 8 },
+  durationChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  referenceContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  advancedReference: { width: 72, height: 72, borderRadius: 8, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  advancedReferenceImage: { width: '100%', height: '100%' },
+  removeRefButton: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  refLabel: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', fontSize: 10, textAlign: 'center', paddingVertical: 2 },
+  addRefCard: { width: 72, height: 72, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  addRefText: { fontSize: 10, textAlign: 'center' },
+  costBox: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  costText: { fontSize: 14, fontWeight: '500' },
+  modelCard: { minHeight: 58, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 15, borderWidth: 1 },
+
   app: { flex: 1 },
   content: { flex: 1 },
   serviceBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },

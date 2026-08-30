@@ -5,13 +5,34 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
-import type { GenerationSettingsDurationSeconds } from './generationSettingsDurationSeconds';
+import type { GenerationSettingsBackground } from './generationSettingsBackground';
 import type { GenerationSettingsGenre } from './generationSettingsGenre';
+import type { GenerationSettingsModeration } from './generationSettingsModeration';
+import type { GenerationSettingsOutputFormat } from './generationSettingsOutputFormat';
 import type { GenerationSettingsQuality } from './generationSettingsQuality';
+import type { GenerationSettingsResolution } from './generationSettingsResolution';
 
 export interface GenerationSettings {
   quality?: GenerationSettingsQuality;
   modelId?: string;
-  durationSeconds?: GenerationSettingsDurationSeconds;
+  size?: string;
+  background?: GenerationSettingsBackground;
+  outputFormat?: GenerationSettingsOutputFormat;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  outputCompression?: number;
+  moderation?: GenerationSettingsModeration;
+  /**
+     * @minimum 4
+     * @maximum 30
+     */
+  durationSeconds?: number;
+  resolution?: GenerationSettingsResolution;
+  frameImageAssetIds?: string[];
+  referenceImageAssetIds?: string[];
+  referenceVideoAssetIds?: string[];
+  referenceAudioAssetIds?: string[];
   genre?: GenerationSettingsGenre;
 }

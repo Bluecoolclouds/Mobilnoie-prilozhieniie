@@ -12,4 +12,8 @@ export type ImageGenerationSettingsQuality = typeof ImageGenerationSettingsQuali
 export const ImageGenerationSettingsQuality = {
   standard: 'standard',
   hd: 'hd',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  auto: 'auto',
 } as const;

@@ -63,6 +63,7 @@
     "bs58": "^6.0.0",
     "expo-auth-session": "~7.0.11",
     "expo-crypto": "~15.0.9",
+    "expo-document-picker": "~14.0.8",
     "expo-secure-store": "~15.0.8",
     "expo-video": "~3.0.16"
   }

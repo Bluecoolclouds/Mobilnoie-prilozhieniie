@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { ListImageModelsResponse } from "@workspace/api-zod";
@@ -17,13 +17,25 @@ import {
   isTogetherVideoModel,
 } from "../lib/videoModels";
 import { getOrCreateUser } from "../lib/users";
+import { seedanceCreditOptions, videoCreditCost } from "../lib/videoPricing";
+import { TOGETHER_SEEDANCE_MODEL_ID } from "../lib/together";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 const generationSettingsSchema = z.object({
-  quality: z.enum(["standard", "hd"]).optional(),
+  quality: z.enum(["standard", "hd", "low", "medium", "high", "auto"]).optional(),
   modelId: z.string().trim().min(1).max(160).optional(),
-  durationSeconds: z.union([z.literal(5), z.literal(10)]).optional(),
+  size: z.string().regex(/^(auto|\d+x\d+)$/).optional(),
+  background: z.enum(["transparent", "opaque", "auto"]).optional(),
+  outputFormat: z.enum(["png", "jpeg", "webp"]).optional(),
+  outputCompression: z.number().int().min(0).max(100).optional(),
+  moderation: z.enum(["low", "auto"]).optional(),
+  durationSeconds: z.number().int().min(4).max(30).optional(),
+  resolution: z.enum(["480p", "720p"]).optional(),
+  frameImageAssetIds: z.array(z.string().uuid()).max(2).optional(),
+  referenceImageAssetIds: z.array(z.string().uuid()).max(30).optional(),
+  referenceVideoAssetIds: z.array(z.string().uuid()).max(10).optional(),
+  referenceAudioAssetIds: z.array(z.string().uuid()).max(10).optional(),
   genre: z.enum(["cinematic-pop", "electronic", "lo-fi"]).optional(),
 }).strict();
 
@@ -54,9 +66,17 @@ const bodySchema = z.object({
 }).superRefine((input, ctx) => {
   if (!input.settings) return;
   const allowedSettings = input.kind === "image"
-    ? ["quality", "modelId"]
+     ? ["quality", "modelId", "size", "background", "outputFormat", "outputCompression", "moderation"]
     : input.kind === "video"
-      ? ["durationSeconds", "modelId"]
+      ? [
+          "durationSeconds",
+          "modelId",
+          "resolution",
+          "frameImageAssetIds",
+          "referenceImageAssetIds",
+          "referenceVideoAssetIds",
+          "referenceAudioAssetIds",
+        ]
       : ["genre"];
   const requiredSetting = allowedSettings[0];
   const providedSettings = Object.keys(input.settings);
@@ -71,12 +91,37 @@ const bodySchema = z.object({
       message: `Для ${input.kind} укажите только допустимые параметры: ${allowedSettings.join(", ")}`,
     });
   }
-  if (input.kind === "image" && input.settings.modelId && !isSupportedImageModel(input.settings.modelId)) {
+   if (input.kind === "image" && input.settings.modelId && !isSupportedImageModel(input.settings.modelId)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["settings", "modelId"],
       message: "Выберите проверенную модель, доступную для запуска",
     });
+  }
+  if (input.kind === "image" && input.settings.modelId === "gpt-image-2") {
+    const size = input.settings.size;
+    if (size && size !== "auto") {
+      const match = /^(\d+)x(\d+)$/.exec(size);
+      const width = match ? Number(match[1]) : 0;
+      const height = match ? Number(match[2]) : 0;
+      if (!match || width % 16 !== 0 || height % 16 !== 0 || width / height < 1 / 3 || width / height > 3 || width > 3840 || height > 2160) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "size"], message: "Размер должен иметь стороны, кратные 16, и соотношение от 1:3 до 3:1" });
+      }
+    }
+    if (input.settings.background === "transparent" && input.settings.outputFormat === "jpeg") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "outputFormat"], message: "Прозрачный фон доступен только в PNG или WebP" });
+    }
+    if (input.settings.outputCompression !== undefined && input.settings.outputFormat !== "jpeg" && input.settings.outputFormat !== "webp") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "outputCompression"], message: "Сжатие доступно только для JPEG или WebP" });
+    }
+  } else if (input.kind === "image" && (
+    input.settings.size
+    || input.settings.background
+    || input.settings.outputFormat
+    || input.settings.outputCompression !== undefined
+    || input.settings.moderation
+  )) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Расширенные параметры доступны только для GPT Image 2" });
   }
   if (
     input.kind === "video"
@@ -89,12 +134,64 @@ const bodySchema = z.object({
       message: "Выберите модель видео, подходящую для текста или референса",
     });
   }
+  if (input.kind === "video") {
+    const modelId = input.settings.modelId
+      ?? (input.sourceAssetId ? DEFAULT_VIDEO_REFERENCE_MODEL_ID : DEFAULT_VIDEO_TEXT_MODEL_ID);
+    const frameIds = input.settings.frameImageAssetIds ?? [];
+    const referenceIds = [
+      ...(input.settings.referenceImageAssetIds ?? []),
+      ...(input.settings.referenceVideoAssetIds ?? []),
+      ...(input.settings.referenceAudioAssetIds ?? []),
+    ];
+    const allInputIds = [
+      ...(input.sourceAssetId ? [input.sourceAssetId] : []),
+      ...frameIds,
+      ...referenceIds,
+    ];
+    if (new Set(allInputIds).size !== allInputIds.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Каждый исходный файл можно использовать только в одной роли" });
+    }
+    if (frameIds.length && referenceIds.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Ключевые кадры нельзя объединять с reference-медиа" });
+    }
+    if (input.sourceAssetId && frameIds.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "frameImageAssetIds"], message: "Используйте sourceAssetId или keyframes, но не оба варианта" });
+    }
+    if (isTogetherVideoModel(modelId)) {
+      if (!input.settings.resolution) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "resolution"], message: "Для Seedance выберите 480p или 720p" });
+      }
+    } else if (
+      input.settings.durationSeconds !== 5
+      && input.settings.durationSeconds !== 10
+    ) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "durationSeconds"], message: "Для этой модели доступны только 5 или 10 секунд" });
+    } else if (
+      input.settings.resolution
+      || frameIds.length
+      || referenceIds.length
+    ) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Расширенные media-параметры доступны только для Seedance 2.5" });
+    }
+  }
 });
 
 class IdempotencyRaceError extends Error {}
 
-function costFor(kind: "image" | "video" | "music") {
-  return kind === "image" ? 2 : 3;
+function costFor(kind: "image" | "video" | "music", settings?: {
+  modelId?: string;
+  durationSeconds?: number;
+  resolution?: "480p" | "720p";
+}) {
+  if (kind === "image") return 2;
+  if (kind === "video" && settings?.modelId && settings.durationSeconds) {
+    return videoCreditCost({
+      modelId: settings.modelId,
+      durationSeconds: settings.durationSeconds,
+      resolution: settings.resolution,
+    });
+  }
+  return 3;
 }
 
 router.get("/image-models", requireAuth, (_req, res) => {
@@ -102,6 +199,36 @@ router.get("/image-models", requireAuth, (_req, res) => {
     data: IMAGE_MODEL_CATALOG,
     defaultModelId: DEFAULT_IMAGE_MODEL_ID,
   }));
+});
+
+router.get("/video-models", requireAuth, async (_req, res, next) => {
+  try {
+    const [model] = await db.select({ enabled: aiModels.enabled })
+      .from(aiModels)
+      .where(and(
+        eq(aiModels.provider, "together"),
+        eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID),
+      ))
+      .limit(1);
+    res.json({
+      data: [{
+        id: TOGETHER_SEEDANCE_MODEL_ID,
+        name: "Seedance 2.5",
+        available: (model?.enabled ?? true) && isVideoGenerationAvailable(TOGETHER_SEEDANCE_MODEL_ID),
+        durationMin: 4,
+        durationMax: 30,
+        resolutions: ["480p", "720p"],
+        maxFrameImages: 2,
+        maxReferenceImages: 30,
+        maxReferenceVideos: 10,
+        maxReferenceAudios: 10,
+        creditOptions: seedanceCreditOptions(),
+      }],
+      defaultModelId: TOGETHER_SEEDANCE_MODEL_ID,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.get("/generations", requireAuth, async (req, res, next) => {
@@ -137,14 +264,24 @@ router.post("/generations", requireAuth, async (req, res, next) => {
     const defaults = defaultSettingsFor(input.kind);
     const settings = input.kind === "image"
       ? {
-        quality: input.settings?.quality ?? defaults.quality,
+         quality: input.settings?.quality ?? defaults.quality,
         modelId: input.settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID,
+         ...(input.settings?.size ? { size: input.settings.size } : {}),
+         ...(input.settings?.background ? { background: input.settings.background } : {}),
+         ...(input.settings?.outputFormat ? { outputFormat: input.settings.outputFormat } : {}),
+         ...(input.settings?.outputCompression !== undefined ? { outputCompression: input.settings.outputCompression } : {}),
+         ...(input.settings?.moderation ? { moderation: input.settings.moderation } : {}),
       }
       : input.kind === "video"
         ? {
           durationSeconds: input.settings?.durationSeconds ?? defaults.durationSeconds,
           modelId: input.settings?.modelId
             ?? (input.sourceAssetId ? DEFAULT_VIDEO_REFERENCE_MODEL_ID : DEFAULT_VIDEO_TEXT_MODEL_ID),
+          ...(input.settings?.resolution ? { resolution: input.settings.resolution } : {}),
+          ...(input.settings?.frameImageAssetIds?.length ? { frameImageAssetIds: input.settings.frameImageAssetIds } : {}),
+          ...(input.settings?.referenceImageAssetIds?.length ? { referenceImageAssetIds: input.settings.referenceImageAssetIds } : {}),
+          ...(input.settings?.referenceVideoAssetIds?.length ? { referenceVideoAssetIds: input.settings.referenceVideoAssetIds } : {}),
+          ...(input.settings?.referenceAudioAssetIds?.length ? { referenceAudioAssetIds: input.settings.referenceAudioAssetIds } : {}),
         }
         : { genre: input.settings?.genre ?? defaults.genre };
     if (input.kind === "video") {
@@ -193,22 +330,63 @@ router.post("/generations", requireAuth, async (req, res, next) => {
         return;
       }
     }
-    if (input.sourceAssetId) {
-      const [asset] = await db.select({
+    const videoSettings = input.kind === "video" ? settings as typeof settings & {
+      frameImageAssetIds?: string[];
+      referenceImageAssetIds?: string[];
+      referenceVideoAssetIds?: string[];
+      referenceAudioAssetIds?: string[];
+      resolution?: "480p" | "720p";
+    } : null;
+    const requestedAssets = input.kind === "video"
+      ? [
+          ...(input.sourceAssetId ? [{ id: input.sourceAssetId, role: "frame" as const }] : []),
+          ...(videoSettings?.frameImageAssetIds ?? []).map((id) => ({ id, role: "frame" as const })),
+          ...(videoSettings?.referenceImageAssetIds ?? []).map((id) => ({ id, role: "image" as const })),
+          ...(videoSettings?.referenceVideoAssetIds ?? []).map((id) => ({ id, role: "video" as const })),
+          ...(videoSettings?.referenceAudioAssetIds ?? []).map((id) => ({ id, role: "audio" as const })),
+        ]
+      : input.sourceAssetId ? [{ id: input.sourceAssetId, role: "legacy" as const }] : [];
+    if (requestedAssets.length) {
+      const assets = await db.select({
         id: mediaAssets.id,
         contentType: mediaAssets.contentType,
+        sizeBytes: mediaAssets.sizeBytes,
       }).from(mediaAssets)
-        .where(and(eq(mediaAssets.id, input.sourceAssetId), eq(mediaAssets.ownerId, user.id), eq(mediaAssets.status, "ready"))).limit(1);
-      if (!asset) {
-        res.status(404).json({ error: "Исходный файл не готов" });
+        .where(and(
+          inArray(mediaAssets.id, requestedAssets.map(({ id }) => id)),
+          eq(mediaAssets.ownerId, user.id),
+          eq(mediaAssets.status, "ready"),
+        ));
+      const byId = new Map(assets.map((asset) => [asset.id, asset]));
+      if (byId.size !== requestedAssets.length) {
+        res.status(404).json({ error: "Один или несколько исходных файлов не готовы" });
         return;
       }
-      if (input.kind === "image") {
-        res.status(400).json({ error: "Генерация фото по референсу ещё не поддерживается выбранной моделью" });
-        return;
+      for (const requested of requestedAssets) {
+        const asset = byId.get(requested.id)!;
+        const expectedPrefix = requested.role === "frame" || requested.role === "image"
+          ? "image/"
+          : requested.role === "video"
+            ? "video/"
+            : requested.role === "audio"
+              ? "audio/"
+              : null;
+        if (expectedPrefix && !asset.contentType.startsWith(expectedPrefix)) {
+          res.status(400).json({ error: `Неверный тип файла для роли ${requested.role}` });
+          return;
+        }
+        const maxBytes = requested.role === "audio"
+          ? 15 * 1024 * 1024
+          : requested.role === "video"
+            ? 100 * 1024 * 1024
+            : 20 * 1024 * 1024;
+        if (requested.role !== "legacy" && Number(asset.sizeBytes) > maxBytes) {
+          res.status(400).json({ error: `Файл для роли ${requested.role} превышает допустимый размер` });
+          return;
+        }
       }
-      if (input.kind === "video" && !asset.contentType.startsWith("image/")) {
-        res.status(400).json({ error: "Для видео-референса выберите изображение" });
+      if (input.kind === "image" && assets.some((asset) => !asset.contentType.startsWith("image/"))) {
+        res.status(400).json({ error: "Для фото нужен файл изображения" });
         return;
       }
     }
@@ -222,7 +400,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       res.status(400).json({ error: "Модель видео не соответствует выбранному типу генерации" });
       return;
     }
-    const creditsCost = costFor(input.kind);
+    const creditsCost = costFor(input.kind, input.kind === "video" ? videoSettings ?? undefined : undefined);
     let job;
     try {
       job = await db.transaction(async (tx) => {

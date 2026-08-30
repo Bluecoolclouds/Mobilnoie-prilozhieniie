@@ -7,23 +7,55 @@ type GenerationJobRow = typeof generationJobs.$inferSelect;
 type MediaAssetRow = typeof mediaAssets.$inferSelect;
 
 type EffectiveGenerationSettings = {
-  quality?: "standard" | "hd";
+  quality?: "standard" | "hd" | "low" | "medium" | "high" | "auto";
   modelId?: string;
-  durationSeconds?: 5 | 10;
+  size?: string;
+  background?: "transparent" | "opaque" | "auto";
+  outputFormat?: "png" | "jpeg" | "webp";
+  outputCompression?: number;
+  moderation?: "low" | "auto";
+  durationSeconds?: number;
+  resolution?: "480p" | "720p";
+  frameImageAssetIds?: string[];
+  referenceImageAssetIds?: string[];
+  referenceVideoAssetIds?: string[];
+  referenceAudioAssetIds?: string[];
   genre?: "cinematic-pop" | "electronic" | "lo-fi";
 };
 
 function effectiveSettings(kind: string, settings: EffectiveGenerationSettings | null | undefined): EffectiveGenerationSettings {
   if (kind === "image") {
+    const quality = settings?.quality;
     return {
-      quality: settings?.quality === "hd" ? "hd" : "standard",
+      quality: quality === "hd"
+        || quality === "low"
+        || quality === "medium"
+        || quality === "high"
+        || quality === "auto"
+        ? quality
+        : "standard",
       modelId: settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID,
+      ...(settings?.size ? { size: settings.size } : {}),
+      ...(settings?.background ? { background: settings.background } : {}),
+      ...(settings?.outputFormat ? { outputFormat: settings.outputFormat } : {}),
+      ...(settings?.outputCompression !== undefined ? { outputCompression: settings.outputCompression } : {}),
+      ...(settings?.moderation ? { moderation: settings.moderation } : {}),
     };
   }
   if (kind === "video") {
+    const durationSeconds = Number.isInteger(settings?.durationSeconds)
+      && settings!.durationSeconds! >= 4
+      && settings!.durationSeconds! <= 30
+      ? settings!.durationSeconds!
+      : 5;
     return {
-      durationSeconds: settings?.durationSeconds === 10 ? 10 : 5,
+      durationSeconds,
       modelId: settings?.modelId ?? DEFAULT_VIDEO_TEXT_MODEL_ID,
+      ...(settings?.resolution ? { resolution: settings.resolution } : {}),
+      ...(settings?.frameImageAssetIds?.length ? { frameImageAssetIds: settings.frameImageAssetIds } : {}),
+      ...(settings?.referenceImageAssetIds?.length ? { referenceImageAssetIds: settings.referenceImageAssetIds } : {}),
+      ...(settings?.referenceVideoAssetIds?.length ? { referenceVideoAssetIds: settings.referenceVideoAssetIds } : {}),
+      ...(settings?.referenceAudioAssetIds?.length ? { referenceAudioAssetIds: settings.referenceAudioAssetIds } : {}),
     };
   }
   return { genre: settings?.genre === "electronic" || settings?.genre === "lo-fi" ? settings.genre : "cinematic-pop" };
