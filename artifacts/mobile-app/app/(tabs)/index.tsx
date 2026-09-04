@@ -125,7 +125,7 @@ const chatMontageImages: ImageSourcePropType[] = [
 ];
 const feedCreationImages: ImageSourcePropType[] = [
   require('../../assets/images/create-cards/photo.jpg'),
-  require('../../assets/images/create-cards/video.jpg'),
+  require('../../assets/images/create-cards/video-energetic.jpg'),
   require('../../assets/images/create-cards/music.jpg'),
 ];
 const presetMp4Videos: VideoSource[] = [
