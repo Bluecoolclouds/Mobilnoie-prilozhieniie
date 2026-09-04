@@ -123,6 +123,11 @@ const chatMontageImages: ImageSourcePropType[] = [
   require('../../assets/images/ai-chat-hero/neta-lumina.png'),
   require('../../assets/images/ai-chat-hero/perfect-pony-xl.png'),
 ];
+const feedCreationImages: ImageSourcePropType[] = [
+  require('../../assets/images/create-cards/photo.jpg'),
+  require('../../assets/images/create-cards/video.jpg'),
+  require('../../assets/images/create-cards/music.jpg'),
+];
 const presetMp4Videos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.mp4'),
   require('../../assets/videos/viral-presets-2.mp4'),
@@ -1783,7 +1788,42 @@ function FeedScreen({
           </View>
         </View>
         <SectionTitle theme={theme} title="Что создаём?" caption={generationAvailable ? 'Идея, кадр или настроение.' : 'Запуск генераций пока недоступен.'} />
-        <View style={styles.feedCreateGrid}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => <Pressable key={name} testID={`feed-create-${name}`} disabled={!generationAvailable} onPress={() => onCreate(name)} style={[styles.feedCreateCard, { backgroundColor: theme.card, borderColor: theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Feather name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'} size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>{name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationAvailable ? 'Создать' : 'Скоро'}</Text></Pressable>)}</View>
+        <View style={styles.feedCreateGrid}>
+          {(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => (
+            <Pressable
+              key={name}
+              testID={`feed-create-${name}`}
+              disabled={!generationAvailable}
+              onPress={() => onCreate(name)}
+              style={[styles.feedCreateCard, { borderColor: theme.border }]}
+            >
+              <ImageBackground
+                source={feedCreationImages[index]}
+                resizeMode="cover"
+                imageStyle={styles.feedCreateImage}
+                style={styles.feedCreateImageBackground}
+              >
+                <LinearGradient
+                  colors={['rgba(8, 9, 9, 0.04)', 'rgba(8, 9, 9, 0.9)']}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.feedCreateIcon}>
+                  <Feather
+                    name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'}
+                    size={15}
+                    color={theme.primaryForeground}
+                  />
+                </View>
+                <View>
+                  <Text style={[styles.cardTitle, styles.feedCreateTitle]}>{name}</Text>
+                  <Text style={[styles.cardDetail, styles.feedCreateDetail]}>
+                    {generationAvailable ? 'Создать' : 'Скоро'}
+                  </Text>
+                </View>
+              </ImageBackground>
+            </Pressable>
+          ))}
+        </View>
         <SectionTitle theme={theme} title="Ваши работы" caption="Личная лента из сервера." />
         {loading ? (
           <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Обновляем ленту…</Text></View>
@@ -2652,7 +2692,12 @@ const mainStyles = StyleSheet.create({
   featuredEyebrow: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
   featuredTitle: { marginTop: 6, fontSize: typography.titleMedium, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
-  feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
+  feedCreateCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 14 },
+  feedCreateImageBackground: { flex: 1, justifyContent: 'space-between', padding: 10 },
+  feedCreateImage: { borderRadius: 13 },
+  feedCreateIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(8, 9, 9, 0.52)' },
+  feedCreateTitle: { color: '#FFFFFF' },
+  feedCreateDetail: { color: 'rgba(255, 255, 255, 0.72)' },
   feedWorkList: { marginTop: 2, gap: 9 },
   feedWorkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, borderRadius: 15, borderWidth: 1 },
   feedWorkArt: { width: 58, height: 58, borderRadius: 11 },
@@ -2860,7 +2905,12 @@ const taskStyles = StyleSheet.create({
   featuredEyebrow: { fontSize: 9, fontFamily: 'Inter_600SemiBold', letterSpacing: 1 },
   featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
-  feedCreateCard: { flex: 1, gap: 18, padding: 12, borderWidth: 1, borderRadius: 14 },
+  feedCreateCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 14 },
+  feedCreateImageBackground: { flex: 1, justifyContent: 'space-between', padding: 10 },
+  feedCreateImage: { borderRadius: 13 },
+  feedCreateIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(8, 9, 9, 0.52)' },
+  feedCreateTitle: { color: '#FFFFFF' },
+  feedCreateDetail: { color: 'rgba(255, 255, 255, 0.72)' },
   feedWorkList: { marginTop: 2, gap: 9 },
   feedWorkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, borderRadius: 15, borderWidth: 1 },
   feedWorkArt: { width: 58, height: 58, borderRadius: 11 },
