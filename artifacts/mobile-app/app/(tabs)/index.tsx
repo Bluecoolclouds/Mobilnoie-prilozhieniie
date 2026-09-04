@@ -128,6 +128,15 @@ const feedCreationImages: ImageSourcePropType[] = [
   require('../../assets/images/create-cards/video-energetic.jpg'),
   require('../../assets/images/create-cards/music.jpg'),
 ];
+const rotatingPhotoCardImages: ImageSourcePropType[] = [
+  require('../../assets/images/create-cards/photo.jpg'),
+  require('../../assets/images/ai-chat-hero/chroma.png'),
+  require('../../assets/images/ai-chat-hero/neta-lumina.png'),
+];
+const creationCardVideoSource: VideoSource = Platform.OS === 'web'
+  ? require('../../assets/videos/create-cards/video-card.webm')
+  : require('../../assets/videos/create-cards/video-card.mp4');
+const creationCardVideoPoster: ImageSourcePropType = require('../../assets/images/create-cards/video-card-poster.jpg');
 const presetMp4Videos: VideoSource[] = [
   require('../../assets/videos/viral-presets-1.mp4'),
   require('../../assets/videos/viral-presets-2.mp4'),
@@ -274,6 +283,73 @@ function TemplateVideo({ source, poster, style }: { source: VideoSource; poster:
       />
     </View>
   );
+}
+
+function RotatingPhotoCardMedia() {
+  const [imageIndex, setImageIndex] = useState(0);
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 280,
+        useNativeDriver: true,
+      }).start(() => {
+        setImageIndex((current) => (current + 1) % rotatingPhotoCardImages.length);
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 380,
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 2600);
+
+    return () => clearInterval(interval);
+  }, [opacity]);
+
+  return (
+    <Animated.Image
+      source={rotatingPhotoCardImages[imageIndex]}
+      resizeMode="cover"
+      style={[styles.feedCreateArtwork, { opacity }]}
+    />
+  );
+}
+
+function CreationCardVideoMedia() {
+  const [firstFrameReady, setFirstFrameReady] = useState(false);
+  const player = useVideoPlayer(creationCardVideoSource, (videoPlayer) => {
+    videoPlayer.loop = true;
+    videoPlayer.muted = true;
+  });
+
+  useEffect(() => {
+    player.loop = true;
+    player.muted = true;
+    player.play();
+  }, [player]);
+
+  return (
+    <>
+      <Image source={creationCardVideoPoster} resizeMode="cover" style={styles.feedCreateArtwork} />
+      <VideoView
+        player={player}
+        style={[styles.feedCreateArtwork, { opacity: firstFrameReady ? 1 : 0 }]}
+        nativeControls={false}
+        contentFit="cover"
+        surfaceType="textureView"
+        playsInline
+        onFirstFrameRender={() => setFirstFrameReady(true)}
+      />
+    </>
+  );
+}
+
+function CreationCardMedia({ index }: { index: number }) {
+  if (index === 0) return <RotatingPhotoCardMedia />;
+  if (index === 1) return <CreationCardVideoMedia />;
+  return <Image source={feedCreationImages[index]} resizeMode="cover" style={styles.feedCreateArtwork} />;
 }
 
 function MosaicTemplateCard({
@@ -1719,11 +1795,7 @@ function StudioScreen({
               onPress={() => generationAvailable ? onCreator(item.title) : onToast(unavailableMessage)}
               style={[styles.creationCard, { borderColor: theme.border }]}
             >
-              <Image
-                source={feedCreationImages[index]}
-                resizeMode="cover"
-                style={styles.feedCreateArtwork}
-              />
+              <CreationCardMedia index={index} />
               <LinearGradient
                 colors={['transparent', 'rgba(8, 9, 9, 0.08)', 'rgba(8, 9, 9, 0.72)']}
                 locations={[0, 0.62, 1]}
@@ -1818,11 +1890,7 @@ function FeedScreen({
               onPress={() => generationAvailable ? onCreate(name) : undefined}
               style={[styles.feedCreateCard, { borderColor: theme.border }]}
             >
-              <Image
-                source={feedCreationImages[index]}
-                resizeMode="cover"
-                style={styles.feedCreateArtwork}
-              />
+              <CreationCardMedia index={index} />
               <LinearGradient
                 colors={['transparent', 'rgba(8, 9, 9, 0.08)', 'rgba(8, 9, 9, 0.72)']}
                 locations={[0, 0.62, 1]}
