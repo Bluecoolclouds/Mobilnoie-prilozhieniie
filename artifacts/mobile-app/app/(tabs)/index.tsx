@@ -1668,9 +1668,9 @@ function StudioScreen({
   onToast: (message: string) => void;
 }) {
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
-    { title: 'Фото', detail: generationAvailable ? 'Идея или референс' : 'Скоро: провайдер не подключён', icon: 'image' },
-    { title: 'Видео', detail: generationAvailable ? 'Движение в кадре' : 'Скоро: провайдер не подключён', icon: 'film' },
-    { title: 'Музыка', detail: generationAvailable ? 'Трек и настроение' : 'Скоро: провайдер не подключён', icon: 'music' },
+    { title: 'Фото', detail: generationAvailable ? 'Идея или референс' : 'Скоро', icon: 'image' },
+    { title: 'Видео', detail: generationAvailable ? 'Движение в кадре' : 'Скоро', icon: 'film' },
+    { title: 'Музыка', detail: generationAvailable ? 'Трек и настроение' : 'Скоро', icon: 'music' },
   ];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -1712,10 +1712,32 @@ function StudioScreen({
         </View>
         <SectionTitle theme={theme} title="В студии" caption={generationAvailable ? 'Подготовьте запуск.' : unavailableMessage} action={generationAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
         <View style={styles.creationGrid}>
-          {creationCards.map((item) => (
-            <Pressable key={item.title} testID={`create-${item.title}`} disabled={!generationAvailable} onPress={() => onCreator(item.title)} style={[styles.creationCard, { backgroundColor: theme.card, borderColor: theme.border, opacity: generationAvailable ? 1 : 0.55 }]}>
-              <Feather name={item.icon} size={18} color={theme.tint} />
-              <View><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.title}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View>
+          {creationCards.map((item, index) => (
+            <Pressable
+              key={item.title}
+              testID={`create-${item.title}`}
+              onPress={() => generationAvailable ? onCreator(item.title) : onToast(unavailableMessage)}
+              style={[styles.creationCard, { borderColor: theme.border }]}
+            >
+              <Image
+                source={feedCreationImages[index]}
+                resizeMode="cover"
+                style={styles.feedCreateArtwork}
+              />
+              <LinearGradient
+                colors={['transparent', 'rgba(8, 9, 9, 0.08)', 'rgba(8, 9, 9, 0.72)']}
+                locations={[0, 0.62, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.feedCreateContent}>
+                <View style={styles.feedCreateIcon}>
+                  <Feather name={item.icon} size={15} color={theme.primaryForeground} />
+                </View>
+                <View>
+                  <Text style={[styles.cardTitle, styles.feedCreateTitle]}>{item.title}</Text>
+                  <Text style={[styles.cardDetail, styles.feedCreateDetail]}>{item.detail}</Text>
+                </View>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -1793,20 +1815,20 @@ function FeedScreen({
             <Pressable
               key={name}
               testID={`feed-create-${name}`}
-              disabled={!generationAvailable}
-              onPress={() => onCreate(name)}
+              onPress={() => generationAvailable ? onCreate(name) : undefined}
               style={[styles.feedCreateCard, { borderColor: theme.border }]}
             >
-              <ImageBackground
+              <Image
                 source={feedCreationImages[index]}
                 resizeMode="cover"
-                imageStyle={styles.feedCreateImage}
-                style={styles.feedCreateImageBackground}
-              >
-                <LinearGradient
-                  colors={['rgba(8, 9, 9, 0.04)', 'rgba(8, 9, 9, 0.9)']}
-                  style={StyleSheet.absoluteFill}
-                />
+                style={styles.feedCreateArtwork}
+              />
+              <LinearGradient
+                colors={['transparent', 'rgba(8, 9, 9, 0.08)', 'rgba(8, 9, 9, 0.72)']}
+                locations={[0, 0.62, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.feedCreateContent}>
                 <View style={styles.feedCreateIcon}>
                   <Feather
                     name={index === 0 ? 'image' : index === 1 ? 'film' : 'music'}
@@ -1820,7 +1842,7 @@ function FeedScreen({
                     {generationAvailable ? 'Создать' : 'Скоро'}
                   </Text>
                 </View>
-              </ImageBackground>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -2660,7 +2682,7 @@ const mainStyles = StyleSheet.create({
   sectionCaption: { marginTop: 4, fontSize: typography.micro, fontFamily: 'Inter_400Regular' },
   sectionAction: { fontSize: typography.caption, fontFamily: 'Inter_600SemiBold' },
   creationGrid: { flexDirection: 'row', gap: 8 },
-  creationCard: { flex: 1, minHeight: 108, padding: 12, borderWidth: 1, borderRadius: 17, justifyContent: 'space-between' },
+  creationCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 17 },
   cardTitle: { fontSize: typography.body, fontFamily: 'Inter_600SemiBold' },
   cardDetail: { marginTop: 4, fontSize: typography.micro, lineHeight: 13, fontFamily: 'Inter_400Regular' },
   badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
@@ -2693,8 +2715,8 @@ const mainStyles = StyleSheet.create({
   featuredTitle: { marginTop: 6, fontSize: typography.titleMedium, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
   feedCreateCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 14 },
-  feedCreateImageBackground: { flex: 1, justifyContent: 'space-between', padding: 10 },
-  feedCreateImage: { borderRadius: 13 },
+  feedCreateArtwork: { position: 'absolute', width: '100%', height: '100%' },
+  feedCreateContent: { flex: 1, justifyContent: 'space-between', padding: 10 },
   feedCreateIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(8, 9, 9, 0.52)' },
   feedCreateTitle: { color: '#FFFFFF' },
   feedCreateDetail: { color: 'rgba(255, 255, 255, 0.72)' },
@@ -2873,7 +2895,7 @@ const taskStyles = StyleSheet.create({
   sectionCaption: { marginTop: 4, fontSize: 10, fontFamily: 'Inter_400Regular' },
   sectionAction: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
   creationGrid: { flexDirection: 'row', gap: 8 },
-  creationCard: { flex: 1, minHeight: 108, padding: 12, borderWidth: 1, borderRadius: 17, justifyContent: 'space-between' },
+  creationCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 17 },
   cardTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   cardDetail: { marginTop: 4, fontSize: 9, lineHeight: 13, fontFamily: 'Inter_400Regular' },
   badge: { position: 'absolute', top: 9, left: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, fontSize: 8, fontFamily: 'Inter_600SemiBold' },
@@ -2906,8 +2928,8 @@ const taskStyles = StyleSheet.create({
   featuredTitle: { marginTop: 6, fontSize: 22, lineHeight: 25, fontFamily: 'Inter_700Bold', letterSpacing: -0.7 },
   feedCreateGrid: { flexDirection: 'row', gap: 7 },
   feedCreateCard: { flex: 1, minHeight: 126, overflow: 'hidden', borderWidth: 1, borderRadius: 14 },
-  feedCreateImageBackground: { flex: 1, justifyContent: 'space-between', padding: 10 },
-  feedCreateImage: { borderRadius: 13 },
+  feedCreateArtwork: { position: 'absolute', width: '100%', height: '100%' },
+  feedCreateContent: { flex: 1, justifyContent: 'space-between', padding: 10 },
   feedCreateIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(8, 9, 9, 0.52)' },
   feedCreateTitle: { color: '#FFFFFF' },
   feedCreateDetail: { color: 'rgba(255, 255, 255, 0.72)' },
