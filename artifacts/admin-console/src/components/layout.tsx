@@ -13,7 +13,8 @@ import {
   Layers,
   RefreshCw,
   Cpu,
-  BarChart4
+  BarChart4,
+  Film
 } from "lucide-react"
 
 const NAV_ITEMS = [
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/generations", label: "Generations", icon: Layers },
   { href: "/assets", label: "Assets", icon: ImageIcon },
   { href: "/projects", label: "Projects", icon: FolderGit2 },
+  { href: "/video-templates", label: "Video Templates", icon: Film },
   { href: "/credits", label: "Credits", icon: Coins },
   { href: "/activity", label: "Activity", icon: Activity },
   { href: "/ai-models", label: "AI Models", icon: Cpu },

@@ -230,6 +230,44 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [image, video, audio] } }
       responses:
         "200": { description: Admin assets, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAssetList" } } } }
+  /admin/video-templates:
+    get:
+      operationId: listAdminVideoTemplates
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Video templates, content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplateList" } } } }
+    post:
+      operationId: createAdminVideoTemplate
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplateInput" } } }
+      responses:
+        "201": { description: Created video template, content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplate" } } } }
+  /admin/video-templates/upload-url:
+    post:
+      operationId: createAdminVideoTemplateUpload
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplateUploadInput" } } }
+      responses:
+        "201": { description: Upload target, content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplateUploadTarget" } } } }
+  /admin/video-templates/{templateId}:
+    patch:
+      operationId: updateAdminVideoTemplate
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplateUpdate" } } }
+      responses:
+        "200": { description: Updated video template, content: { application/json: { schema: { $ref: "#/components/schemas/AdminVideoTemplate" } } } }
   /admin/projects:
     get:
       operationId: listAdminProjects
@@ -760,6 +798,65 @@ components:
       properties:
         data: { type: array, items: { $ref: "#/components/schemas/AdminAsset" } }
         pagination: { $ref: "#/components/schemas/AdminPagination" }
+    AdminVideoTemplateAsset:
+      type: object
+      required: [objectPath, originalName, contentType, sizeBytes]
+      properties:
+        objectPath: { type: string, minLength: 1 }
+        originalName: { type: string, minLength: 1, maxLength: 255 }
+        contentType: { type: string, enum: [video/mp4, image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: string }
+        url: { type: string }
+    AdminVideoTemplate:
+      type: object
+      required: [id, title, prompt, status, video, sourceImages, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        prompt: { type: string }
+        status: { type: string, enum: [draft, published] }
+        video: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
+        sourceImages: { type: array, items: { $ref: "#/components/schemas/AdminVideoTemplateAsset" } }
+        createdBy: { type: string }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminVideoTemplateList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AdminVideoTemplate" } }
+    AdminVideoTemplateInput:
+      type: object
+      required: [title, prompt, status, video, sourceImages]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        prompt: { type: string, minLength: 1, maxLength: 4000 }
+        status: { type: string, enum: [draft, published] }
+        video: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
+        sourceImages: { type: array, minItems: 1, maxItems: 8, items: { $ref: "#/components/schemas/AdminVideoTemplateAsset" } }
+    AdminVideoTemplateUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ["string", "null"], maxLength: 500 }
+        prompt: { type: string, minLength: 1, maxLength: 4000 }
+        status: { type: string, enum: [draft, published] }
+    AdminVideoTemplateUploadInput:
+      type: object
+      required: [originalName, contentType]
+      properties:
+        originalName: { type: string, minLength: 1, maxLength: 255 }
+        contentType: { type: string, enum: [video/mp4, image/jpeg, image/png, image/webp] }
+    AdminVideoTemplateUploadTarget:
+      type: object
+      required: [objectPath, uploadUrl, contentType]
+      properties:
+        objectPath: { type: string }
+        uploadUrl: { type: string }
+        contentType: { type: string }
     AdminProject:
       type: object
       required: [id, ownerId, ownerName, title, createdAt, updatedAt]

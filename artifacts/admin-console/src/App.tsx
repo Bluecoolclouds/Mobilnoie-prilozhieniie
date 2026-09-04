@@ -38,6 +38,7 @@ import Access from '@/pages/access';
 import AiModels from '@/pages/ai-models';
 import AiCosts from '@/pages/ai-costs';
 import AiTokens from '@/pages/ai-tokens';
+import VideoTemplates from '@/pages/video-templates';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(
@@ -125,6 +126,7 @@ function Router() {
         <Route path="/projects" component={Projects} />
         <Route path="/credits" component={Credits} />
         <Route path="/activity" component={Activity} />
+        <Route path="/video-templates" component={VideoTemplates} />
         <Route path="/access" component={AccessRoute} />
         <Route path="/ai-models" component={AiModels} />
         <Route path="/ai-costs" component={AiCosts} />

@@ -672,6 +672,185 @@ export const ListAdminAssetsResponse = zod.object({
 })
 
 
+
+export const listAdminVideoTemplatesResponseDataItemVideoOriginalNameMax = 255;
+
+
+export const listAdminVideoTemplatesResponseDataItemSourceImagesItemOriginalNameMax = 255;
+
+
+
+export const ListAdminVideoTemplatesResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "prompt": zod.string(),
+  "status": zod.enum(['draft', 'published']),
+  "video": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(listAdminVideoTemplatesResponseDataItemVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "sourceImages": zod.array(zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(listAdminVideoTemplatesResponseDataItemSourceImagesItemOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+})),
+  "createdBy": zod.string(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const createAdminVideoTemplateBodyTitleMax = 120;
+
+export const createAdminVideoTemplateBodyDescriptionMax = 500;
+
+export const createAdminVideoTemplateBodyPromptMax = 4000;
+
+
+export const createAdminVideoTemplateBodyVideoOriginalNameMax = 255;
+
+
+export const createAdminVideoTemplateBodySourceImagesItemOriginalNameMax = 255;
+
+export const createAdminVideoTemplateBodySourceImagesMax = 8;
+
+
+
+export const CreateAdminVideoTemplateBody = zod.object({
+  "title": zod.string().min(1).max(createAdminVideoTemplateBodyTitleMax),
+  "description": zod.string().max(createAdminVideoTemplateBodyDescriptionMax).optional(),
+  "prompt": zod.string().min(1).max(createAdminVideoTemplateBodyPromptMax),
+  "status": zod.enum(['draft', 'published']),
+  "video": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateBodyVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "sourceImages": zod.array(zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateBodySourceImagesItemOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+})).min(1).max(createAdminVideoTemplateBodySourceImagesMax)
+})
+
+
+export const createAdminVideoTemplateResponseVideoOriginalNameMax = 255;
+
+
+export const createAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
+
+
+
+export const CreateAdminVideoTemplateResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "prompt": zod.string(),
+  "status": zod.enum(['draft', 'published']),
+  "video": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateResponseVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "sourceImages": zod.array(zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateResponseSourceImagesItemOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+})),
+  "createdBy": zod.string(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const createAdminVideoTemplateUploadBodyOriginalNameMax = 255;
+
+
+
+export const CreateAdminVideoTemplateUploadBody = zod.object({
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateUploadBodyOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const CreateAdminVideoTemplateUploadResponse = zod.object({
+  "objectPath": zod.string(),
+  "uploadUrl": zod.string(),
+  "contentType": zod.string()
+})
+
+
+export const UpdateAdminVideoTemplateParams = zod.object({
+  "templateId": zod.coerce.string()
+})
+
+export const updateAdminVideoTemplateBodyTitleMax = 120;
+
+export const updateAdminVideoTemplateBodyDescriptionMax = 500;
+
+export const updateAdminVideoTemplateBodyPromptMax = 4000;
+
+
+
+export const UpdateAdminVideoTemplateBody = zod.object({
+  "title": zod.string().min(1).max(updateAdminVideoTemplateBodyTitleMax).optional(),
+  "description": zod.string().max(updateAdminVideoTemplateBodyDescriptionMax).nullish(),
+  "prompt": zod.string().min(1).max(updateAdminVideoTemplateBodyPromptMax).optional(),
+  "status": zod.enum(['draft', 'published']).optional()
+})
+
+
+export const updateAdminVideoTemplateResponseVideoOriginalNameMax = 255;
+
+
+export const updateAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
+
+
+
+export const UpdateAdminVideoTemplateResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "prompt": zod.string(),
+  "status": zod.enum(['draft', 'published']),
+  "video": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(updateAdminVideoTemplateResponseVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "sourceImages": zod.array(zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(updateAdminVideoTemplateResponseSourceImagesItemOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+})),
+  "createdBy": zod.string(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
 export const listAdminProjectsQueryPageDefault = 1;
 
 export const listAdminProjectsQueryPageSizeDefault = 25;

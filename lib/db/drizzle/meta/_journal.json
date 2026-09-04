@@ -71,6 +71,13 @@
       "when": 1788131600000,
       "tag": "0009_seed-together-seedance",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1788541908030,
+      "tag": "0010_groovy_microbe",
+      "breakpoints": true
     }
   ]
 }

@@ -34,6 +34,12 @@ import type {
   AdminOverview,
   AdminProjectList,
   AdminUserList,
+  AdminVideoTemplate,
+  AdminVideoTemplateInput,
+  AdminVideoTemplateList,
+  AdminVideoTemplateUpdate,
+  AdminVideoTemplateUploadInput,
+  AdminVideoTemplateUploadTarget,
   AiChatRequest,
   AiChatResponse,
   Asset,
@@ -1769,6 +1775,273 @@ export function useListAdminAssets<TData = Awaited<ReturnType<typeof listAdminAs
 
 
 
+
+export const getListAdminVideoTemplatesUrl = () => {
+
+
+
+
+  return `/api/admin/video-templates`
+}
+
+export const listAdminVideoTemplates = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminVideoTemplateList> => {
+
+  return customFetch<AdminVideoTemplateList>(getListAdminVideoTemplatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminVideoTemplatesQueryKey = () => {
+    return [
+    `/api/admin/video-templates`
+    ] as const;
+    }
+
+
+export const getListAdminVideoTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listAdminVideoTemplates>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminVideoTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminVideoTemplatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminVideoTemplates>>> = ({ signal }) => listAdminVideoTemplates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminVideoTemplates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAdminVideoTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminVideoTemplates>>>
+export type ListAdminVideoTemplatesQueryError = ErrorType<unknown>
+
+
+
+export function useListAdminVideoTemplates<TData = Awaited<ReturnType<typeof listAdminVideoTemplates>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAdminVideoTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAdminVideoTemplatesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAdminVideoTemplateUrl = () => {
+
+
+
+
+  return `/api/admin/video-templates`
+}
+
+export const createAdminVideoTemplate = async (adminVideoTemplateInput: AdminVideoTemplateInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminVideoTemplate> => {
+
+  return customFetch<AdminVideoTemplate>(getCreateAdminVideoTemplateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminVideoTemplateInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminVideoTemplateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplate>>, TError,{data: BodyType<AdminVideoTemplateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplate>>, TError,{data: BodyType<AdminVideoTemplateInput>}, TContext> => {
+
+const mutationKey = ['createAdminVideoTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminVideoTemplate>>, {data: BodyType<AdminVideoTemplateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminVideoTemplate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminVideoTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminVideoTemplate>>>
+    export type CreateAdminVideoTemplateMutationBody = BodyType<AdminVideoTemplateInput>
+    export type CreateAdminVideoTemplateMutationError = ErrorType<unknown>
+
+    export const useCreateAdminVideoTemplate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplate>>, TError,{data: BodyType<AdminVideoTemplateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminVideoTemplate>>,
+        TError,
+        {data: BodyType<AdminVideoTemplateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAdminVideoTemplateMutationOptions(options));
+    }
+
+export const getCreateAdminVideoTemplateUploadUrl = () => {
+
+
+
+
+  return `/api/admin/video-templates/upload-url`
+}
+
+export const createAdminVideoTemplateUpload = async (adminVideoTemplateUploadInput: AdminVideoTemplateUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminVideoTemplateUploadTarget> => {
+
+  return customFetch<AdminVideoTemplateUploadTarget>(getCreateAdminVideoTemplateUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminVideoTemplateUploadInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminVideoTemplateUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>, TError,{data: BodyType<AdminVideoTemplateUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>, TError,{data: BodyType<AdminVideoTemplateUploadInput>}, TContext> => {
+
+const mutationKey = ['createAdminVideoTemplateUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>, {data: BodyType<AdminVideoTemplateUploadInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminVideoTemplateUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminVideoTemplateUploadMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>>
+    export type CreateAdminVideoTemplateUploadMutationBody = BodyType<AdminVideoTemplateUploadInput>
+    export type CreateAdminVideoTemplateUploadMutationError = ErrorType<unknown>
+
+    export const useCreateAdminVideoTemplateUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>, TError,{data: BodyType<AdminVideoTemplateUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminVideoTemplateUpload>>,
+        TError,
+        {data: BodyType<AdminVideoTemplateUploadInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAdminVideoTemplateUploadMutationOptions(options));
+    }
+
+export const getUpdateAdminVideoTemplateUrl = (templateId: string,) => {
+
+
+
+
+  return `/api/admin/video-templates/${templateId}`
+}
+
+export const updateAdminVideoTemplate = async (templateId: string,
+    adminVideoTemplateUpdate: AdminVideoTemplateUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminVideoTemplate> => {
+
+  return customFetch<AdminVideoTemplate>(getUpdateAdminVideoTemplateUrl(templateId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminVideoTemplateUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminVideoTemplateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminVideoTemplate>>, TError,{templateId: string;data: BodyType<AdminVideoTemplateUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminVideoTemplate>>, TError,{templateId: string;data: BodyType<AdminVideoTemplateUpdate>}, TContext> => {
+
+const mutationKey = ['updateAdminVideoTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminVideoTemplate>>, {templateId: string;data: BodyType<AdminVideoTemplateUpdate>}> = (props) => {
+          const {templateId,data} = props ?? {};
+
+          return  updateAdminVideoTemplate(templateId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminVideoTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminVideoTemplate>>>
+    export type UpdateAdminVideoTemplateMutationBody = BodyType<AdminVideoTemplateUpdate>
+    export type UpdateAdminVideoTemplateMutationError = ErrorType<unknown>
+
+    export const useUpdateAdminVideoTemplate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminVideoTemplate>>, TError,{templateId: string;data: BodyType<AdminVideoTemplateUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminVideoTemplate>>,
+        TError,
+        {templateId: string;data: BodyType<AdminVideoTemplateUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateAdminVideoTemplateMutationOptions(options));
+    }
 
 export const getListAdminProjectsUrl = (params?: ListAdminProjectsParams,) => {
   const normalizedParams = new URLSearchParams();

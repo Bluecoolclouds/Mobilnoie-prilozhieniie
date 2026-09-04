@@ -722,6 +722,139 @@ export interface AdminAssetList {
   pagination: AdminPagination;
 }
 
+export type AdminVideoTemplateAssetContentType = typeof AdminVideoTemplateAssetContentType[keyof typeof AdminVideoTemplateAssetContentType];
+
+
+export const AdminVideoTemplateAssetContentType = {
+  'video/mp4': 'video/mp4',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface AdminVideoTemplateAsset {
+  /** @minLength 1 */
+  objectPath: string;
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  originalName: string;
+  contentType: AdminVideoTemplateAssetContentType;
+  sizeBytes: string;
+  url?: string;
+}
+
+export type AdminVideoTemplateStatus = typeof AdminVideoTemplateStatus[keyof typeof AdminVideoTemplateStatus];
+
+
+export const AdminVideoTemplateStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export interface AdminVideoTemplate {
+  id: string;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  prompt: string;
+  status: AdminVideoTemplateStatus;
+  video: AdminVideoTemplateAsset;
+  sourceImages: AdminVideoTemplateAsset[];
+  createdBy: string;
+  /** @nullable */
+  publishedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminVideoTemplateList {
+  data: AdminVideoTemplate[];
+}
+
+export type AdminVideoTemplateInputStatus = typeof AdminVideoTemplateInputStatus[keyof typeof AdminVideoTemplateInputStatus];
+
+
+export const AdminVideoTemplateInputStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export interface AdminVideoTemplateInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  title: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  prompt: string;
+  status: AdminVideoTemplateInputStatus;
+  video: AdminVideoTemplateAsset;
+  /**
+     * @minItems 1
+     * @maxItems 8
+     */
+  sourceImages: AdminVideoTemplateAsset[];
+}
+
+export type AdminVideoTemplateUpdateStatus = typeof AdminVideoTemplateUpdateStatus[keyof typeof AdminVideoTemplateUpdateStatus];
+
+
+export const AdminVideoTemplateUpdateStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export interface AdminVideoTemplateUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  title?: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  prompt?: string;
+  status?: AdminVideoTemplateUpdateStatus;
+}
+
+export type AdminVideoTemplateUploadInputContentType = typeof AdminVideoTemplateUploadInputContentType[keyof typeof AdminVideoTemplateUploadInputContentType];
+
+
+export const AdminVideoTemplateUploadInputContentType = {
+  'video/mp4': 'video/mp4',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface AdminVideoTemplateUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  originalName: string;
+  contentType: AdminVideoTemplateUploadInputContentType;
+}
+
+export interface AdminVideoTemplateUploadTarget {
+  objectPath: string;
+  uploadUrl: string;
+  contentType: string;
+}
+
 export interface AdminProject {
   id: string;
   ownerId: string;

@@ -16,6 +16,14 @@ import {
   ListAdminProjectsResponse,
   ListAdminUsersQueryParams,
   ListAdminUsersResponse,
+  ListAdminVideoTemplatesResponse,
+  CreateAdminVideoTemplateBody,
+  CreateAdminVideoTemplateResponse,
+  CreateAdminVideoTemplateUploadBody,
+  CreateAdminVideoTemplateUploadResponse,
+  UpdateAdminVideoTemplateBody,
+  UpdateAdminVideoTemplateParams,
+  UpdateAdminVideoTemplateResponse,
 } from "@workspace/api-zod";
 import {
   creditLedger,
@@ -24,6 +32,7 @@ import {
   mediaAssets,
   projects,
   users,
+  videoTemplates,
 } from "@workspace/db";
 import {
   attemptAdminBootstrap,
@@ -33,6 +42,7 @@ import {
   requireAdmin,
 } from "../middlewares/admin";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { createReadUrl, createUploadUrl, verifyUploadedObject } from "../lib/objectStorage";
 
 const router: IRouter = Router();
 
@@ -299,6 +309,111 @@ router.get("/admin/assets", requireAdmin, async (req, res): Promise<void> => {
   ]);
 
   res.json(ListAdminAssetsResponse.parse({ data, pagination: pageResponse(page, pageSize, total) }));
+});
+
+router.get("/admin/video-templates", requireAdmin, async (_req, res): Promise<void> => {
+  const templates = await db.select().from(videoTemplates).orderBy(desc(videoTemplates.createdAt));
+  const data = await Promise.all(templates.map(async (template) => ({
+    ...template,
+    video: {
+      ...template.video,
+      url: await createReadUrl(template.video.objectPath),
+    },
+    sourceImages: await Promise.all(template.sourceImages.map(async (asset) => ({
+      ...asset,
+      url: await createReadUrl(asset.objectPath),
+    }))),
+  })));
+  res.json(ListAdminVideoTemplatesResponse.parse({ data }));
+});
+
+router.post("/admin/video-templates/upload-url", requireAdmin, async (req, res): Promise<void> => {
+  const input = CreateAdminVideoTemplateUploadBody.safeParse(req.body);
+  if (!input.success) {
+    res.status(400).json({ error: input.error.message });
+    return;
+  }
+  const upload = await createUploadUrl(
+    `admin-template-${(req as AuthenticatedRequest).userId}`,
+    input.data.contentType,
+  );
+  res.status(201).json(CreateAdminVideoTemplateUploadResponse.parse(upload));
+});
+
+router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<void> => {
+  const input = CreateAdminVideoTemplateBody.safeParse(req.body);
+  if (!input.success) {
+    res.status(400).json({ error: input.error.message });
+    return;
+  }
+  if (input.data.video.contentType !== "video/mp4") {
+    res.status(400).json({ error: "Итоговый файл должен быть MP4-видео" });
+    return;
+  }
+  if (input.data.sourceImages.some((asset) => !asset.contentType.startsWith("image/"))) {
+    res.status(400).json({ error: "Исходные материалы должны быть изображениями" });
+    return;
+  }
+
+  const [videoCheck, ...imageChecks] = await Promise.all([
+    verifyUploadedObject(input.data.video.objectPath, {
+      contentType: input.data.video.contentType,
+      maxBytes: 500 * 1024 * 1024,
+    }),
+    ...input.data.sourceImages.map((asset) => verifyUploadedObject(asset.objectPath, {
+      contentType: asset.contentType,
+      maxBytes: 25 * 1024 * 1024,
+    })),
+  ]);
+  if (!videoCheck.valid || imageChecks.some((result) => !result.valid)) {
+    res.status(400).json({ error: "Один или несколько файлов не загружены или имеют неверный формат" });
+    return;
+  }
+
+  const status = input.data.status;
+  const [created] = await db.insert(videoTemplates).values({
+    title: input.data.title.trim(),
+    description: input.data.description?.trim() || null,
+    prompt: input.data.prompt.trim(),
+    status,
+    video: {
+      ...input.data.video,
+      sizeBytes: String(videoCheck.size),
+    },
+    sourceImages: input.data.sourceImages.map((asset, index) => ({
+      ...asset,
+      sizeBytes: String(imageChecks[index].valid ? imageChecks[index].size : 0),
+    })),
+    createdBy: (req as AuthenticatedRequest).userId,
+    publishedAt: status === "published" ? new Date() : null,
+  }).returning();
+
+  res.status(201).json(CreateAdminVideoTemplateResponse.parse(created));
+});
+
+router.patch("/admin/video-templates/:templateId", requireAdmin, async (req, res): Promise<void> => {
+  const params = UpdateAdminVideoTemplateParams.safeParse(req.params);
+  const input = UpdateAdminVideoTemplateBody.safeParse(req.body);
+  if (!params.success || !input.success) {
+    res.status(400).json({ error: "Некорректные данные шаблона" });
+    return;
+  }
+  const [existing] = await db.select().from(videoTemplates)
+    .where(eq(videoTemplates.id, params.data.templateId)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Шаблон не найден" });
+    return;
+  }
+
+  const nextStatus = input.data.status ?? existing.status;
+  const [updated] = await db.update(videoTemplates).set({
+    ...input.data,
+    description: input.data.description === undefined ? existing.description : input.data.description,
+    publishedAt: nextStatus === "published" ? (existing.publishedAt ?? new Date()) : null,
+    updatedAt: new Date(),
+  }).where(eq(videoTemplates.id, existing.id)).returning();
+
+  res.json(UpdateAdminVideoTemplateResponse.parse(updated));
 });
 
 router.get("/admin/projects", requireAdmin, async (req, res): Promise<void> => {
