@@ -450,9 +450,19 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
       publishedAt: status === "published" ? new Date() : null,
     }).returning();
   } catch (error) {
-    await deleteObject(optimizedPoster.objectPath).catch((cleanupError) => {
-      req.log.error({ err: cleanupError }, "Failed to clean up optimized template poster");
-    });
+    await Promise.all([
+      optimizedPoster.objectPath,
+      input.data.video.objectPath,
+      input.data.poster.objectPath,
+      ...input.data.sourceImages.map((asset) => asset.objectPath),
+    ].map(async (objectPath) => {
+      await deleteObject(objectPath).catch((cleanupError) => {
+        req.log.error(
+          { err: cleanupError, objectPath },
+          "Failed to clean up unsaved template object",
+        );
+      });
+    }));
     throw error;
   }
 

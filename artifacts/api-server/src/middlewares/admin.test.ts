@@ -447,11 +447,18 @@ test("downscales a large uploaded poster and persists the optimized object in th
   assert.equal((optimizedMetadata.width ?? 0) <= 1080, true);
   assert.equal((optimizedMetadata.height ?? 0) <= 1350, true);
   assert.equal(storedObjects.has(objectName(posterPath)), false);
+  assert.equal(storedObjects.has(objectName(created.video.objectPath)), true);
+  assert.equal(
+    created.sourceImages.every((asset) =>
+      storedObjects.has(objectName(asset.objectPath))
+    ),
+    true,
+  );
 
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
 
-test("removes the optimized poster when deleting the source prevents template persistence", async () => {
+test("removes every unsaved template object without replacing the persistence error", async () => {
   const userId = `template_admin_${randomUUID()}`;
   process.env.ADMIN_CLERK_USER_IDS = userId;
   const posterPath = uploadPath(userId);
@@ -483,6 +490,13 @@ test("removes the optimized poster when deleting the source prevents template pe
     .where(eq(videoTemplates.title, requestBody.title));
   assert.equal(matchingTemplates.length, 0);
   assert.equal(storedObjects.has(objectName(posterPath)), true);
+  assert.equal(storedObjects.has(objectName(requestBody.video.objectPath)), false);
+  assert.equal(
+    requestBody.sourceImages.every((asset) =>
+      !storedObjects.has(objectName(asset.objectPath))
+    ),
+    true,
+  );
   assert.equal(
     [...storedObjects.keys()].some((name) =>
       name.startsWith(`private/media/admin-template-${userId}/posters/`)
