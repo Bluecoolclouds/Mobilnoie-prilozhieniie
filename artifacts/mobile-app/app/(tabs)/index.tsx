@@ -42,6 +42,7 @@ import {
   getListGenerationsQueryKey,
   getListImageModelsQueryKey,
   getListProjectsQueryKey,
+  getListVideoTemplatesQueryKey,
   createGeneration,
   type Asset,
   type AiChatGenerationProposal,
@@ -50,6 +51,7 @@ import {
   type ImageModel,
   type Project,
   type User,
+  type VideoTemplate,
   useCreateGeneration,
   useCreateAssetUpload,
   useDeleteAsset,
@@ -61,6 +63,7 @@ import {
   useListGenerations,
     getListVideoModelsQueryKey,
   useListVideoModels,
+  useListVideoTemplates,
   type VideoModel,
   type VideoCreditOption,
 useListImageModels,
@@ -442,6 +445,44 @@ function TemplateCarousel({
       ))}
     </ScrollView>
   );
+}
+
+function PublishedTemplateCard({ theme, template, onPress, width = 160 }: {
+  theme: Theme;
+  template: VideoTemplate;
+  onPress: (template: VideoTemplate) => void;
+  width?: number | string;
+}) {
+  const player = useVideoPlayer(template.video.url, (videoPlayer) => {
+    videoPlayer.loop = true;
+    videoPlayer.muted = true;
+  });
+  useEffect(() => {
+    player.play();
+  }, [player]);
+  return (
+    <Pressable testID={`video-template-${template.id}`} onPress={() => onPress(template)} style={[styles.mosaicTemplate, { width: width as number, height: 220, backgroundColor: theme.card }]}>
+      {template.sourceImages[0] ? <Image source={{ uri: template.sourceImages[0].url }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : null}
+      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="cover" surfaceType="textureView" playsInline />
+      <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
+      <View style={styles.mosaicCaption}><Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{template.title}</Text></View>
+    </Pressable>
+  );
+}
+
+function PublishedTemplateGallery({ theme, templates, loading, onTemplate, mosaic = false }: {
+  theme: Theme;
+  templates: VideoTemplate[];
+  loading: boolean;
+  onTemplate: (template: VideoTemplate) => void;
+  mosaic?: boolean;
+}) {
+  if (loading) return <View style={styles.stateCard}><ActivityIndicator color={theme.tint} /></View>;
+  if (templates.length === 0) return <View style={[styles.compactStateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Опубликованных шаблонов пока нет.</Text></View>;
+  if (mosaic) {
+    return <View style={styles.templateMosaic}>{[0, 1].map((column) => <View key={column} style={styles.templateColumn}>{templates.filter((_, index) => index % 2 === column).map((template) => <PublishedTemplateCard key={template.id} theme={theme} template={template} onPress={onTemplate} width="100%" />)}</View>)}</View>;
+  }
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templateCarouselContent}>{templates.map((template) => <PublishedTemplateCard key={template.id} theme={theme} template={template} onPress={onTemplate} />)}</ScrollView>;
 }
 
 function Header({
@@ -875,6 +916,13 @@ function AuthenticatedMeduhaApp() {
       staleTime: 5 * 60_000,
     },
   });
+  const videoTemplatesQuery = useListVideoTemplates({
+    query: {
+      queryKey: getListVideoTemplatesQueryKey(),
+      enabled: accountActive,
+      staleTime: 60_000,
+    },
+  });
   const videoModels = videoModelsQuery.data?.data ?? [];
 
   const [screen, setScreen] = useState<AppScreen>('studio');
@@ -883,6 +931,7 @@ function AuthenticatedMeduhaApp() {
   const [mode, setMode] = useState<CreationMode>('Фото');
   const [selectedOptionIndex, setSelectedOptionIndex] = useState(0);
   const [selectedPreset, setSelectedPreset] = useState(0);
+  const [selectedVideoTemplate, setSelectedVideoTemplate] = useState<VideoTemplate | null>(null);
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
   const [projectTitle, setProjectTitle] = useState('Новая работа');
   const [notice, setNotice] = useState('');
@@ -993,6 +1042,39 @@ function AuthenticatedMeduhaApp() {
     }
     setSheetOpen(false);
     setScreen('creator');
+  };
+
+  const recreateVideoTemplate = async (template: VideoTemplate) => {
+    if (referenceUploading) return;
+    setReferenceUploading(true);
+    try {
+      const imported: AppReferenceAsset[] = [];
+      for (const source of template.sourceImages) {
+        const response = await fetch(source.url);
+        if (!response.ok) throw new Error('Template source download failed');
+        const body = await response.blob();
+        const upload = await createAssetUploadMutation.mutateAsync({
+          data: { name: source.originalName, size: body.size, contentType: source.contentType },
+        });
+        const uploadResponse = await fetch(upload.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': source.contentType },
+          body,
+        });
+        if (!uploadResponse.ok) throw new Error('Template source upload failed');
+        const asset = await confirmAssetUploadMutation.mutateAsync({ assetId: upload.asset.id });
+        imported.push({ asset, previewUri: source.url, type: 'image' });
+      }
+      setVideoFrames([]);
+      setVideoReferences(imported);
+      setProjectTitle(template.title);
+      await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
+      openCreator('Видео', template.prompt);
+    } catch {
+      toast('Не удалось подготовить референсы шаблона');
+    } finally {
+      setReferenceUploading(false);
+    }
   };
 
   const toggleTheme = () => {
@@ -1525,6 +1607,9 @@ function AuthenticatedMeduhaApp() {
       );
     }
     if (screen === 'preset') {
+      if (selectedVideoTemplate) {
+        return <PublishedPresetScreen theme={theme} template={selectedVideoTemplate} importing={referenceUploading} onBack={() => setScreen('studio')} onCreate={() => { void recreateVideoTemplate(selectedVideoTemplate); }} />;
+      }
       return (
         <PresetScreen
           theme={theme}
@@ -1615,6 +1700,9 @@ function AuthenticatedMeduhaApp() {
           onCreate={openCreator}
           generationAvailable={generationAvailable}
           onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
+          templates={videoTemplatesQuery.data?.data ?? []}
+          templatesLoading={videoTemplatesQuery.isLoading}
+          onVideoTemplate={(template) => { setSelectedVideoTemplate(template); setScreen('preset'); }}
         />
       );
     }
@@ -1628,6 +1716,9 @@ function AuthenticatedMeduhaApp() {
         onOpenSheet={openQuickCreate}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
+        templates={videoTemplatesQuery.data?.data ?? []}
+        templatesLoading={videoTemplatesQuery.isLoading}
+        onVideoTemplate={(template) => { setSelectedVideoTemplate(template); setScreen('preset'); }}
         onCampaign={() => setScreen('campaign')}
         onHistory={() => setScreen('history')}
         onOpenRegistration={() => {
@@ -1729,6 +1820,9 @@ function StudioScreen({
   onHistory,
   onOpenRegistration,
   onToast,
+  templates,
+  templatesLoading,
+  onVideoTemplate,
 }: {
   theme: Theme;
   isSignedIn: boolean;
@@ -1742,6 +1836,9 @@ function StudioScreen({
   onHistory: () => void;
   onOpenRegistration: () => void;
   onToast: (message: string) => void;
+  templates: VideoTemplate[];
+  templatesLoading: boolean;
+  onVideoTemplate: (template: VideoTemplate) => void;
 }) {
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
     { title: 'Фото', detail: generationAvailable ? 'Идея или референс' : 'Скоро', icon: 'image' },
@@ -1814,7 +1911,7 @@ function StudioScreen({
           ))}
         </View>
         <SectionTitle theme={theme} title="Вдохновение" caption="Стили и движение для будущих запусков" action="Все" onPress={() => onToast('Все референсы уже в ленте')} />
-        <TemplateCarousel theme={theme} onPreset={onPreset} />
+        <PublishedTemplateGallery theme={theme} templates={templates} loading={templatesLoading} onTemplate={onVideoTemplate} />
         <Pressable testID="active-campaign" onPress={onCampaign} style={[styles.campaignCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.campaignTop}>
             <View><Text style={[styles.eyebrow, { color: theme.success }]}>Активная кампания</Text><Text style={[styles.campaignTitle, { color: theme.foreground }]}>Долгая дорога домой</Text><Text style={[styles.campaignDetail, { color: theme.mutedForeground }]}>4 кадра · 58% готово · 2 решения</Text></View>
@@ -1861,6 +1958,9 @@ function FeedScreen({
   onOpenMedia,
   onCreate,
   onPreset,
+  templates,
+  templatesLoading,
+  onVideoTemplate,
 }: {
   theme: Theme;
   items: GenerationJob[];
@@ -1869,6 +1969,9 @@ function FeedScreen({
   onOpenMedia: (url: string) => void;
   onCreate: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
+  templates: VideoTemplate[];
+  templatesLoading: boolean;
+  onVideoTemplate: (template: VideoTemplate) => void;
 }) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -1937,7 +2040,7 @@ function FeedScreen({
           </View>
         )}
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
-        <TemplateMosaic theme={theme} indices={feedPresetIndices} heights={[[198, 156, 214], [232, 176, 194]]} fitMedia onPreset={onPreset} />
+        <PublishedTemplateGallery theme={theme} templates={templates} loading={templatesLoading} onTemplate={onVideoTemplate} mosaic />
       </View>
     </ScrollView>
   );
@@ -2310,6 +2413,27 @@ function PresetScreen({ theme, preset, image, onBack, onCreate }: { theme: Theme
         <SectionTitle theme={theme} title="Промпт" />
         <View style={[styles.promptCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.promptText, { color: theme.secondaryForeground }]}>{preset.prompt}</Text></View>
         <Pressable testID="recreate-preset" onPress={onCreate} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Feather name="zap" size={16} color={theme.primaryForeground} /><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Воссоздать</Text></Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+function PublishedPresetScreen({ theme, template, importing, onBack, onCreate }: { theme: Theme; template: VideoTemplate; importing: boolean; onBack: () => void; onCreate: () => void }) {
+  const player = useVideoPlayer(template.video.url);
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <Header theme={theme} title="Шаблон" onBack={onBack} onBell={() => undefined} />
+      <View style={styles.pagePadding}>
+        <Text style={[styles.screenTitle, { color: theme.foreground }]}>{template.title}</Text>
+        <Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{template.description ?? 'Используйте готовую сцену и исходные изображения для нового ролика.'}</Text>
+        <View style={[styles.detailVisual, { backgroundColor: theme.card }]}><VideoView player={player} style={StyleSheet.absoluteFill} nativeControls contentFit="contain" surfaceType="textureView" playsInline /></View>
+        <SectionTitle theme={theme} title="Исходные изображения" caption={`${template.sourceImages.length}`} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templateCarouselContent}>
+          {template.sourceImages.map((source) => <View key={source.url} style={[styles.uploadThumb, { overflow: 'hidden' }]}><Image source={{ uri: source.url }} resizeMode="cover" style={StyleSheet.absoluteFill} /></View>)}
+        </ScrollView>
+        <SectionTitle theme={theme} title="Промпт" />
+        <View style={[styles.promptCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.promptText, { color: theme.secondaryForeground }]}>{template.prompt}</Text></View>
+        <Pressable testID="recreate-video-template" disabled={importing} onPress={onCreate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: importing ? 0.6 : 1 }]}>{importing ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="zap" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{importing ? 'Готовим референсы…' : 'Воссоздать'}</Text></Pressable>
       </View>
     </ScrollView>
   );

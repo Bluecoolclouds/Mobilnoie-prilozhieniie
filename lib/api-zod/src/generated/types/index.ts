@@ -131,3 +131,7 @@ export * from './videoGenerationSettingsResolution';
 export * from './videoModel';
 export * from './videoModelResolutionsItem';
 export * from './videoModelsResponse';
+export * from './videoTemplate';
+export * from './videoTemplateAsset';
+export * from './videoTemplateAssetContentType';
+export * from './videoTemplateList';

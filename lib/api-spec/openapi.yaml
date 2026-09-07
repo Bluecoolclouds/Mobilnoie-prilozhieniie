@@ -143,6 +143,13 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Feed, content: { application/json: { schema: { $ref: "#/components/schemas/FeedResponse" } } } }
+  /video-templates:
+    get:
+      operationId: listVideoTemplates
+      tags: [generations]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Published video templates, content: { application/json: { schema: { $ref: "#/components/schemas/VideoTemplateList" } } } }
   /credits/ledger:
     get:
       operationId: listCreditLedger
@@ -807,6 +814,30 @@ components:
         contentType: { type: string, enum: [video/mp4, image/jpeg, image/png, image/webp] }
         sizeBytes: { type: string }
         url: { type: string }
+    VideoTemplateAsset:
+      type: object
+      required: [originalName, contentType, sizeBytes, url]
+      properties:
+        originalName: { type: string }
+        contentType: { type: string, enum: [video/mp4, image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: string }
+        url: { type: string }
+    VideoTemplate:
+      type: object
+      required: [id, title, prompt, video, sourceImages, publishedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        prompt: { type: string }
+        video: { $ref: "#/components/schemas/VideoTemplateAsset" }
+        sourceImages: { type: array, items: { $ref: "#/components/schemas/VideoTemplateAsset" } }
+        publishedAt: { type: string, format: date-time }
+    VideoTemplateList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/VideoTemplate" } }
     AdminVideoTemplate:
       type: object
       required: [id, title, prompt, status, video, sourceImages, createdBy, createdAt, updatedAt]

@@ -745,6 +745,38 @@ export interface AdminVideoTemplateAsset {
   url?: string;
 }
 
+export type VideoTemplateAssetContentType = typeof VideoTemplateAssetContentType[keyof typeof VideoTemplateAssetContentType];
+
+
+export const VideoTemplateAssetContentType = {
+  'video/mp4': 'video/mp4',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface VideoTemplateAsset {
+  originalName: string;
+  contentType: VideoTemplateAssetContentType;
+  sizeBytes: string;
+  url: string;
+}
+
+export interface VideoTemplate {
+  id: string;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  prompt: string;
+  video: VideoTemplateAsset;
+  sourceImages: VideoTemplateAsset[];
+  publishedAt: string;
+}
+
+export interface VideoTemplateList {
+  data: VideoTemplate[];
+}
+
 export type AdminVideoTemplateStatus = typeof AdminVideoTemplateStatus[keyof typeof AdminVideoTemplateStatus];
 
 

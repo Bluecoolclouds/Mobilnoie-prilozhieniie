@@ -433,6 +433,29 @@ export const GetPersonalFeedResponse = zod.object({
 })
 
 
+export const ListVideoTemplatesResponse = zod.object({
+  "data": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "prompt": zod.string(),
+  "video": zod.object({
+  "originalName": zod.string(),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string()
+}),
+  "sourceImages": zod.array(zod.object({
+  "originalName": zod.string(),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string()
+})),
+  "publishedAt": zod.coerce.date()
+}))
+})
+
+
 export const ListCreditLedgerResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),

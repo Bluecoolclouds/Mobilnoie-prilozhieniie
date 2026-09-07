@@ -10,6 +10,7 @@ import meRouter from "./me";
 import projectsRouter from "./projects";
 import aiRouter from "./ai";
 import capabilitiesRouter from "./capabilities";
+import videoTemplatesRouter from "./video-templates";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,7 @@ router.use(aiRouter);
 router.use(assetsRouter);
 router.use(generationsRouter);
 router.use(feedRouter);
+router.use(videoTemplatesRouter);
 router.use(creditsRouter);
 router.use(adminRouter);
 router.use(adminAiRouter);

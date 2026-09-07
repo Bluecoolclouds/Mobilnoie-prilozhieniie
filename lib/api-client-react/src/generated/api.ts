@@ -69,7 +69,8 @@ import type {
   ReadinessStatus,
   UpdateUserRequest,
   User,
-  VideoModelsResponse
+  VideoModelsResponse,
+  VideoTemplateList
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1187,6 +1188,77 @@ export function useGetPersonalFeed<TData = Awaited<ReturnType<typeof getPersonal
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetPersonalFeedQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListVideoTemplatesUrl = () => {
+
+
+
+
+  return `/api/video-templates`
+}
+
+export const listVideoTemplates = async ( options?: Parameters<typeof customFetch>[1]): Promise<VideoTemplateList> => {
+
+  return customFetch<VideoTemplateList>(getListVideoTemplatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVideoTemplatesQueryKey = () => {
+    return [
+    `/api/video-templates`
+    ] as const;
+    }
+
+
+export const getListVideoTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listVideoTemplates>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVideoTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVideoTemplatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVideoTemplates>>> = ({ signal }) => listVideoTemplates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVideoTemplates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListVideoTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listVideoTemplates>>>
+export type ListVideoTemplatesQueryError = ErrorType<unknown>
+
+
+
+export function useListVideoTemplates<TData = Awaited<ReturnType<typeof listVideoTemplates>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVideoTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListVideoTemplatesQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
