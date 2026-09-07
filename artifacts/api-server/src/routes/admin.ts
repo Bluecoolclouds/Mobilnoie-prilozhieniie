@@ -48,6 +48,7 @@ import {
   deleteObject,
   isOwnedUploadPath,
   optimizeUploadedPoster,
+  PosterOptimizationCapacityError,
   verifyUploadedObject,
 } from "../lib/objectStorage";
 
@@ -403,6 +404,18 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
       ownerId: uploadOwnerId,
     });
   } catch (error) {
+    if (error instanceof PosterOptimizationCapacityError) {
+      req.log.warn("Video template poster optimization capacity exhausted");
+      res.setHeader("Retry-After", "5");
+      res.status(503).type("application/problem+json").json({
+        type: "https://meduha.app/problems/poster-optimization-busy",
+        title: "Сервис обработки постеров временно занят",
+        status: 503,
+        detail: "Повторите загрузку через несколько секунд.",
+        requestId: req.id,
+      });
+      return;
+    }
     req.log.warn({ err: error }, "Video template poster optimization failed");
     res.status(422).json({
       error: "Не удалось обработать постер. Загрузите исправное изображение меньшего разрешения.",

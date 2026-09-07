@@ -6,6 +6,69 @@ const POSTER_MAX_WIDTH = 1080;
 const POSTER_MAX_HEIGHT = 1350;
 const POSTER_WEBP_QUALITY = 80;
 const POSTER_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+const POSTER_OPTIMIZATION_CONCURRENCY = 2;
+const POSTER_OPTIMIZATION_MAX_QUEUE = 4;
+const POSTER_OPTIMIZATION_WAIT_MS = 3_000;
+
+sharp.concurrency(1);
+
+export class PosterOptimizationCapacityError extends Error {
+  constructor() {
+    super("Poster optimization capacity is temporarily exhausted");
+    this.name = "PosterOptimizationCapacityError";
+  }
+}
+
+type PosterOptimizationWaiter = {
+  grant: () => void;
+  reject: (error: PosterOptimizationCapacityError) => void;
+  timer: NodeJS.Timeout;
+};
+
+let activePosterOptimizations = 0;
+const posterOptimizationWaiters: PosterOptimizationWaiter[] = [];
+
+function releasePosterOptimizationSlot(): void {
+  const waiter = posterOptimizationWaiters.shift();
+  if (waiter) {
+    clearTimeout(waiter.timer);
+    waiter.grant();
+    return;
+  }
+  activePosterOptimizations -= 1;
+}
+
+async function acquirePosterOptimizationSlot(): Promise<() => void> {
+  if (activePosterOptimizations < POSTER_OPTIMIZATION_CONCURRENCY) {
+    activePosterOptimizations += 1;
+    return releasePosterOptimizationSlot;
+  }
+  if (posterOptimizationWaiters.length >= POSTER_OPTIMIZATION_MAX_QUEUE) {
+    throw new PosterOptimizationCapacityError();
+  }
+
+  return new Promise<() => void>((resolve, reject) => {
+    const waiter: PosterOptimizationWaiter = {
+      grant: () => resolve(releasePosterOptimizationSlot),
+      reject,
+      timer: setTimeout(() => {
+        const index = posterOptimizationWaiters.indexOf(waiter);
+        if (index >= 0) posterOptimizationWaiters.splice(index, 1);
+        reject(new PosterOptimizationCapacityError());
+      }, POSTER_OPTIMIZATION_WAIT_MS),
+    };
+    posterOptimizationWaiters.push(waiter);
+  });
+}
+
+export async function withPosterOptimizationCapacity<T>(operation: () => Promise<T>): Promise<T> {
+  const release = await acquirePosterOptimizationSlot();
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
+}
 
 const sidecarEndpoint = "http://127.0.0.1:1106";
 const defaultObjectStorageClient = new Storage({
@@ -138,51 +201,53 @@ export async function optimizeUploadedPoster(input: {
   originalName: string;
   ownerId: string;
 }) {
-  const sourceFile = getPrivateFile(input.objectPath);
-  const [source] = await sourceFile.download();
-  const optimized = await sharp(source, {
-    failOn: "error",
-    limitInputPixels: 40_000_000,
-  })
-    .rotate()
-    .resize({
-      width: POSTER_MAX_WIDTH,
-      height: POSTER_MAX_HEIGHT,
-      fit: "inside",
-      withoutEnlargement: true,
+  return withPosterOptimizationCapacity(async () => {
+    const sourceFile = getPrivateFile(input.objectPath);
+    const [source] = await sourceFile.download();
+    const optimized = await sharp(source, {
+      failOn: "error",
+      limitInputPixels: 40_000_000,
     })
-    .webp({
-      quality: POSTER_WEBP_QUALITY,
-      effort: 4,
-      smartSubsample: true,
-    })
-    .toBuffer({ resolveWithObject: true });
+      .rotate()
+      .resize({
+        width: POSTER_MAX_WIDTH,
+        height: POSTER_MAX_HEIGHT,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({
+        quality: POSTER_WEBP_QUALITY,
+        effort: 4,
+        smartSubsample: true,
+      })
+      .toBuffer({ resolveWithObject: true });
 
-  if (
-    optimized.info.width < 1 ||
-    optimized.info.height < 1 ||
-    optimized.data.byteLength < 1 ||
-    optimized.data.byteLength > POSTER_MAX_OUTPUT_BYTES
-  ) {
-    throw new Error("Optimized poster is invalid or exceeds the permitted size");
-  }
+    if (
+      optimized.info.width < 1 ||
+      optimized.info.height < 1 ||
+      optimized.data.byteLength < 1 ||
+      optimized.data.byteLength > POSTER_MAX_OUTPUT_BYTES
+    ) {
+      throw new Error("Optimized poster is invalid or exceeds the permitted size");
+    }
 
-  const objectPath = `/objects/media/${input.ownerId}/posters/${randomUUID()}.webp`;
-  const optimizedFile = getPrivateFile(objectPath);
-  await optimizedFile.save(optimized.data, {
-    resumable: false,
-    metadata: {
-      contentType: "image/webp",
-      cacheControl: "public, max-age=31536000, immutable",
-    },
+    const objectPath = `/objects/media/${input.ownerId}/posters/${randomUUID()}.webp`;
+    const optimizedFile = getPrivateFile(objectPath);
+    await optimizedFile.save(optimized.data, {
+      resumable: false,
+      metadata: {
+        contentType: "image/webp",
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+
+    return {
+      objectPath,
+      originalName: input.originalName.replace(/\.[^.]+$/, "") + ".webp",
+      contentType: "image/webp" as const,
+      sizeBytes: String(optimized.data.byteLength),
+      width: optimized.info.width,
+      height: optimized.info.height,
+    };
   });
-
-  return {
-    objectPath,
-    originalName: input.originalName.replace(/\.[^.]+$/, "") + ".webp",
-    contentType: "image/webp" as const,
-    sizeBytes: String(optimized.data.byteLength),
-    width: optimized.info.width,
-    height: optimized.info.height,
-  };
 }
