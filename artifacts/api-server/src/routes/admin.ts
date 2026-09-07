@@ -450,16 +450,25 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
       publishedAt: status === "published" ? new Date() : null,
     }).returning();
   } catch (error) {
-    await Promise.all([
-      optimizedPoster.objectPath,
-      input.data.video.objectPath,
-      input.data.poster.objectPath,
-      ...input.data.sourceImages.map((asset) => asset.objectPath),
-    ].map(async (objectPath) => {
+    const cleanupObjects = [
+      { objectPath: optimizedPoster.objectPath, objectType: "optimized_poster" },
+      { objectPath: input.data.video.objectPath, objectType: "video" },
+      { objectPath: input.data.poster.objectPath, objectType: "uploaded_poster" },
+      ...input.data.sourceImages.map((asset) => ({
+        objectPath: asset.objectPath,
+        objectType: "source_image",
+      })),
+    ] as const;
+    await Promise.all(cleanupObjects.map(async ({ objectPath, objectType }) => {
       await deleteObject(objectPath).catch((cleanupError) => {
         req.log.error(
-          { err: cleanupError, objectPath },
-          "Failed to clean up unsaved template object",
+          {
+            event: "template_compensation_delete_failed",
+            objectType,
+            requestId: req.id,
+            errorType: cleanupError instanceof Error ? cleanupError.name : "UnknownError",
+          },
+          "Template compensation delete failed",
         );
       });
     }));
