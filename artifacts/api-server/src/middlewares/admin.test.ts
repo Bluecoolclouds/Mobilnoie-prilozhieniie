@@ -514,6 +514,9 @@ test("does not create a published template when the uploaded poster is corrupt",
     body: JSON.stringify(body),
   });
   assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), {
+    error: "Не удалось обработать постер. Загрузите исправное изображение меньшего разрешения.",
+  });
 
   const matchingTemplates = await db.select({ id: videoTemplates.id })
     .from(videoTemplates)
