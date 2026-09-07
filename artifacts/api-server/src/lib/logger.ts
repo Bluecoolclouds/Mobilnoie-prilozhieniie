@@ -1,4 +1,5 @@
 import pino from "pino";
+import { pool } from "@workspace/db";
 
 const isProduction = process.env.NODE_ENV === "production";
 export const TEMPLATE_COMPENSATION_ALERT_THRESHOLD = 3;
@@ -16,11 +17,91 @@ type CompensationFailure = {
   now?: number;
 };
 
-export function createTemplateCompensationFailureReporter() {
-  const failuresByObjectType = new Map<string, number[]>();
-  const lastAlertByObjectType = new Map<string, number>();
+type AggregateFailure = (input: {
+  objectType: string;
+  now: number;
+}) => Promise<{ shouldAlert: boolean }>;
 
-  return ({ log, objectType, requestId, errorType, now = Date.now() }: CompensationFailure): void => {
+const SAFE_OBJECT_TYPES = new Set([
+  "optimized_poster",
+  "video",
+  "uploaded_poster",
+  "source_image",
+]);
+
+function safeObjectType(objectType: string): string {
+  return SAFE_OBJECT_TYPES.has(objectType) ? objectType : "unknown";
+}
+
+export async function aggregateCompensationFailure({
+  objectType,
+  now,
+}: {
+  objectType: string;
+  now: number;
+}): Promise<{ shouldAlert: boolean }> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `INSERT INTO operational_alert_windows
+         (category, window_start, failure_count, alerted, updated_at)
+       VALUES ($1, $2, 0, false, $2)
+       ON CONFLICT (category) DO NOTHING`,
+      [objectType, new Date(now)],
+    );
+    const current = await client.query<{
+      window_start: Date;
+      failure_count: number;
+      alerted: boolean;
+    }>(
+      `SELECT window_start, failure_count, alerted
+       FROM operational_alert_windows
+       WHERE category = $1
+       FOR UPDATE`,
+      [objectType],
+    );
+    const state = current.rows[0];
+    const windowExpired =
+      now - state.window_start.getTime() >= TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
+    const failureCount = windowExpired ? 1 : state.failure_count + 1;
+    const shouldAlert =
+      failureCount >= TEMPLATE_COMPENSATION_ALERT_THRESHOLD &&
+      (windowExpired || !state.alerted);
+    await client.query(
+      `UPDATE operational_alert_windows
+       SET window_start = $2, failure_count = $3, alerted = $4, updated_at = $5
+       WHERE category = $1`,
+      [
+        objectType,
+        windowExpired ? new Date(now) : state.window_start,
+        failureCount,
+        windowExpired ? shouldAlert : state.alerted || shouldAlert,
+        new Date(now),
+      ],
+    );
+    await client.query("COMMIT");
+    return { shouldAlert };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export function createTemplateCompensationFailureReporter(
+  aggregateFailure: AggregateFailure = aggregateCompensationFailure,
+) {
+
+  return async ({
+    log,
+    objectType,
+    requestId,
+    errorType,
+    now = Date.now(),
+  }: CompensationFailure): Promise<void> => {
+    const safeCategory = safeObjectType(objectType);
     const safeRequestId =
       typeof requestId === "string" || typeof requestId === "number"
         ? requestId
@@ -28,35 +109,39 @@ export function createTemplateCompensationFailureReporter() {
     log.error(
       {
         event: "template_compensation_delete_failed",
-        objectType,
+        objectType: safeCategory,
         requestId: safeRequestId,
         errorType,
       },
       "Template compensation delete failed",
     );
 
-    const windowStart = now - TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
-    const recentFailures = (failuresByObjectType.get(objectType) ?? [])
-      .filter((timestamp) => timestamp > windowStart);
-    recentFailures.push(now);
-    failuresByObjectType.set(objectType, recentFailures);
-
-    const lastAlert = lastAlertByObjectType.get(objectType) ?? Number.NEGATIVE_INFINITY;
-    if (
-      recentFailures.length >= TEMPLATE_COMPENSATION_ALERT_THRESHOLD &&
-      now - lastAlert >= TEMPLATE_COMPENSATION_ALERT_WINDOW_MS
-    ) {
+    let shouldAlert = false;
+    try {
+      ({ shouldAlert } = await aggregateFailure({
+        objectType: safeCategory,
+        now,
+      }));
+    } catch {
+      log.error(
+        {
+          event: "template_compensation_alert_aggregation_failed",
+          objectType: safeCategory,
+          requestId: safeRequestId,
+        },
+        "Template compensation alert aggregation failed",
+      );
+      return;
+    }
+    if (shouldAlert) {
       log.error(
         {
           event: "template_compensation_delete_alert",
-          objectType,
+          objectType: safeCategory,
           requestId: safeRequestId,
-          failureCount: recentFailures.length,
-          windowMs: TEMPLATE_COMPENSATION_ALERT_WINDOW_MS,
         },
         "Repeated template compensation delete failures require team attention",
       );
-      lastAlertByObjectType.set(objectType, now);
     }
   };
 }

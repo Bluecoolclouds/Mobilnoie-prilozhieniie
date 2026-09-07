@@ -1,21 +1,44 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { pool } from "@workspace/db";
 import {
+  aggregateCompensationFailure,
   createTemplateCompensationFailureReporter,
+  TEMPLATE_COMPENSATION_ALERT_THRESHOLD,
   TEMPLATE_COMPENSATION_ALERT_WINDOW_MS,
 } from "./logger";
 
-test("alerts once after repeated compensation failures without exposing object paths", () => {
+function sharedAggregator() {
+  const states = new Map<string, { windowStart: number; count: number; alerted: boolean }>();
+  return async ({ objectType, now }: { objectType: string; now: number }) => {
+    const previous = states.get(objectType);
+    const expired = !previous ||
+      now - previous.windowStart >= TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
+    const state = expired
+      ? { windowStart: now, count: 1, alerted: false }
+      : { ...previous, count: previous.count + 1 };
+    const shouldAlert =
+      state.count >= TEMPLATE_COMPENSATION_ALERT_THRESHOLD && !state.alerted;
+    state.alerted ||= shouldAlert;
+    states.set(objectType, state);
+    return { shouldAlert };
+  };
+}
+
+test("alerts once after distributed failures and process restarts", async () => {
   const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
     },
   };
-  const report = createTemplateCompensationFailureReporter();
+  const aggregate = sharedAggregator();
+  const firstServer = createTemplateCompensationFailureReporter(aggregate);
+  const restartedServer = createTemplateCompensationFailureReporter(aggregate);
 
   for (let index = 0; index < 4; index += 1) {
-    report({
+    await (index < 2 ? firstServer : restartedServer)({
       log,
       objectType: "source_image",
       requestId: `request-${index}`,
@@ -32,25 +55,23 @@ test("alerts once after repeated compensation failures without exposing object p
     event: "template_compensation_delete_alert",
     objectType: "source_image",
     requestId: "request-2",
-    failureCount: 3,
-    windowMs: TEMPLATE_COMPENSATION_ALERT_WINDOW_MS,
   });
   assert.equal(JSON.stringify(alerts[0]).includes("/objects/"), false);
 });
 
-test("aggregates compensation failures separately by safe object category and time window", () => {
+test("aggregates compensation failures separately by safe object category and time window", async () => {
   const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
     },
   };
-  const report = createTemplateCompensationFailureReporter();
+  const report = createTemplateCompensationFailureReporter(sharedAggregator());
 
-  report({ log, objectType: "video", requestId: 1, errorType: "Error", now: 0 });
-  report({ log, objectType: "video", requestId: 2, errorType: "Error", now: 1 });
-  report({ log, objectType: "source_image", requestId: 3, errorType: "Error", now: 2 });
-  report({
+  await report({ log, objectType: "video", requestId: 1, errorType: "Error", now: 0 });
+  await report({ log, objectType: "video", requestId: 2, errorType: "Error", now: 1 });
+  await report({ log, objectType: "source_image", requestId: 3, errorType: "Error", now: 2 });
+  await report({
     log,
     objectType: "video",
     requestId: 4,
@@ -64,19 +85,19 @@ test("aggregates compensation failures separately by safe object category and ti
   );
 });
 
-test("replaces a non-primitive request ID before emitting a team alert", () => {
+test("replaces unsafe alert metadata before emitting a team alert", async () => {
   const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
     },
   };
-  const report = createTemplateCompensationFailureReporter();
+  const report = createTemplateCompensationFailureReporter(sharedAggregator());
 
   for (let index = 0; index < 3; index += 1) {
-    report({
+    await report({
       log,
-      objectType: "uploaded_poster",
+      objectType: index === 2 ? "/objects/private-poster" : "unknown",
       requestId: { privatePath: "/objects/private-poster" },
       errorType: "Error",
       now: index,
@@ -87,6 +108,39 @@ test("replaces a non-primitive request ID before emitting a team alert", () => {
     bindings.event === "template_compensation_delete_alert"
   );
   assert.ok(alert);
+  assert.equal(alert.bindings.objectType, "unknown");
   assert.equal(alert.bindings.requestId, "unknown");
   assert.equal(JSON.stringify(alert).includes("private-poster"), false);
+});
+
+test("atomically claims one alert across concurrent database aggregators", async () => {
+  const category = `test-${randomUUID()}`;
+  const now = Date.now();
+  try {
+    const results = await Promise.all(
+      Array.from({ length: TEMPLATE_COMPENSATION_ALERT_THRESHOLD + 2 }, () =>
+        aggregateCompensationFailure({ objectType: category, now })),
+    );
+    assert.equal(results.filter(({ shouldAlert }) => shouldAlert).length, 1);
+
+    const persisted = await pool.query<{
+      failure_count: number;
+      alerted: boolean;
+    }>(
+      `SELECT failure_count, alerted
+       FROM operational_alert_windows
+       WHERE category = $1`,
+      [category],
+    );
+    assert.equal(
+      persisted.rows[0].failure_count,
+      TEMPLATE_COMPENSATION_ALERT_THRESHOLD + 2,
+    );
+    assert.equal(persisted.rows[0].alerted, true);
+  } finally {
+    await pool.query(
+      "DELETE FROM operational_alert_windows WHERE category = $1",
+      [category],
+    );
+  }
 });

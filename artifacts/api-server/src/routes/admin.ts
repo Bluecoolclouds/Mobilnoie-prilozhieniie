@@ -461,8 +461,8 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
       })),
     ] as const;
     await Promise.all(cleanupObjects.map(async ({ objectPath, objectType }) => {
-      await deleteObject(objectPath).catch((cleanupError) => {
-        recordTemplateCompensationDeleteFailure({
+      await deleteObject(objectPath).catch(async (cleanupError) => {
+        await recordTemplateCompensationDeleteFailure({
           log: req.log,
           objectType,
           requestId: req.id,
