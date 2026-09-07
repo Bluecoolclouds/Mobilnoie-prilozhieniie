@@ -385,14 +385,14 @@ test("rejects a poster path whose object was never uploaded", async () => {
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
 
-test("persists optimized poster size and metadata when creating a template", async () => {
+test("downscales a large uploaded poster and persists the optimized object in the response and database", async () => {
   const userId = `template_admin_${randomUUID()}`;
   process.env.ADMIN_CLERK_USER_IDS = userId;
   const posterPath = uploadPath(userId);
   const posterData = await sharp({
     create: {
-      width: 24,
-      height: 30,
+      width: 2160,
+      height: 2700,
       channels: 3,
       background: { r: 120, g: 40, b: 200 },
     },
@@ -409,12 +409,24 @@ test("persists optimized poster size and metadata when creating a template", asy
     })),
   });
   assert.equal(response.status, 201);
-  const body = await response.json() as { id: string };
+  const body = await response.json() as {
+    id: string;
+    poster: {
+      objectPath: string;
+      originalName: string;
+      contentType: string;
+      sizeBytes: string;
+    };
+  };
   createdTemplateIds.push(body.id);
 
   const [created] = await db.select().from(videoTemplates)
     .where(eq(videoTemplates.id, body.id)).limit(1);
   assert.ok(created);
+  assert.notEqual(body.poster.objectPath, posterPath);
+  assert.equal(body.poster.contentType, "image/webp");
+  assert.equal(body.poster.originalName, "cover.webp");
+  assert.deepEqual(body.poster, created.poster);
   assert.equal(created.poster.contentType, "image/webp");
   assert.equal(created.poster.originalName, "cover.webp");
   assert.match(created.poster.objectPath, new RegExp(
@@ -425,6 +437,39 @@ test("persists optimized poster size and metadata when creating a template", asy
   assert.ok(storedPoster);
   assert.equal(storedPoster.contentType, "image/webp");
   assert.equal(created.poster.sizeBytes, String(storedPoster.data.byteLength));
+  const optimizedMetadata = await sharp(storedPoster.data).metadata();
+  assert.equal(optimizedMetadata.format, "webp");
+  assert.equal((optimizedMetadata.width ?? 0) <= 1080, true);
+  assert.equal((optimizedMetadata.height ?? 0) <= 1350, true);
+
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("does not create a published template when the uploaded poster is corrupt", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const posterPath = uploadPath(userId);
+  putTestObject(posterPath, Buffer.from("not a decodable image"), "image/png");
+  const body = {
+    ...templateBody(userId, {
+      objectPath: posterPath,
+      originalName: "broken.png",
+      contentType: "image/png",
+      sizeBytes: "1",
+    }),
+    status: "published",
+  };
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  assert.equal(response.status, 422);
+
+  const matchingTemplates = await db.select({ id: videoTemplates.id })
+    .from(videoTemplates)
+    .where(eq(videoTemplates.title, body.title));
+  assert.equal(matchingTemplates.length, 0);
 
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
