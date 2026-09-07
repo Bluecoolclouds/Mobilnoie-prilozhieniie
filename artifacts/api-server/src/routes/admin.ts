@@ -51,6 +51,7 @@ import {
   PosterOptimizationCapacityError,
   verifyUploadedObject,
 } from "../lib/objectStorage";
+import { recordTemplateCompensationDeleteFailure } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -461,15 +462,12 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
     ] as const;
     await Promise.all(cleanupObjects.map(async ({ objectPath, objectType }) => {
       await deleteObject(objectPath).catch((cleanupError) => {
-        req.log.error(
-          {
-            event: "template_compensation_delete_failed",
-            objectType,
-            requestId: req.id,
-            errorType: cleanupError instanceof Error ? cleanupError.name : "UnknownError",
-          },
-          "Template compensation delete failed",
-        );
+        recordTemplateCompensationDeleteFailure({
+          log: req.log,
+          objectType,
+          requestId: req.id,
+          errorType: cleanupError instanceof Error ? cleanupError.name : "UnknownError",
+        });
       });
     }));
     throw error;
