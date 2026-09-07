@@ -27,6 +27,7 @@ const previousAdminIds = process.env.ADMIN_CLERK_USER_IDS;
 const createdTemplateIds: string[] = [];
 const storedObjects = new Map<string, { data: Buffer; contentType: string }>();
 const objectDeletionFailures = new Set<string>();
+const loggedErrors: Array<{ data: unknown; message?: string }> = [];
 
 const objectStorageClient = {
   bucket: () => ({
@@ -101,6 +102,7 @@ async function clearTestSlot(): Promise<void> {
 
 const attachTestAuth: RequestHandler = (req, _res, next) => {
   const userId = req.header("x-test-clerk-user") ?? `test_${randomUUID()}`;
+  req.id = req.header("x-test-request-id") ?? randomUUID();
   const authObject = {
     tokenType: "session_token" as const,
     userId,
@@ -123,8 +125,10 @@ const attachTestAuth: RequestHandler = (req, _res, next) => {
     { [Symbol.for("@clerk/express.auth")]: true },
   );
   (req as Request & { auth: typeof auth }).auth = auth;
-  (req as unknown as { log: { error: () => void; warn: () => void } }).log = {
-    error: () => undefined,
+  (req as unknown as { log: { error: (data: unknown, message?: string) => void; warn: () => void } }).log = {
+    error: (data, message) => {
+      loggedErrors.push({ data, message });
+    },
     warn: () => undefined,
   };
   next();
@@ -173,6 +177,7 @@ after(async () => {
   setObjectStorageClientForTests(null);
   storedObjects.clear();
   objectDeletionFailures.clear();
+  loggedErrors.length = 0;
   delete process.env.PRIVATE_OBJECT_DIR;
   await clearTestSlot();
   if (server) {
@@ -505,6 +510,79 @@ test("removes every unsaved template object without replacing the persistence er
   );
 
   objectDeletionFailures.delete(objectName(posterPath));
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("logs safe metadata for every failed template compensation delete", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  const requestId = `request_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const posterPath = uploadPath(userId);
+  const posterData = await sharp({
+    create: {
+      width: 640,
+      height: 800,
+      channels: 3,
+      background: { r: 80, g: 120, b: 160 },
+    },
+  }).png().toBuffer();
+  putTestObject(posterPath, posterData, "image/png");
+  const requestBody = templateBody(userId, {
+    objectPath: posterPath,
+    originalName: "private-cleanup-name.png",
+    contentType: "image/png",
+    sizeBytes: "1",
+  });
+  const failedCleanupObjects = [
+    { objectPath: posterPath, objectType: "uploaded_poster" },
+    { objectPath: requestBody.video.objectPath, objectType: "video" },
+    { objectPath: requestBody.sourceImages[0].objectPath, objectType: "source_image" },
+  ] as const;
+  for (const { objectPath } of failedCleanupObjects) {
+    objectDeletionFailures.add(objectName(objectPath));
+  }
+  loggedErrors.length = 0;
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    headers: { "x-test-request-id": requestId },
+    body: JSON.stringify(requestBody),
+  });
+  assert.equal(response.status, 500);
+
+  assert.deepEqual(
+    loggedErrors.map((entry) => entry.data).sort((left, right) =>
+      String((left as { objectType?: string }).objectType).localeCompare(
+        String((right as { objectType?: string }).objectType),
+      )
+    ),
+    failedCleanupObjects.map(({ objectType }) => ({
+      event: "template_compensation_delete_failed",
+      objectType,
+      requestId,
+      errorType: "Error",
+    })).sort((left, right) => left.objectType.localeCompare(right.objectType)),
+  );
+  assert.equal(
+    loggedErrors.every((entry) => entry.message === "Template compensation delete failed"),
+    true,
+  );
+  const serializedEvents = JSON.stringify(loggedErrors);
+  for (const { objectPath } of failedCleanupObjects) {
+    assert.equal(serializedEvents.includes(objectPath), false);
+    assert.equal(serializedEvents.includes(objectName(objectPath)), false);
+  }
+  for (const privateValue of [
+    requestBody.video.originalName,
+    requestBody.poster!.originalName,
+    ...requestBody.sourceImages.map((asset) => asset.originalName),
+  ]) {
+    assert.equal(serializedEvents.includes(privateValue), false);
+  }
+
+  for (const { objectPath } of failedCleanupObjects) {
+    objectDeletionFailures.delete(objectName(objectPath));
+  }
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
 
