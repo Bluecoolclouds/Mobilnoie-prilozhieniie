@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  cleanupAbandonedUploads,
   isOwnedUploadPath,
   PosterOptimizationCapacityError,
+  setObjectStorageClientForTests,
   withPosterOptimizationCapacity,
 } from "./objectStorage";
 
@@ -65,4 +67,40 @@ test("rejects poster optimization work when the bounded queue is full", async ()
 
   releaseActive();
   await Promise.all(accepted);
+});
+
+test("cleans only expired unreferenced uploads and is idempotent", async (t) => {
+  const now = new Date("2026-09-07T12:00:00.000Z");
+  const deleted = new Set<string>();
+  const files = [
+    ["private/media/admin-template-admin/uploads/expired", "2026-09-06T11:59:59.999Z"],
+    ["private/media/admin-template-admin/uploads/boundary", "2026-09-06T12:00:00.000Z"],
+    ["private/media/admin-template-admin/uploads/referenced", "2026-09-01T12:00:00.000Z"],
+    ["private/media/user_123/uploads/confirmed-user-asset", "2026-09-01T12:00:00.000Z"],
+    ["private/media/admin-template-admin/posters/not-an-upload.webp", "2026-09-01T12:00:00.000Z"],
+  ].map(([name, timeCreated]) => ({
+    name,
+    getMetadata: async () => [{ timeCreated }],
+    delete: async () => {
+      deleted.add(name);
+    },
+  }));
+  const storageClient = {
+    bucket: () => ({
+      getFiles: async () => [files.filter((file) => !deleted.has(file.name))],
+    }),
+  };
+  process.env.PRIVATE_OBJECT_DIR = "/bucket/private";
+  setObjectStorageClientForTests(storageClient as never);
+  t.after(() => setObjectStorageClientForTests(null));
+
+  const protectedObjectPaths = new Set([
+    "/objects/media/admin-template-admin/uploads/referenced",
+  ]);
+  const first = await cleanupAbandonedUploads({ protectedObjectPaths, now });
+  assert.deepEqual(first, { scanned: 3, deleted: 1, protected: 1, active: 1 });
+  assert.deepEqual([...deleted], ["private/media/admin-template-admin/uploads/expired"]);
+
+  const second = await cleanupAbandonedUploads({ protectedObjectPaths, now });
+  assert.deepEqual(second, { scanned: 2, deleted: 0, protected: 1, active: 1 });
 });

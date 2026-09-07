@@ -9,6 +9,7 @@ const POSTER_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const POSTER_OPTIMIZATION_CONCURRENCY = 2;
 const POSTER_OPTIMIZATION_MAX_QUEUE = 4;
 const POSTER_OPTIMIZATION_WAIT_MS = 3_000;
+export const ABANDONED_UPLOAD_GRACE_MS = 24 * 60 * 60 * 1000;
 
 sharp.concurrency(1);
 
@@ -153,6 +154,63 @@ function getPrivateFile(objectPath: string) {
 
 export async function deleteObject(objectPath: string) {
   await getPrivateFile(objectPath).delete({ ignoreNotFound: true });
+}
+
+export type AbandonedUploadCleanupResult = {
+  scanned: number;
+  deleted: number;
+  protected: number;
+  active: number;
+};
+
+export async function cleanupAbandonedUploads(input: {
+  protectedObjectPaths: ReadonlySet<string>;
+  now?: Date;
+  graceMs?: number;
+}): Promise<AbandonedUploadCleanupResult> {
+  const now = input.now ?? new Date();
+  const graceMs = input.graceMs ?? ABANDONED_UPLOAD_GRACE_MS;
+  if (!Number.isFinite(graceMs) || graceMs < 0) {
+    throw new Error("Upload cleanup grace period must be a non-negative number");
+  }
+
+  const [bucketName, ...rootParts] = privateDir().replace(/^\//, "").split("/");
+  const rootPrefix = rootParts.length > 0 ? `${rootParts.join("/")}/` : "";
+  const [files] = await objectStorageClient.bucket(bucketName).getFiles({
+    prefix: `${rootPrefix}media/`,
+  });
+  const result: AbandonedUploadCleanupResult = {
+    scanned: 0,
+    deleted: 0,
+    protected: 0,
+    active: 0,
+  };
+
+  for (const file of files) {
+    const relativeName = file.name.startsWith(rootPrefix)
+      ? file.name.slice(rootPrefix.length)
+      : file.name;
+    if (!/^media\/admin-template-[^/]+\/uploads\/[^/]+$/.test(relativeName)) continue;
+
+    result.scanned += 1;
+    const objectPath = `/objects/${relativeName}`;
+    if (input.protectedObjectPaths.has(objectPath)) {
+      result.protected += 1;
+      continue;
+    }
+
+    const [metadata] = await file.getMetadata();
+    const createdAt = Date.parse(String(metadata.timeCreated ?? ""));
+    if (!Number.isFinite(createdAt) || now.getTime() - createdAt <= graceMs) {
+      result.active += 1;
+      continue;
+    }
+
+    await file.delete({ ignoreNotFound: true });
+    result.deleted += 1;
+  }
+
+  return result;
 }
 
 export async function storeGeneratedObject(input: {

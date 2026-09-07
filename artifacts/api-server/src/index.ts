@@ -1,7 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { pool } from "@workspace/db";
+import { db, pool, videoTemplates } from "@workspace/db";
 import { createGenerationWorker } from "./lib/generationWorker";
+import { cleanupAbandonedUploads } from "./lib/objectStorage";
 
 const rawPort = process.env["PORT"];
 
@@ -18,6 +19,30 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 const generationWorker = createGenerationWorker();
+const uploadCleanupIntervalMs = 6 * 60 * 60 * 1000;
+let uploadCleanupTimer: NodeJS.Timeout | undefined;
+
+async function runUploadCleanup(): Promise<void> {
+  try {
+    const templates = await db.select({
+      video: videoTemplates.video,
+      poster: videoTemplates.poster,
+      sourceImages: videoTemplates.sourceImages,
+    }).from(videoTemplates);
+    const protectedObjectPaths = new Set(
+      templates.flatMap((template) => [
+        template.video.objectPath,
+        template.poster.objectPath,
+        ...template.sourceImages.map((asset) => asset.objectPath),
+      ]),
+    );
+    const result = await cleanupAbandonedUploads({ protectedObjectPaths });
+    logger.info(result, "Abandoned upload cleanup completed");
+  } catch (err) {
+    logger.error({ err }, "Abandoned upload cleanup failed");
+  }
+}
+
 const server = app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
@@ -26,10 +51,14 @@ const server = app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   generationWorker.start();
+  void runUploadCleanup();
+  uploadCleanupTimer = setInterval(() => void runUploadCleanup(), uploadCleanupIntervalMs);
+  uploadCleanupTimer.unref();
 });
 
 async function shutdown(signal: string) {
   logger.info({ signal }, "Shutting down");
+  if (uploadCleanupTimer) clearInterval(uploadCleanupTimer);
   await generationWorker.stop();
   server.close(async () => {
     await pool.end();
