@@ -1,5 +1,11 @@
 import { randomUUID } from "crypto";
 import { Storage } from "@google-cloud/storage";
+import sharp from "sharp";
+
+const POSTER_MAX_WIDTH = 1080;
+const POSTER_MAX_HEIGHT = 1350;
+const POSTER_WEBP_QUALITY = 80;
+const POSTER_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 const sidecarEndpoint = "http://127.0.0.1:1106";
 const objectStorageClient = new Storage({
@@ -46,12 +52,20 @@ async function signObject(
 }
 
 export async function createUploadUrl(userId: string, contentType: string) {
-  const objectKey = `media/${userId}/${randomUUID()}`;
+  const objectKey = `media/${userId}/uploads/${randomUUID()}`;
   return {
     objectPath: `/objects/${objectKey}`,
     uploadUrl: await signObject(objectKey, "PUT", 15 * 60),
     contentType,
   };
+}
+
+export function isOwnedUploadPath(objectPath: string, ownerId: string): boolean {
+  const prefix = `/objects/media/${ownerId}/uploads/`;
+  if (!objectPath.startsWith(prefix)) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    objectPath.slice(prefix.length),
+  );
 }
 
 export async function createReadUrl(objectPath: string) {
@@ -109,4 +123,58 @@ export async function verifyUploadedObject(
     return { valid: false as const, reason: "metadata_mismatch" };
   }
   return { valid: true as const, size, contentType };
+}
+
+export async function optimizeUploadedPoster(input: {
+  objectPath: string;
+  originalName: string;
+  ownerId: string;
+}) {
+  const sourceFile = getPrivateFile(input.objectPath);
+  const [source] = await sourceFile.download();
+  const optimized = await sharp(source, {
+    failOn: "error",
+    limitInputPixels: 40_000_000,
+  })
+    .rotate()
+    .resize({
+      width: POSTER_MAX_WIDTH,
+      height: POSTER_MAX_HEIGHT,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({
+      quality: POSTER_WEBP_QUALITY,
+      effort: 4,
+      smartSubsample: true,
+    })
+    .toBuffer({ resolveWithObject: true });
+
+  if (
+    optimized.info.width < 1 ||
+    optimized.info.height < 1 ||
+    optimized.data.byteLength < 1 ||
+    optimized.data.byteLength > POSTER_MAX_OUTPUT_BYTES
+  ) {
+    throw new Error("Optimized poster is invalid or exceeds the permitted size");
+  }
+
+  const objectPath = `/objects/media/${input.ownerId}/posters/${randomUUID()}.webp`;
+  const optimizedFile = getPrivateFile(objectPath);
+  await optimizedFile.save(optimized.data, {
+    resumable: false,
+    metadata: {
+      contentType: "image/webp",
+      cacheControl: "public, max-age=31536000, immutable",
+    },
+  });
+
+  return {
+    objectPath,
+    originalName: input.originalName.replace(/\.[^.]+$/, "") + ".webp",
+    contentType: "image/webp" as const,
+    sizeBytes: String(optimized.data.byteLength),
+    width: optimized.info.width,
+    height: optimized.info.height,
+  };
 }

@@ -42,7 +42,14 @@ import {
   requireAdmin,
 } from "../middlewares/admin";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { createReadUrl, createUploadUrl, verifyUploadedObject } from "../lib/objectStorage";
+import {
+  createReadUrl,
+  createUploadUrl,
+  deleteObject,
+  isOwnedUploadPath,
+  optimizeUploadedPoster,
+  verifyUploadedObject,
+} from "../lib/objectStorage";
 
 const router: IRouter = Router();
 
@@ -362,6 +369,12 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
     res.status(400).json({ error: "Исходные материалы должны быть изображениями" });
     return;
   }
+  const uploadOwnerId = `admin-template-${(req as AuthenticatedRequest).userId}`;
+  const uploadedAssets = [input.data.video, input.data.poster, ...input.data.sourceImages];
+  if (uploadedAssets.some((asset) => !isOwnedUploadPath(asset.objectPath, uploadOwnerId))) {
+    res.status(400).json({ error: "Файл не относится к текущей загрузке администратора" });
+    return;
+  }
 
   const [videoCheck, posterCheck, ...imageChecks] = await Promise.all([
     verifyUploadedObject(input.data.video.objectPath, {
@@ -382,27 +395,52 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
     return;
   }
 
+  let optimizedPoster: Awaited<ReturnType<typeof optimizeUploadedPoster>>;
+  try {
+    optimizedPoster = await optimizeUploadedPoster({
+      objectPath: input.data.poster.objectPath,
+      originalName: input.data.poster.originalName,
+      ownerId: uploadOwnerId,
+    });
+  } catch (error) {
+    req.log.warn({ err: error }, "Video template poster optimization failed");
+    res.status(422).json({
+      error: "Не удалось обработать постер. Загрузите исправное изображение меньшего разрешения.",
+    });
+    return;
+  }
+
   const status = input.data.status;
-  const [created] = await db.insert(videoTemplates).values({
-    title: input.data.title.trim(),
-    description: input.data.description?.trim() || null,
-    prompt: input.data.prompt.trim(),
-    status,
-    video: {
-      ...input.data.video,
-      sizeBytes: String(videoCheck.size),
-    },
-    poster: {
-      ...input.data.poster,
-      sizeBytes: String(posterCheck.size),
-    },
-    sourceImages: input.data.sourceImages.map((asset, index) => ({
-      ...asset,
-      sizeBytes: String(imageChecks[index].valid ? imageChecks[index].size : 0),
-    })),
-    createdBy: (req as AuthenticatedRequest).userId,
-    publishedAt: status === "published" ? new Date() : null,
-  }).returning();
+  let created;
+  try {
+    [created] = await db.insert(videoTemplates).values({
+      title: input.data.title.trim(),
+      description: input.data.description?.trim() || null,
+      prompt: input.data.prompt.trim(),
+      status,
+      video: {
+        ...input.data.video,
+        sizeBytes: String(videoCheck.size),
+      },
+      poster: {
+        objectPath: optimizedPoster.objectPath,
+        originalName: optimizedPoster.originalName,
+        contentType: optimizedPoster.contentType,
+        sizeBytes: optimizedPoster.sizeBytes,
+      },
+      sourceImages: input.data.sourceImages.map((asset, index) => ({
+        ...asset,
+        sizeBytes: String(imageChecks[index].valid ? imageChecks[index].size : 0),
+      })),
+      createdBy: (req as AuthenticatedRequest).userId,
+      publishedAt: status === "published" ? new Date() : null,
+    }).returning();
+  } catch (error) {
+    await deleteObject(optimizedPoster.objectPath).catch((cleanupError) => {
+      req.log.error({ err: cleanupError }, "Failed to clean up optimized template poster");
+    });
+    throw error;
+  }
 
   res.status(201).json(CreateAdminVideoTemplateResponse.parse(created));
 });
