@@ -539,3 +539,60 @@ test("does not create a published template when the uploaded poster is corrupt",
 
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
+
+test("rejects an oversized-pixel poster safely and continues serving template creation", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const oversizedPosterPath = uploadPath(userId);
+  const oversizedPoster = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10000" height="5000"><rect width="1" height="1"/></svg>',
+  );
+  putTestObject(oversizedPosterPath, oversizedPoster, "image/png");
+  const rejectedBody = templateBody(userId, {
+    objectPath: oversizedPosterPath,
+    originalName: "oversized.png",
+    contentType: "image/png",
+    sizeBytes: String(oversizedPoster.byteLength),
+  });
+
+  const rejectedResponse = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(rejectedBody),
+  });
+  assert.equal(rejectedResponse.status, 422);
+  assert.deepEqual(await rejectedResponse.json(), {
+    error: "Не удалось обработать постер. Загрузите исправное изображение меньшего разрешения.",
+  });
+
+  const rejectedTemplates = await db.select({ id: videoTemplates.id })
+    .from(videoTemplates)
+    .where(eq(videoTemplates.title, rejectedBody.title));
+  assert.equal(rejectedTemplates.length, 0);
+
+  const validPosterPath = uploadPath(userId);
+  const validPoster = await sharp({
+    create: {
+      width: 2,
+      height: 2,
+      channels: 3,
+      background: { r: 20, g: 40, b: 60 },
+    },
+  }).png().toBuffer();
+  putTestObject(validPosterPath, validPoster, "image/png");
+  const validBody = templateBody(userId, {
+    objectPath: validPosterPath,
+    originalName: "valid.png",
+    contentType: "image/png",
+    sizeBytes: String(validPoster.byteLength),
+  });
+
+  const validResponse = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(validBody),
+  });
+  assert.equal(validResponse.status, 201);
+  const created = await validResponse.json() as { id: string };
+  createdTemplateIds.push(created.id);
+
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
