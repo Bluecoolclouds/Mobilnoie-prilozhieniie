@@ -413,6 +413,7 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
   const status = input.data.status;
   let created;
   try {
+    await deleteObject(input.data.poster.objectPath);
     [created] = await db.insert(videoTemplates).values({
       title: input.data.title.trim(),
       description: input.data.description?.trim() || null,

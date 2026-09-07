@@ -26,6 +26,7 @@ const previousBootstrapCode = process.env.ADMIN_BOOTSTRAP_TOKEN;
 const previousAdminIds = process.env.ADMIN_CLERK_USER_IDS;
 const createdTemplateIds: string[] = [];
 const storedObjects = new Map<string, { data: Buffer; contentType: string }>();
+const objectDeletionFailures = new Set<string>();
 
 const objectStorageClient = {
   bucket: () => ({
@@ -48,6 +49,9 @@ const objectStorageClient = {
         });
       },
       delete: async () => {
+        if (objectDeletionFailures.has(name)) {
+          throw new Error(`Test deletion failure: ${name}`);
+        }
         storedObjects.delete(name);
       },
     }),
@@ -168,6 +172,7 @@ after(async () => {
   }
   setObjectStorageClientForTests(null);
   storedObjects.clear();
+  objectDeletionFailures.clear();
   delete process.env.PRIVATE_OBJECT_DIR;
   await clearTestSlot();
   if (server) {
@@ -441,7 +446,51 @@ test("downscales a large uploaded poster and persists the optimized object in th
   assert.equal(optimizedMetadata.format, "webp");
   assert.equal((optimizedMetadata.width ?? 0) <= 1080, true);
   assert.equal((optimizedMetadata.height ?? 0) <= 1350, true);
+  assert.equal(storedObjects.has(objectName(posterPath)), false);
 
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("removes the optimized poster when deleting the source prevents template persistence", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const posterPath = uploadPath(userId);
+  const posterData = await sharp({
+    create: {
+      width: 640,
+      height: 800,
+      channels: 3,
+      background: { r: 30, g: 90, b: 140 },
+    },
+  }).png().toBuffer();
+  putTestObject(posterPath, posterData, "image/png");
+  objectDeletionFailures.add(objectName(posterPath));
+  const requestBody = templateBody(userId, {
+    objectPath: posterPath,
+    originalName: "cleanup.png",
+    contentType: "image/png",
+    sizeBytes: "1",
+  });
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(requestBody),
+  });
+  assert.equal(response.status, 500);
+
+  const matchingTemplates = await db.select({ id: videoTemplates.id })
+    .from(videoTemplates)
+    .where(eq(videoTemplates.title, requestBody.title));
+  assert.equal(matchingTemplates.length, 0);
+  assert.equal(storedObjects.has(objectName(posterPath)), true);
+  assert.equal(
+    [...storedObjects.keys()].some((name) =>
+      name.startsWith(`private/media/admin-template-${userId}/posters/`)
+    ),
+    false,
+  );
+
+  objectDeletionFailures.delete(objectName(posterPath));
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
 
