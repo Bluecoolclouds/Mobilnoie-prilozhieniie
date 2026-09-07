@@ -2,18 +2,21 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { after, before, test } from "node:test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import express, {
   type Request,
   type RequestHandler,
 } from "express";
-import { adminBootstrap, db, pool } from "@workspace/db";
+import { type Storage } from "@google-cloud/storage";
+import sharp from "sharp";
+import { adminBootstrap, db, pool, videoTemplates } from "@workspace/db";
 import {
   attemptAdminBootstrap,
   isBootstrapCodeConfigured,
   isBootstrapCodeValid,
 } from "./admin";
 import adminRouter from "../routes/admin";
+import { setObjectStorageClientForTests } from "../lib/objectStorage";
 
 const testSlotId = Number(process.env.ADMIN_BOOTSTRAP_TEST_SLOT_ID);
 const expectedCode = "test-bootstrap-code-with-at-least-sixteen-characters";
@@ -21,6 +24,72 @@ let server: Server;
 let baseUrl: string;
 const previousBootstrapCode = process.env.ADMIN_BOOTSTRAP_TOKEN;
 const previousAdminIds = process.env.ADMIN_CLERK_USER_IDS;
+const createdTemplateIds: string[] = [];
+const storedObjects = new Map<string, { data: Buffer; contentType: string }>();
+
+const objectStorageClient = {
+  bucket: () => ({
+    file: (name: string) => ({
+      exists: async () => [storedObjects.has(name)],
+      getMetadata: async () => {
+        const object = storedObjects.get(name);
+        if (!object) throw new Error(`Missing test object: ${name}`);
+        return [{ size: String(object.data.byteLength), contentType: object.contentType }];
+      },
+      download: async () => {
+        const object = storedObjects.get(name);
+        if (!object) throw new Error(`Missing test object: ${name}`);
+        return [object.data];
+      },
+      save: async (data: Uint8Array, options: { metadata?: { contentType?: string } }) => {
+        storedObjects.set(name, {
+          data: Buffer.from(data),
+          contentType: options.metadata?.contentType ?? "",
+        });
+      },
+      delete: async () => {
+        storedObjects.delete(name);
+      },
+    }),
+  }),
+} as unknown as Storage;
+
+function objectName(objectPath: string): string {
+  return `private/${objectPath.replace(/^\/objects\//, "")}`;
+}
+
+function uploadPath(userId: string): string {
+  return `/objects/media/admin-template-${userId}/uploads/${randomUUID()}`;
+}
+
+function putTestObject(objectPath: string, data: Buffer, contentType: string): void {
+  storedObjects.set(objectName(objectPath), { data, contentType });
+}
+
+function templateBody(userId: string, poster: Record<string, string> | undefined) {
+  const videoPath = uploadPath(userId);
+  const sourcePath = uploadPath(userId);
+  putTestObject(videoPath, Buffer.from("test mp4"), "video/mp4");
+  putTestObject(sourcePath, Buffer.from("source image"), "image/png");
+  return {
+    title: `Template ${randomUUID()}`,
+    prompt: "Create a test clip",
+    status: "draft",
+    video: {
+      objectPath: videoPath,
+      originalName: "clip.mp4",
+      contentType: "video/mp4",
+      sizeBytes: "1",
+    },
+    ...(poster ? { poster } : {}),
+    sourceImages: [{
+      objectPath: sourcePath,
+      originalName: "source.png",
+      contentType: "image/png",
+      sizeBytes: "1",
+    }],
+  };
+}
 
 async function clearTestSlot(): Promise<void> {
   await db.delete(adminBootstrap).where(eq(adminBootstrap.id, testSlotId));
@@ -76,6 +145,8 @@ before(async () => {
   assert.equal(Number.isInteger(testSlotId), true);
   process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
   delete process.env.ADMIN_CLERK_USER_IDS;
+  process.env.PRIVATE_OBJECT_DIR = "/test-bucket/private";
+  setObjectStorageClientForTests(objectStorageClient);
   await clearTestSlot();
 
   const app = express();
@@ -92,6 +163,12 @@ before(async () => {
 });
 
 after(async () => {
+  if (createdTemplateIds.length > 0) {
+    await db.delete(videoTemplates).where(inArray(videoTemplates.id, createdTemplateIds));
+  }
+  setObjectStorageClientForTests(null);
+  storedObjects.clear();
+  delete process.env.PRIVATE_OBJECT_DIR;
   await clearTestSlot();
   if (server) {
     await new Promise<void>((resolve, reject) => {
@@ -165,6 +242,7 @@ test("gives an explicit allowlist precedence over a prior bootstrap claim", asyn
 
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
+
 
 test("allows exactly one concurrent correct-code claim", async () => {
   await clearTestSlot();
@@ -252,4 +330,101 @@ test("reports missing bootstrap configuration without exposing a claim path", as
   assert.equal(bootstrap.status, 503);
 
   process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
+});
+
+test("rejects creating a video template without a poster", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(templateBody(userId, undefined)),
+  });
+
+  assert.equal(response.status, 400);
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("rejects video and unsupported MIME types as a poster", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+
+  for (const contentType of ["video/mp4", "image/gif"]) {
+    const posterPath = uploadPath(userId);
+    const response = await request("/api/admin/video-templates", userId, {
+      method: "POST",
+      body: JSON.stringify(templateBody(userId, {
+        objectPath: posterPath,
+        originalName: contentType === "video/mp4" ? "poster.mp4" : "poster.gif",
+        contentType,
+        sizeBytes: "1",
+      })),
+    });
+    assert.equal(response.status, 400);
+  }
+
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("rejects a poster path whose object was never uploaded", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const missingPosterPath = uploadPath(userId);
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(templateBody(userId, {
+      objectPath: missingPosterPath,
+      originalName: "missing.png",
+      contentType: "image/png",
+      sizeBytes: "1",
+    })),
+  });
+
+  assert.equal(response.status, 400);
+  delete process.env.ADMIN_CLERK_USER_IDS;
+});
+
+test("persists optimized poster size and metadata when creating a template", async () => {
+  const userId = `template_admin_${randomUUID()}`;
+  process.env.ADMIN_CLERK_USER_IDS = userId;
+  const posterPath = uploadPath(userId);
+  const posterData = await sharp({
+    create: {
+      width: 24,
+      height: 30,
+      channels: 3,
+      background: { r: 120, g: 40, b: 200 },
+    },
+  }).png().toBuffer();
+  putTestObject(posterPath, posterData, "image/png");
+
+  const response = await request("/api/admin/video-templates", userId, {
+    method: "POST",
+    body: JSON.stringify(templateBody(userId, {
+      objectPath: posterPath,
+      originalName: "cover.png",
+      contentType: "image/png",
+      sizeBytes: "1",
+    })),
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json() as { id: string };
+  createdTemplateIds.push(body.id);
+
+  const [created] = await db.select().from(videoTemplates)
+    .where(eq(videoTemplates.id, body.id)).limit(1);
+  assert.ok(created);
+  assert.equal(created.poster.contentType, "image/webp");
+  assert.equal(created.poster.originalName, "cover.webp");
+  assert.match(created.poster.objectPath, new RegExp(
+    `^/objects/media/admin-template-${userId}/posters/[0-9a-f-]+\\.webp$`,
+  ));
+  assert.equal(Number(created.poster.sizeBytes) > 0, true);
+  const storedPoster = storedObjects.get(objectName(created.poster.objectPath));
+  assert.ok(storedPoster);
+  assert.equal(storedPoster.contentType, "image/webp");
+  assert.equal(created.poster.sizeBytes, String(storedPoster.data.byteLength));
+
+  delete process.env.ADMIN_CLERK_USER_IDS;
 });

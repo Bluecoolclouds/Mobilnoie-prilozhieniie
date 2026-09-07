@@ -8,7 +8,7 @@ const POSTER_WEBP_QUALITY = 80;
 const POSTER_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 const sidecarEndpoint = "http://127.0.0.1:1106";
-const objectStorageClient = new Storage({
+const defaultObjectStorageClient = new Storage({
   credentials: {
     audience: "replit",
     subject_token_type: "access_token",
@@ -22,6 +22,14 @@ const objectStorageClient = new Storage({
   },
   projectId: "",
 });
+let objectStorageClient = defaultObjectStorageClient;
+
+export function setObjectStorageClientForTests(client: Storage | null): void {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("Object Storage client overrides are only available in tests");
+  }
+  objectStorageClient = client ?? defaultObjectStorageClient;
+}
 
 function privateDir(): string {
   const value = process.env.PRIVATE_OBJECT_DIR;
