@@ -453,17 +453,9 @@ function PublishedTemplateCard({ theme, template, onPress, width = 160 }: {
   onPress: (template: VideoTemplate) => void;
   width?: number | string;
 }) {
-  const player = useVideoPlayer(template.video.url, (videoPlayer) => {
-    videoPlayer.loop = true;
-    videoPlayer.muted = true;
-  });
-  useEffect(() => {
-    player.play();
-  }, [player]);
   return (
     <Pressable testID={`video-template-${template.id}`} onPress={() => onPress(template)} style={[styles.mosaicTemplate, { width: width as number, height: 220, backgroundColor: theme.card }]}>
-      {template.sourceImages[0] ? <Image source={{ uri: template.sourceImages[0].url }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : null}
-      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="cover" surfaceType="textureView" playsInline />
+      <Image source={{ uri: template.poster.url }} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(2, 4, 4, 0.84)']} style={StyleSheet.absoluteFill} />
       <View style={styles.mosaicCaption}><Text numberOfLines={1} style={[styles.mosaicName, { color: theme.primaryForeground }]}>{template.title}</Text></View>
     </Pressable>

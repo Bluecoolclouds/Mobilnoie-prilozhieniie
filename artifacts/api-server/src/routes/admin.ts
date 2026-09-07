@@ -319,6 +319,10 @@ router.get("/admin/video-templates", requireAdmin, async (_req, res): Promise<vo
       ...template.video,
       url: await createReadUrl(template.video.objectPath),
     },
+    poster: {
+      ...template.poster,
+      url: await createReadUrl(template.poster.objectPath),
+    },
     sourceImages: await Promise.all(template.sourceImages.map(async (asset) => ({
       ...asset,
       url: await createReadUrl(asset.objectPath),
@@ -350,22 +354,30 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
     res.status(400).json({ error: "Итоговый файл должен быть MP4-видео" });
     return;
   }
+  if (!input.data.poster.contentType.startsWith("image/")) {
+    res.status(400).json({ error: "Постер должен быть изображением" });
+    return;
+  }
   if (input.data.sourceImages.some((asset) => !asset.contentType.startsWith("image/"))) {
     res.status(400).json({ error: "Исходные материалы должны быть изображениями" });
     return;
   }
 
-  const [videoCheck, ...imageChecks] = await Promise.all([
+  const [videoCheck, posterCheck, ...imageChecks] = await Promise.all([
     verifyUploadedObject(input.data.video.objectPath, {
       contentType: input.data.video.contentType,
       maxBytes: 500 * 1024 * 1024,
+    }),
+    verifyUploadedObject(input.data.poster.objectPath, {
+      contentType: input.data.poster.contentType,
+      maxBytes: 25 * 1024 * 1024,
     }),
     ...input.data.sourceImages.map((asset) => verifyUploadedObject(asset.objectPath, {
       contentType: asset.contentType,
       maxBytes: 25 * 1024 * 1024,
     })),
   ]);
-  if (!videoCheck.valid || imageChecks.some((result) => !result.valid)) {
+  if (!videoCheck.valid || !posterCheck.valid || imageChecks.some((result) => !result.valid)) {
     res.status(400).json({ error: "Один или несколько файлов не загружены или имеют неверный формат" });
     return;
   }
@@ -379,6 +391,10 @@ router.post("/admin/video-templates", requireAdmin, async (req, res): Promise<vo
     video: {
       ...input.data.video,
       sizeBytes: String(videoCheck.size),
+    },
+    poster: {
+      ...input.data.poster,
+      sizeBytes: String(posterCheck.size),
     },
     sourceImages: input.data.sourceImages.map((asset, index) => ({
       ...asset,

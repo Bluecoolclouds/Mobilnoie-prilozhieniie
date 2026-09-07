@@ -34,6 +34,8 @@ export function CreateVideoTemplateDialog({
 }) {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterPreview, setPosterPreview] = useState<string | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,6 +67,16 @@ export function CreateVideoTemplateDialog({
   }, [videoFile]);
 
   useEffect(() => {
+    if (!posterFile) {
+      setPosterPreview(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(posterFile);
+    setPosterPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [posterFile]);
+
+  useEffect(() => {
     const urls = imageFiles.map(f => URL.createObjectURL(f));
     setImagePreviews(urls);
     return () => urls.forEach(url => URL.revokeObjectURL(url));
@@ -74,6 +86,7 @@ export function CreateVideoTemplateDialog({
     if (isSubmitting) return;
     form.reset();
     setVideoFile(null);
+    setPosterFile(null);
     setImageFiles([]);
     onOpenChange(false);
   };
@@ -116,6 +129,10 @@ export function CreateVideoTemplateDialog({
       toast({ title: "Error", description: "Video file is required", variant: "destructive" });
       return;
     }
+    if (!posterFile) {
+      toast({ title: "Error", description: "Poster image is required", variant: "destructive" });
+      return;
+    }
     if (imageFiles.length === 0 || imageFiles.length > 8) {
       toast({ title: "Error", description: "Between 1 and 8 image files are required", variant: "destructive" });
       return;
@@ -125,6 +142,8 @@ export function CreateVideoTemplateDialog({
       setIsSubmitting(true);
       setUploadStatus("Uploading video...");
       const videoAsset = await uploadAsset(videoFile, "video");
+      setUploadStatus("Uploading poster...");
+      const posterAsset = await uploadAsset(posterFile, "image");
 
       const sourceImages = [];
       for (let i = 0; i < imageFiles.length; i++) {
@@ -141,6 +160,7 @@ export function CreateVideoTemplateDialog({
           prompt: values.prompt,
           status: values.status as any,
           video: videoAsset,
+          poster: posterAsset,
           sourceImages: sourceImages
         }
       });
@@ -149,6 +169,7 @@ export function CreateVideoTemplateDialog({
       await queryClient.invalidateQueries({ queryKey: getListAdminVideoTemplatesQueryKey() });
       form.reset();
       setVideoFile(null);
+      setPosterFile(null);
       setImageFiles([]);
       onOpenChange(false);
     } catch (error: any) {
@@ -166,7 +187,7 @@ export function CreateVideoTemplateDialog({
         <DialogHeader className="p-6 pb-4 border-b shrink-0 bg-background z-10">
           <DialogTitle>Create Video Template</DialogTitle>
           <DialogDescription>
-            Upload a final MP4 video and 1-8 source images to create a reusable template.
+            Upload a final MP4 video, a gallery poster, and 1-8 source images to create a reusable template.
           </DialogDescription>
         </DialogHeader>
 
@@ -245,6 +266,16 @@ export function CreateVideoTemplateDialog({
                   previews={videoPreview ? [videoPreview] : []}
                   onAddFiles={(files) => setVideoFile(files[0])}
                   onRemoveFile={() => setVideoFile(null)}
+                />
+
+                <FileUploader
+                  label="Gallery Poster"
+                  type="image"
+                  accept="image/jpeg, image/png, image/webp"
+                  files={posterFile ? [posterFile] : []}
+                  previews={posterPreview ? [posterPreview] : []}
+                  onAddFiles={(files) => setPosterFile(files[0])}
+                  onRemoveFile={() => setPosterFile(null)}
                 />
 
                 <FileUploader

@@ -18,6 +18,7 @@ export const videoTemplates = pgTable(
     prompt: text("prompt").notNull(),
     status: text("status").notNull().default("draft"),
     video: jsonb("video").$type<VideoTemplateAsset>().notNull(),
+    poster: jsonb("poster").$type<VideoTemplateAsset>().notNull(),
     sourceImages: jsonb("source_images").$type<VideoTemplateAsset[]>().notNull().default([]),
     createdBy: text("created_by").notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }),

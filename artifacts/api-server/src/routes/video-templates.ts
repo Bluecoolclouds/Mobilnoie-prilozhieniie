@@ -27,6 +27,12 @@ router.get("/video-templates", requireAuth, async (_req, res): Promise<void> => 
       sizeBytes: template.video.sizeBytes,
       url: await createReadUrl(template.video.objectPath),
     },
+    poster: {
+      originalName: template.poster.originalName,
+      contentType: template.poster.contentType,
+      sizeBytes: template.poster.sizeBytes,
+      url: await createReadUrl(template.poster.objectPath),
+    },
     sourceImages: await Promise.all(template.sourceImages.map(async (asset) => ({
       originalName: asset.originalName,
       contentType: asset.contentType,

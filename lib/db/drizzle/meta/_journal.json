@@ -78,6 +78,13 @@
       "when": 1788541908030,
       "tag": "0010_groovy_microbe",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1788796800000,
+      "tag": "0011_video_template_posters",
+      "breakpoints": true
     }
   ]
 }

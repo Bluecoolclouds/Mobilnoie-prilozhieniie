@@ -769,6 +769,7 @@ export interface VideoTemplate {
   description?: string | null;
   prompt: string;
   video: VideoTemplateAsset;
+  poster: VideoTemplateAsset;
   sourceImages: VideoTemplateAsset[];
   publishedAt: string;
 }
@@ -793,6 +794,7 @@ export interface AdminVideoTemplate {
   prompt: string;
   status: AdminVideoTemplateStatus;
   video: AdminVideoTemplateAsset;
+  poster: AdminVideoTemplateAsset;
   sourceImages: AdminVideoTemplateAsset[];
   createdBy: string;
   /** @nullable */
@@ -828,6 +830,7 @@ export interface AdminVideoTemplateInput {
   prompt: string;
   status: AdminVideoTemplateInputStatus;
   video: AdminVideoTemplateAsset;
+  poster: AdminVideoTemplateAsset;
   /**
      * @minItems 1
      * @maxItems 8

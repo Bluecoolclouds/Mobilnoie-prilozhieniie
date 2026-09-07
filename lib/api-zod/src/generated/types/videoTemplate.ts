@@ -14,6 +14,7 @@ export interface VideoTemplate {
   description?: string | null;
   prompt: string;
   video: VideoTemplateAsset;
+  poster: VideoTemplateAsset;
   sourceImages: VideoTemplateAsset[];
   publishedAt: Date;
 }

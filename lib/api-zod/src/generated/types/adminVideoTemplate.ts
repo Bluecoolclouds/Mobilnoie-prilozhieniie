@@ -16,6 +16,7 @@ export interface AdminVideoTemplate {
   prompt: string;
   status: AdminVideoTemplateStatus;
   video: AdminVideoTemplateAsset;
+  poster: AdminVideoTemplateAsset;
   sourceImages: AdminVideoTemplateAsset[];
   createdBy: string;
   /** @nullable */

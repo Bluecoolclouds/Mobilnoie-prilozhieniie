@@ -445,6 +445,12 @@ export const ListVideoTemplatesResponse = zod.object({
   "sizeBytes": zod.string(),
   "url": zod.string()
 }),
+  "poster": zod.object({
+  "originalName": zod.string(),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string()
+}),
   "sourceImages": zod.array(zod.object({
   "originalName": zod.string(),
   "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
@@ -699,6 +705,9 @@ export const ListAdminAssetsResponse = zod.object({
 export const listAdminVideoTemplatesResponseDataItemVideoOriginalNameMax = 255;
 
 
+export const listAdminVideoTemplatesResponseDataItemPosterOriginalNameMax = 255;
+
+
 export const listAdminVideoTemplatesResponseDataItemSourceImagesItemOriginalNameMax = 255;
 
 
@@ -713,6 +722,13 @@ export const ListAdminVideoTemplatesResponse = zod.object({
   "video": zod.object({
   "objectPath": zod.string().min(1),
   "originalName": zod.string().min(1).max(listAdminVideoTemplatesResponseDataItemVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "poster": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(listAdminVideoTemplatesResponseDataItemPosterOriginalNameMax),
   "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
   "sizeBytes": zod.string(),
   "url": zod.string().optional()
@@ -742,6 +758,9 @@ export const createAdminVideoTemplateBodyPromptMax = 4000;
 export const createAdminVideoTemplateBodyVideoOriginalNameMax = 255;
 
 
+export const createAdminVideoTemplateBodyPosterOriginalNameMax = 255;
+
+
 export const createAdminVideoTemplateBodySourceImagesItemOriginalNameMax = 255;
 
 export const createAdminVideoTemplateBodySourceImagesMax = 8;
@@ -760,6 +779,13 @@ export const CreateAdminVideoTemplateBody = zod.object({
   "sizeBytes": zod.string(),
   "url": zod.string().optional()
 }),
+  "poster": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateBodyPosterOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
   "sourceImages": zod.array(zod.object({
   "objectPath": zod.string().min(1),
   "originalName": zod.string().min(1).max(createAdminVideoTemplateBodySourceImagesItemOriginalNameMax),
@@ -771,6 +797,9 @@ export const CreateAdminVideoTemplateBody = zod.object({
 
 
 export const createAdminVideoTemplateResponseVideoOriginalNameMax = 255;
+
+
+export const createAdminVideoTemplateResponsePosterOriginalNameMax = 255;
 
 
 export const createAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
@@ -786,6 +815,13 @@ export const CreateAdminVideoTemplateResponse = zod.object({
   "video": zod.object({
   "objectPath": zod.string().min(1),
   "originalName": zod.string().min(1).max(createAdminVideoTemplateResponseVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "poster": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(createAdminVideoTemplateResponsePosterOriginalNameMax),
   "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
   "sizeBytes": zod.string(),
   "url": zod.string().optional()
@@ -843,6 +879,9 @@ export const UpdateAdminVideoTemplateBody = zod.object({
 export const updateAdminVideoTemplateResponseVideoOriginalNameMax = 255;
 
 
+export const updateAdminVideoTemplateResponsePosterOriginalNameMax = 255;
+
+
 export const updateAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
 
 
@@ -856,6 +895,13 @@ export const UpdateAdminVideoTemplateResponse = zod.object({
   "video": zod.object({
   "objectPath": zod.string().min(1),
   "originalName": zod.string().min(1).max(updateAdminVideoTemplateResponseVideoOriginalNameMax),
+  "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.string(),
+  "url": zod.string().optional()
+}),
+  "poster": zod.object({
+  "objectPath": zod.string().min(1),
+  "originalName": zod.string().min(1).max(updateAdminVideoTemplateResponsePosterOriginalNameMax),
   "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp']),
   "sizeBytes": zod.string(),
   "url": zod.string().optional()

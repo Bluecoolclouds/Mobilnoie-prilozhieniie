@@ -56,6 +56,12 @@ before(async () => {
         contentType: "video/mp4",
         sizeBytes: "2048",
       },
+      poster: {
+        objectPath: "/objects/templates/published-poster.webp",
+        originalName: "published-poster.webp",
+        contentType: "image/webp",
+        sizeBytes: "768",
+      },
       sourceImages: [{
         objectPath: "/objects/templates/source.webp",
         originalName: "source.webp",
@@ -75,6 +81,12 @@ before(async () => {
         originalName: "draft.mp4",
         contentType: "video/mp4",
         sizeBytes: "4096",
+      },
+      poster: {
+        objectPath: "/objects/templates/draft-poster.png",
+        originalName: "draft-poster.png",
+        contentType: "image/png",
+        sizeBytes: "640",
       },
       sourceImages: [{
         objectPath: "/objects/templates/draft-source.png",
@@ -138,6 +150,7 @@ test("requires authentication and exposes only published templates with signed m
       id: string;
       title: string;
       video: { url: string };
+      poster: { url: string };
       sourceImages: Array<{ url: string }>;
     }>;
   };
@@ -145,5 +158,6 @@ test("requires authentication and exposes only published templates with signed m
   assert.equal(taskTemplates.length, 1);
   assert.equal(taskTemplates[0].id, createdTemplateIds[0]);
   assert.match(taskTemplates[0].video.url, /^https:\/\/signed\.example\/private\/templates\/published\.mp4\?/);
+  assert.match(taskTemplates[0].poster.url, /^https:\/\/signed\.example\/private\/templates\/published-poster\.webp\?/);
   assert.match(taskTemplates[0].sourceImages[0].url, /^https:\/\/signed\.example\/private\/templates\/source\.webp\?/);
 });

@@ -824,13 +824,14 @@ components:
         url: { type: string }
     VideoTemplate:
       type: object
-      required: [id, title, prompt, video, sourceImages, publishedAt]
+      required: [id, title, prompt, video, poster, sourceImages, publishedAt]
       properties:
         id: { type: string }
         title: { type: string }
         description: { type: ["string", "null"] }
         prompt: { type: string }
         video: { $ref: "#/components/schemas/VideoTemplateAsset" }
+        poster: { $ref: "#/components/schemas/VideoTemplateAsset" }
         sourceImages: { type: array, items: { $ref: "#/components/schemas/VideoTemplateAsset" } }
         publishedAt: { type: string, format: date-time }
     VideoTemplateList:
@@ -840,7 +841,7 @@ components:
         data: { type: array, items: { $ref: "#/components/schemas/VideoTemplate" } }
     AdminVideoTemplate:
       type: object
-      required: [id, title, prompt, status, video, sourceImages, createdBy, createdAt, updatedAt]
+      required: [id, title, prompt, status, video, poster, sourceImages, createdBy, createdAt, updatedAt]
       properties:
         id: { type: string }
         title: { type: string }
@@ -848,6 +849,7 @@ components:
         prompt: { type: string }
         status: { type: string, enum: [draft, published] }
         video: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
+        poster: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
         sourceImages: { type: array, items: { $ref: "#/components/schemas/AdminVideoTemplateAsset" } }
         createdBy: { type: string }
         publishedAt: { type: ["string", "null"], format: date-time }
@@ -860,13 +862,14 @@ components:
         data: { type: array, items: { $ref: "#/components/schemas/AdminVideoTemplate" } }
     AdminVideoTemplateInput:
       type: object
-      required: [title, prompt, status, video, sourceImages]
+      required: [title, prompt, status, video, poster, sourceImages]
       properties:
         title: { type: string, minLength: 1, maxLength: 120 }
         description: { type: string, maxLength: 500 }
         prompt: { type: string, minLength: 1, maxLength: 4000 }
         status: { type: string, enum: [draft, published] }
         video: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
+        poster: { $ref: "#/components/schemas/AdminVideoTemplateAsset" }
         sourceImages: { type: array, minItems: 1, maxItems: 8, items: { $ref: "#/components/schemas/AdminVideoTemplateAsset" } }
     AdminVideoTemplateUpdate:
       type: object

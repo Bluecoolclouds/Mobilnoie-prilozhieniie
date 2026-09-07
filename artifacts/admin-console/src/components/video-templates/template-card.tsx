@@ -54,7 +54,7 @@ export function TemplateCard({ template }: { template: AdminVideoTemplate }) {
           loop
           playsInline
           autoPlay={isHovered}
-          poster={template.sourceImages[0]?.url}
+          poster={template.poster.url}
         />
         
         <div className="absolute top-3 left-3 flex gap-2">

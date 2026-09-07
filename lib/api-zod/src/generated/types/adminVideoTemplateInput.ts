@@ -23,6 +23,7 @@ export interface AdminVideoTemplateInput {
   prompt: string;
   status: AdminVideoTemplateInputStatus;
   video: AdminVideoTemplateAsset;
+  poster: AdminVideoTemplateAsset;
   /**
      * @minItems 1
      * @maxItems 8
