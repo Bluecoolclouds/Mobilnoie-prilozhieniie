@@ -2,7 +2,10 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { db, pool, videoTemplates } from "@workspace/db";
 import { createGenerationWorker } from "./lib/generationWorker";
-import { cleanupAbandonedUploads } from "./lib/objectStorage";
+import {
+  cleanupAbandonedUploads,
+  shouldStartUploadCleanup,
+} from "./lib/objectStorage";
 
 const rawPort = process.env["PORT"];
 
@@ -20,7 +23,18 @@ if (Number.isNaN(port) || port <= 0) {
 
 const generationWorker = createGenerationWorker();
 const uploadCleanupIntervalMs = 6 * 60 * 60 * 1000;
+const uploadCleanupEnabled = shouldStartUploadCleanup();
 let uploadCleanupTimer: NodeJS.Timeout | undefined;
+
+if (!uploadCleanupEnabled) {
+  logger.warn(
+    {
+      event: "abandoned_upload_cleanup_disabled",
+      reason: "object_storage_not_configured",
+    },
+    "Abandoned upload cleanup is disabled outside production",
+  );
+}
 
 async function runUploadCleanup(): Promise<void> {
   try {
@@ -51,9 +65,11 @@ const server = app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   generationWorker.start();
-  void runUploadCleanup();
-  uploadCleanupTimer = setInterval(() => void runUploadCleanup(), uploadCleanupIntervalMs);
-  uploadCleanupTimer.unref();
+  if (uploadCleanupEnabled) {
+    void runUploadCleanup();
+    uploadCleanupTimer = setInterval(() => void runUploadCleanup(), uploadCleanupIntervalMs);
+    uploadCleanupTimer.unref();
+  }
 });
 
 async function shutdown(signal: string) {

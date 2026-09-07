@@ -5,6 +5,7 @@ import {
   isOwnedUploadPath,
   PosterOptimizationCapacityError,
   setObjectStorageClientForTests,
+  shouldStartUploadCleanup,
   withPosterOptimizationCapacity,
 } from "./objectStorage";
 
@@ -19,6 +20,22 @@ test("accepts only newly uploaded objects owned by the expected administrator", 
     false,
   );
   assert.equal(isOwnedUploadPath(`/objects/media/${ownerId}/uploads/not-a-uuid`, ownerId), false);
+});
+
+test("disables upload cleanup without storage outside production and fails closed in production", () => {
+  assert.equal(shouldStartUploadCleanup({ NODE_ENV: "development" }), false);
+  assert.equal(shouldStartUploadCleanup({ NODE_ENV: "test", PRIVATE_OBJECT_DIR: "  " }), false);
+  assert.equal(
+    shouldStartUploadCleanup({
+      NODE_ENV: "production",
+      PRIVATE_OBJECT_DIR: "/bucket/private",
+    }),
+    true,
+  );
+  assert.throws(
+    () => shouldStartUploadCleanup({ NODE_ENV: "production" }),
+    /PRIVATE_OBJECT_DIR is required in production/,
+  );
 });
 
 test("limits poster optimization concurrency and starts queued work after a slot is released", async () => {

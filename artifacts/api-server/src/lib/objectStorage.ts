@@ -97,8 +97,20 @@ export function setObjectStorageClientForTests(client: Storage | null): void {
 
 function privateDir(): string {
   const value = process.env.PRIVATE_OBJECT_DIR;
-  if (!value) throw new Error("PRIVATE_OBJECT_DIR is not configured");
-  return value.replace(/\/+$/, "");
+  if (!value?.trim()) throw new Error("PRIVATE_OBJECT_DIR is not configured");
+  return value.trim().replace(/\/+$/, "");
+}
+
+export function shouldStartUploadCleanup(
+  environment: Partial<Pick<NodeJS.ProcessEnv, "NODE_ENV" | "PRIVATE_OBJECT_DIR">> = process.env,
+): boolean {
+  if (environment.PRIVATE_OBJECT_DIR?.trim()) return true;
+  if (environment.NODE_ENV === "production") {
+    throw new Error(
+      "PRIVATE_OBJECT_DIR is required in production because abandoned upload cleanup cannot run without Object Storage",
+    );
+  }
+  return false;
 }
 
 async function signObject(
