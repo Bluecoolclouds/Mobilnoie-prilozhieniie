@@ -1,5 +1,5 @@
 import app from "./app";
-import { logger } from "./lib/logger";
+import { assertOperationalAlertingConfigured, logger } from "./lib/logger";
 import { db, pool, videoTemplates } from "@workspace/db";
 import { createGenerationWorker } from "./lib/generationWorker";
 import {
@@ -8,6 +8,8 @@ import {
 } from "./lib/objectStorage";
 
 const rawPort = process.env["PORT"];
+
+assertOperationalAlertingConfigured();
 
 if (!rawPort) {
   throw new Error(
@@ -38,11 +40,13 @@ if (!uploadCleanupEnabled) {
 
 async function runUploadCleanup(): Promise<void> {
   try {
-    const templates = await db.select({
-      video: videoTemplates.video,
-      poster: videoTemplates.poster,
-      sourceImages: videoTemplates.sourceImages,
-    }).from(videoTemplates);
+    const templates = await db
+      .select({
+        video: videoTemplates.video,
+        poster: videoTemplates.poster,
+        sourceImages: videoTemplates.sourceImages,
+      })
+      .from(videoTemplates);
     const protectedObjectPaths = new Set(
       templates.flatMap((template) => [
         template.video.objectPath,
@@ -67,7 +71,10 @@ const server = app.listen(port, (err) => {
   generationWorker.start();
   if (uploadCleanupEnabled) {
     void runUploadCleanup();
-    uploadCleanupTimer = setInterval(() => void runUploadCleanup(), uploadCleanupIntervalMs);
+    uploadCleanupTimer = setInterval(
+      () => void runUploadCleanup(),
+      uploadCleanupIntervalMs,
+    );
     uploadCleanupTimer.unref();
   }
 });

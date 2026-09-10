@@ -4,16 +4,23 @@ import test from "node:test";
 import { pool } from "@workspace/db";
 import {
   aggregateCompensationFailure,
+  assertOperationalAlertingConfigured,
   createTemplateCompensationFailureReporter,
+  notifyPagerDutyOfAggregationFailure,
+  TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
   TEMPLATE_COMPENSATION_ALERT_THRESHOLD,
   TEMPLATE_COMPENSATION_ALERT_WINDOW_MS,
 } from "./logger";
 
 function sharedAggregator() {
-  const states = new Map<string, { windowStart: number; count: number; alerted: boolean }>();
+  const states = new Map<
+    string,
+    { windowStart: number; count: number; alerted: boolean }
+  >();
   return async ({ objectType, now }: { objectType: string; now: number }) => {
     const previous = states.get(objectType);
-    const expired = !previous ||
+    const expired =
+      !previous ||
       now - previous.windowStart >= TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
     const state = expired
       ? { windowStart: now, count: 1, alerted: false }
@@ -27,7 +34,8 @@ function sharedAggregator() {
 }
 
 test("alerts once after distributed failures and process restarts", async () => {
-  const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
+  const entries: Array<{ bindings: Record<string, unknown>; message: string }> =
+    [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
@@ -47,8 +55,8 @@ test("alerts once after distributed failures and process restarts", async () => 
     });
   }
 
-  const alerts = entries.filter(({ bindings }) =>
-    bindings.event === "template_compensation_delete_alert"
+  const alerts = entries.filter(
+    ({ bindings }) => bindings.event === "template_compensation_delete_alert",
   );
   assert.equal(alerts.length, 1);
   assert.deepEqual(alerts[0].bindings, {
@@ -60,7 +68,8 @@ test("alerts once after distributed failures and process restarts", async () => 
 });
 
 test("aggregates compensation failures separately by safe object category and time window", async () => {
-  const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
+  const entries: Array<{ bindings: Record<string, unknown>; message: string }> =
+    [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
@@ -68,9 +77,27 @@ test("aggregates compensation failures separately by safe object category and ti
   };
   const report = createTemplateCompensationFailureReporter(sharedAggregator());
 
-  await report({ log, objectType: "video", requestId: 1, errorType: "Error", now: 0 });
-  await report({ log, objectType: "video", requestId: 2, errorType: "Error", now: 1 });
-  await report({ log, objectType: "source_image", requestId: 3, errorType: "Error", now: 2 });
+  await report({
+    log,
+    objectType: "video",
+    requestId: 1,
+    errorType: "Error",
+    now: 0,
+  });
+  await report({
+    log,
+    objectType: "video",
+    requestId: 2,
+    errorType: "Error",
+    now: 1,
+  });
+  await report({
+    log,
+    objectType: "source_image",
+    requestId: 3,
+    errorType: "Error",
+    now: 2,
+  });
   await report({
     log,
     objectType: "video",
@@ -80,13 +107,16 @@ test("aggregates compensation failures separately by safe object category and ti
   });
 
   assert.equal(
-    entries.some(({ bindings }) => bindings.event === "template_compensation_delete_alert"),
+    entries.some(
+      ({ bindings }) => bindings.event === "template_compensation_delete_alert",
+    ),
     false,
   );
 });
 
 test("replaces unsafe alert metadata before emitting a team alert", async () => {
-  const entries: Array<{ bindings: Record<string, unknown>; message: string }> = [];
+  const entries: Array<{ bindings: Record<string, unknown>; message: string }> =
+    [];
   const log = {
     error(bindings: Record<string, unknown>, message: string) {
       entries.push({ bindings, message });
@@ -104,13 +134,112 @@ test("replaces unsafe alert metadata before emitting a team alert", async () => 
     });
   }
 
-  const alert = entries.find(({ bindings }) =>
-    bindings.event === "template_compensation_delete_alert"
+  const alert = entries.find(
+    ({ bindings }) => bindings.event === "template_compensation_delete_alert",
   );
   assert.ok(alert);
   assert.equal(alert.bindings.objectType, "unknown");
   assert.equal(alert.bindings.requestId, "unknown");
   assert.equal(JSON.stringify(alert).includes("private-poster"), false);
+});
+
+test("emits a stable, safe external-monitoring signal when aggregation fails", async () => {
+  const entries: Array<{ bindings: Record<string, unknown>; message: string }> =
+    [];
+  const log = {
+    error(bindings: Record<string, unknown>, message: string) {
+      entries.push({ bindings, message });
+    },
+  };
+  const notifications: Array<Record<string, unknown>> = [];
+  const report = createTemplateCompensationFailureReporter(
+    async () => {
+      throw new Error("database unavailable at /objects/private-poster");
+    },
+    async (notification) => {
+      notifications.push(notification);
+    },
+  );
+
+  await report({
+    log,
+    objectType: "/objects/private-poster",
+    requestId: { privatePath: "/objects/private-poster" },
+    errorType: "DatabaseError",
+  });
+
+  const signal = entries.find(
+    ({ bindings }) =>
+      bindings.event === "template_compensation_alert_aggregation_failed",
+  );
+  assert.ok(signal);
+  assert.deepEqual(signal.bindings, {
+    event: "template_compensation_alert_aggregation_failed",
+    monitorKey: TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
+    objectType: "unknown",
+    requestId: "unknown",
+  });
+  assert.equal(JSON.stringify(signal).includes("private-poster"), false);
+  assert.equal(JSON.stringify(signal).includes("DatabaseError"), false);
+  assert.deepEqual(notifications, [
+    {
+      objectType: "unknown",
+      requestId: "unknown",
+    },
+  ]);
+});
+
+test("requires an external on-call route in production", () => {
+  assert.throws(
+    () => assertOperationalAlertingConfigured({ NODE_ENV: "production" }),
+    /PAGERDUTY_ROUTING_KEY is required in production/,
+  );
+  assert.doesNotThrow(() =>
+    assertOperationalAlertingConfigured({
+      NODE_ENV: "production",
+      PAGERDUTY_ROUTING_KEY: "configured",
+    }),
+  );
+  assert.doesNotThrow(() =>
+    assertOperationalAlertingConfigured({ NODE_ENV: "test" }),
+  );
+});
+
+test("routes aggregation failures to one deduplicated PagerDuty incident with safe details", async () => {
+  let requestUrl = "";
+  let requestInit: RequestInit | undefined;
+
+  await notifyPagerDutyOfAggregationFailure(
+    {
+      objectType: "source_image",
+      requestId: "request-safe",
+    },
+    {
+      routingKey: "test-routing-key",
+      fetchImpl: async (input, init) => {
+        requestUrl = String(input);
+        requestInit = init;
+        return new Response(null, { status: 202 });
+      },
+    },
+  );
+
+  assert.equal(requestUrl, "https://events.pagerduty.com/v2/enqueue");
+  assert.equal(requestInit?.method, "POST");
+  assert.deepEqual(JSON.parse(String(requestInit?.body)), {
+    routing_key: "test-routing-key",
+    event_action: "trigger",
+    dedup_key: TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
+    payload: {
+      summary: "Template compensation alert aggregation failed",
+      source: "api-server",
+      severity: "critical",
+      custom_details: {
+        objectType: "source_image",
+        requestId: "request-safe",
+      },
+    },
+  });
 });
 
 test("atomically claims one alert across concurrent database aggregators", async () => {
@@ -119,7 +248,8 @@ test("atomically claims one alert across concurrent database aggregators", async
   try {
     const results = await Promise.all(
       Array.from({ length: TEMPLATE_COMPENSATION_ALERT_THRESHOLD + 2 }, () =>
-        aggregateCompensationFailure({ objectType: category, now })),
+        aggregateCompensationFailure({ objectType: category, now }),
+      ),
     );
     assert.equal(results.filter(({ shouldAlert }) => shouldAlert).length, 1);
 

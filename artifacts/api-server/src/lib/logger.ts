@@ -4,6 +4,8 @@ import { pool } from "@workspace/db";
 const isProduction = process.env.NODE_ENV === "production";
 export const TEMPLATE_COMPENSATION_ALERT_THRESHOLD = 3;
 export const TEMPLATE_COMPENSATION_ALERT_WINDOW_MS = 10 * 60 * 1000;
+export const TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY =
+  "template-compensation-alert-aggregation";
 
 type ErrorLogger = {
   error(bindings: Record<string, unknown>, message: string): void;
@@ -22,6 +24,11 @@ type AggregateFailure = (input: {
   now: number;
 }) => Promise<{ shouldAlert: boolean }>;
 
+type NotifyAggregationFailure = (input: {
+  objectType: string;
+  requestId: string | number;
+}) => Promise<void>;
+
 const SAFE_OBJECT_TYPES = new Set([
   "optimized_poster",
   "video",
@@ -31,6 +38,66 @@ const SAFE_OBJECT_TYPES = new Set([
 
 function safeObjectType(objectType: string): string {
   return SAFE_OBJECT_TYPES.has(objectType) ? objectType : "unknown";
+}
+
+export function assertOperationalAlertingConfigured(
+  environment: NodeJS.ProcessEnv = process.env,
+): void {
+  if (
+    environment.NODE_ENV === "production" &&
+    !environment.PAGERDUTY_ROUTING_KEY
+  ) {
+    throw new Error(
+      "PAGERDUTY_ROUTING_KEY is required in production because aggregation failures need an external on-call route",
+    );
+  }
+}
+
+export async function notifyPagerDutyOfAggregationFailure(
+  {
+    objectType,
+    requestId,
+  }: {
+    objectType: string;
+    requestId: string | number;
+  },
+  {
+    routingKey = process.env.PAGERDUTY_ROUTING_KEY,
+    fetchImpl = fetch,
+  }: {
+    routingKey?: string;
+    fetchImpl?: typeof fetch;
+  } = {},
+): Promise<void> {
+  if (!routingKey) {
+    throw new Error("PagerDuty routing key is not configured");
+  }
+
+  const response = await fetchImpl("https://events.pagerduty.com/v2/enqueue", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      routing_key: routingKey,
+      event_action: "trigger",
+      dedup_key: TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
+      payload: {
+        summary: "Template compensation alert aggregation failed",
+        source: "api-server",
+        severity: "critical",
+        custom_details: {
+          objectType,
+          requestId,
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(5_000),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `PagerDuty rejected the alert with status ${response.status}`,
+    );
+  }
 }
 
 export async function aggregateCompensationFailure({
@@ -63,7 +130,8 @@ export async function aggregateCompensationFailure({
     );
     const state = current.rows[0];
     const windowExpired =
-      now - state.window_start.getTime() >= TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
+      now - state.window_start.getTime() >=
+      TEMPLATE_COMPENSATION_ALERT_WINDOW_MS;
     const failureCount = windowExpired ? 1 : state.failure_count + 1;
     const shouldAlert =
       failureCount >= TEMPLATE_COMPENSATION_ALERT_THRESHOLD &&
@@ -92,8 +160,8 @@ export async function aggregateCompensationFailure({
 
 export function createTemplateCompensationFailureReporter(
   aggregateFailure: AggregateFailure = aggregateCompensationFailure,
+  notifyAggregationFailure: NotifyAggregationFailure = notifyPagerDutyOfAggregationFailure,
 ) {
-
   return async ({
     log,
     objectType,
@@ -126,11 +194,28 @@ export function createTemplateCompensationFailureReporter(
       log.error(
         {
           event: "template_compensation_alert_aggregation_failed",
+          monitorKey: TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
           objectType: safeCategory,
           requestId: safeRequestId,
         },
         "Template compensation alert aggregation failed",
       );
+      try {
+        await notifyAggregationFailure({
+          objectType: safeCategory,
+          requestId: safeRequestId,
+        });
+      } catch {
+        log.error(
+          {
+            event: "template_compensation_alert_delivery_failed",
+            monitorKey: TEMPLATE_COMPENSATION_AGGREGATION_MONITOR_KEY,
+            objectType: safeCategory,
+            requestId: safeRequestId,
+          },
+          "Template compensation aggregation alert delivery failed",
+        );
+      }
       return;
     }
     if (shouldAlert) {
