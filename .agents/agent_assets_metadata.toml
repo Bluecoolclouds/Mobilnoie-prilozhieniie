@@ -28,3 +28,17 @@ mtime_ms = 1788132199877
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:3cd1df5d-fc5e-4ade-9e4e-01316caaa535/166621c7-5902-4d5d-805e-b335f08b1ec8/25cb37ae-d59e-4db1-b8cb-e8a7e7041c0e"
 storage_version_token = "1788132208505526"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "7ZEO8yBxpVIkuXh1DFYlK"
+uri = "file://docs/generated/apinet-model-catalog.md"
+type = "text"
+title = "Каталог моделей APINet"
+description = "Живой снимок 603 моделей, сгруппированных по чатам, изображениям, видео, аудио и служебным моделям."
+logical_id = "505b039d-cb2e-48a9-8d30-69bfd5b85d46"
+content_hash = "sha256:988a389dff290cb51a9d1cda23eeb7ba2ae78f73e731b375abd81fc5a722fe90"
+size = 14573
+mtime_ms = 1790257693063
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:1a4dcbde-e3fc-48d2-8f78-e5242178575b/505b039d-cb2e-48a9-8d30-69bfd5b85d46/3d19f404-0d40-4017-aaca-56b7faae7e09"
+storage_version_token = "1790257790490957"
+content_type = "text/markdown"

@@ -1,0 +1,3634 @@
+{
+  "fetchedAt": "2026-09-24T13:48:13.066Z",
+  "total": 603,
+  "groups": {
+    "chat": [
+      {
+        "id": "bge-large-zh-v1.5",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "bge-m3",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.1-kontext-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.1-kontext-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.1-schnell",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.1.1-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.2-dev",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.2-flex",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.2-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "black-forest-labs/FLUX.2-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "chatgpt-4o-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ChatTTS",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-fable-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-fable-5-1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-haiku-4-5-20251001",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-haiku-4-5-20251001-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-5-20251101",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-5-20251101-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-6-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-minimal",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-7-xhigh",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-4-8-xhigh",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-5-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-opus-5.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-20250514",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-5-20250929",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-5-20250929-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-4-6-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "claude-sonnet-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "CosyVoice2",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-coder-33B-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-r1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-r1-0528",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-R1-Distill-Qwen-1.5B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-R1-Distill-Qwen-14B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-R1-Distill-Qwen-32B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-R1-Distill-Qwen-7B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-r1-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-reasoner",
+        "ownedBy": "deepseek",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v3",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V3",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v3-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v3.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V3.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v3.2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V3.2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v4-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V4-Flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v4-flash-0731",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V4-Flash-0731",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-V4-Pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "deepseek-v4-pro-0813",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-1-5-lite-32k",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-1-5-pro-32k",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-1-5-vision-pro-32k",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seed-1-6-251015",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seed-1-6-flash-250615",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seed-1-6-thinking-250615",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seed-1-8-251228",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ERNIE-4.5-Turbo",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ERNIE-X1-Turbo",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Fin-R1",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ge-2.5-flash",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ge-2.5-pro",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ge-2.5-pro-thinking",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-lite",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-lite-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-nothinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-preview-tts",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-flash-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro-all",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro-preview-tts",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-2.5-pro-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-flash-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-flash-preview-nothinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-flash-preview-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-flash-preview-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-flash-preview-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-preview-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-preview-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-preview-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-lite",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-lite-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-lite-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-pro-preview-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash-lite",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash-lite-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash-nothinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.5-flash-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.6-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.6-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.7-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.7-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.8-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.8-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-latest-nothinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-latest-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-latest-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-latest-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-lite-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-lite-latest-nothinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-lite-latest-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-lite-latest-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-flash-lite-latest-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-pro-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-pro-latest-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-pro-latest-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-pro-latest-thinking-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-0520",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-air",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-airx",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-long",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5-air",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5-airx",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5-x",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.5v",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.6",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "GLM-4.6",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4.7",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "GLM-4.7",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4v",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-4v-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "GLM-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5-code",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "GLM-5.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5.2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "GLM-5.2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5.3",
+        "ownedBy": "deepseek",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5.3-flash",
+        "ownedBy": "deepseek",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5v-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "glm-5v-turbo-c",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/gemini-3-pro-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-3.5-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-3.5-turbo-0125",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-3.5-turbo-16k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-3.5-turbo-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4-gizmo-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1-2025-04-14",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1-mini",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1-mini-2025-04-14",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1-nano",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4.1-nano-2025-04-14",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-2024-05-13",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-2024-08-06",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-2024-11-20",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-mini",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-mini-2024-07-18",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-mini-realtime-preview-2024-12-17",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-4o-realtime-preview-2024-12-17",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-2025-08-07",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-chat-2025-10-03",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-chat-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-codex",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-fast",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-flex",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-2025-08-07",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-fast",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-flex",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-mini-minimal",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-minimal",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-nano",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-nano-2025-08-07",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-search-api",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5-thinking-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1-2025-11-13",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1-chat-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1-thinking",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.1-thinking-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.2-2025-12-11",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.2-chat-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.3-chat-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-2026-03-05",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini-2026-03-17",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-mini-xhigh",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano-2026-03-17",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano-high",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano-low",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano-medium",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-nano-xhigh",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.4-xhigh",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.5-2026-04-24",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.6-luna",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.6-sol",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.6-terra",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-5.7",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-6-astra",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-oss-120b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-3",
+        "ownedBy": "xai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-3-deepersearch",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-3-deepsearch",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-3-reasoner",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-3-reasoning",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-4",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-4.1",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-4.2",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-4.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-4.6",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "HealthGPT-L14",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "HunyuanDiT-v1.2-Diffusers-Distilled",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "InternVL2-8B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "InternVL2.5-26B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "InternVL2.5-78B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "InternVL3-38B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "InternVL3-78B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "jimeng-image",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "jimeng-image2video",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "jimeng-text2video",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "kimi-k2",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "kimi-k2-250905",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "kimi-k2-thinking",
+        "ownedBy": "moonshot",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "kimi-k2.5",
+        "ownedBy": "moonshot",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "kimi-k2.6",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Kolors",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-3-8b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-3.3-70b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-3.3-70b-instruct-fp8-fast",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-4-maverick-17b-128e-instruct-fp8",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-4-scout",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "llama-4-scout-17b-16e-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "medgemma-4b-it",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "MegaTTS3",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "MiniMax-M2.1",
+        "ownedBy": "minimax",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "MiniMax-M2.5",
+        "ownedBy": "minimax",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "MiniMax-M2.7",
+        "ownedBy": "minimax",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "moonshot-v1-128k",
+        "ownedBy": "coze",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "moonshot-v1-32k",
+        "ownedBy": "coze",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "moonshot-v1-8k",
+        "ownedBy": "coze",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-2024-12-17",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-mini-2024-09-12",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-mini-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-preview-2024-09-12",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o1-pro-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-2025-04-16",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-all",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-mini",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-mini-2025-01-31",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-mini-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-mini-high-all",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-pro",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o3-pro-all",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o4-mini",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o4-mini-2025-04-16",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o4-mini-high",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "o4-mini-low",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-coder-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-coder-plus-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-long",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-long-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-math-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-math-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-math-turbo-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-max-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-mt-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-mt-plus-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-mt-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-mt-turbo-*",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-plus-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-tts",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-turbo-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-vl-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-vl-max-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-vl-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-vl-plus-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen/Qwen-Image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2-72B-Instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2-VL-72B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen2.5-14b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen2.5-32b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2.5-32B-Instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen2.5-72b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2.5-72B-Instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2.5-Coder-32B-Instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen2.5-math-7b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen2.5-VL-32B-Instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen2.5-vl-72b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-14b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-235b-a22b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-235b-a22b-c",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-235b-a22b-instruct-2507",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3-235B-A22B-Instruct-2507",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-235b-a22b-thinking-2507",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-30b-a3b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-30b-a3b-instruct-2507",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-30b-a3b-thinking-2507",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-32b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-4b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-8b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-coder-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-coder-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-max-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-next-80b-a3b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-next-80b-a3b-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-235b-a22b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-235b-a22b-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-30b-a3b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-30b-a3b-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-32b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-32b-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-8b-instruct",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-8b-thinking",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-vl-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-122b-a10b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.5-122B-A10B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-27b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-35b-a3b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.5-35B-A3B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-397b-a17b",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-flash-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.5-plus-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.6-35B-A3B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.6-Max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.6-max-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.6-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.6-Plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.6-plus-search",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.7-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.7-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.7-Max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.7-plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3.7-Plus",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.8-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3.8-max",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwq-plus-latest",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "SenseVoiceSmall",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Wan-AI/Wan2.6-image",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.2-s2v",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Yi-34B-Chat",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      }
+    ],
+    "image": [
+      {
+        "id": "ByteDance-Seed/Seedream-3.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ByteDance-Seed/Seedream-4.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ByteDance/Seedream-5.0-lite",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "dall-e-3",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seededit-3-0-i2i-250628",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedream-3-0-t2i-250415",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedream-4-0-250828",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedream-4-5-251128",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "flux-1-schnell",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image-preview-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3-pro-image-preview-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-0.5k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-preview-0.5k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-preview-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-3.1-flash-image-preview-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/flash-image-2.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/flash-image-3.1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/flash-image-3.1-lite",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/imagen-4.0-fast",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/imagen-4.0-preview",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "google/imagen-4.0-ultra",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-1.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-2-c",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-2-vip",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-2.5-flare",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gpt-image-2.5-sunburst",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "grok-image-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ideogram/ideogram-3.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ideogram/ideogram-4.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "imagen-3.0-generate-002",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "imagen-4.0-fast-generate-001",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "imagen-4.0-generate-001",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "imagen-4.0-ultra-generate-001",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-2-0.5k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-2-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-2-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-pro-2k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "nano-banana-pro-4k",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "openai/gpt-image-1.5",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "openai/gpt-image-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-image-edit",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen/Qwen-Image-2.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen/Qwen-Image-2.0-Pro",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Rundiffusion/Juggernaut-Lightning-Flux",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "RunDiffusion/Juggernaut-pro-flux",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "stabilityai/stable-diffusion-xl-base-1.0",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "stable-diffusion-3-medium",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "stable-diffusion-3.5-large-turbo",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "stable-diffusion-xl-base-1.0",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.2-t2i-flash",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.2-t2i-plus",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      }
+    ],
+    "video": [
+      {
+        "id": "ByteDance/Seedance-1.0-lite",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ByteDance/Seedance-1.0-pro",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ByteDance/Seedance-2.0",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ByteDance/Seedance-2.5",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-0-lite-i2v-250428",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-0-lite-t2v-250428",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-0-pro-250528",
+        "ownedBy": "volcengine",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-0-pro-fast-251015",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-5-pro-251215",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-5-pro-251215_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-seedance-1-5-pro-251215_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "I2V-01",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "I2V-01-Director",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "I2V-01-live",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "S2V-01",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "seedance-2.5",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "T2V-01",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "T2V-01-Director",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Wan-AI/wan2.7-i2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Wan-AI/wan2.7-r2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Wan-AI/wan2.7-t2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.2-s2v_480P",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.2-s2v_720P",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v_1080P",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v_720P",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_1080P",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_1080P_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_1080P_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_720P",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_720P_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-i2v-flash_720P_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1080*1920",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1088*832",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1248*1632",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1280*720",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1440*1440",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1632*1248",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_1920*1080",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_720*1280",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_832*1088",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v_960*960",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1080*1920",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1080*1920_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1080*1920_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1088*832",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1088*832_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1088*832_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1248*1632",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1248*1632_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1248*1632_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1280*720",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1280*720_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1280*720_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1440*1440",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1440*1440_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1440*1440_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1632*1248",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1632*1248_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1632*1248_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1920*1080",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1920*1080_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_1920*1080_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_720*1280",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_720*1280_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_720*1280_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_832*1088",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_832*1088_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_832*1088_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_960*960",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_960*960_false",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-r2v-flash_960*960_true",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1080*1920",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1088*832",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1248*1632",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1280*720",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1440*1440",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1632*1248",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_1920*1080",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_720*1280",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_832*1088",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.6-t2v_960*960",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.7-i2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.7-r2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "wan2.7-t2v",
+        "ownedBy": "together",
+        "capabilities": [],
+        "description": null
+      }
+    ],
+    "audio": [
+      {
+        "id": "fish-speech-1.2-sft",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "FunAudioLLM-CosyVoice-300M",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-tts-latest",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-tts-flash",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Step-Audio-TTS-3B",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "suno_lyrics",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "suno_music",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "tts-1",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "tts-1-hd",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "whisper-1",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "whisper-base",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "whisper-large",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "whisper-large-v3",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "whisper-large-v3-turbo",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      }
+    ],
+    "other": [
+      {
+        "id": "bce-embedding-base_v1",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "DeepSeek-OCR-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "direct-generate-pptx",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "doubao-embedding-text",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gemini-embedding-001",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "gte-rerank-v2",
+        "ownedBy": "ali",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Hi3DGen",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Hunyuan3D-2",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "moark-text-moderation",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "ppt-chat",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen-vl-ocr",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3-Embedding-8B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "qwen3-rerank",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Qwen3-Reranker-8B",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "Step1X-3D",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "swap_face",
+        "ownedBy": "midjourney",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-3-large",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-3-small",
+        "ownedBy": "openai",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-ada-002",
+        "ownedBy": "advanced_custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-v1",
+        "ownedBy": "ali",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-v2",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-v3",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      },
+      {
+        "id": "text-embedding-v4",
+        "ownedBy": "custom",
+        "capabilities": [],
+        "description": null
+      }
+    ]
+  }
+}
