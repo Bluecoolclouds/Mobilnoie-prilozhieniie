@@ -16,9 +16,9 @@
 ### Replit setup
 
 - Dependencies are installed from the committed `pnpm-lock.yaml` with `pnpm install --frozen-lockfile`.
-- Managed workflows serve the API at `/api`, the admin console at `/admin/`, and the Expo app at `/`.
-- Replit PostgreSQL and Replit-managed Clerk are provisioned for development.
-- The admin console requires the authenticated administrator's Clerk user ID in `ADMIN_CLERK_USER_IDS` before protected data is available.
+- Use Node.js 24. The existing managed workflows are `artifacts/api-server: API Server`, `artifacts/admin-console: web`, and `artifacts/mobile-app: expo`. Start/restart them in that order; the API is served at `/api`, the admin console at `/admin/`, and the Expo app at `/` on the Expo preview domain.
+- Replit PostgreSQL and Replit-managed Clerk are provisioned for development. The API runs the committed database migrations on startup; check `/api/healthz` for `{"status":"ok"}`.
+- The admin console needs a signed-in administrator before protected data is available. For the first administrator, set a private `ADMIN_BOOTSTRAP_TOKEN` secret and enter that code in the console after signing in. Alternatively, set `ADMIN_CLERK_USER_IDS` to an existing administrator's Clerk user ID. Do not put either value in source control.
 
 ## Stack
 
