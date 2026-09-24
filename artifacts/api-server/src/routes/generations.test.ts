@@ -287,6 +287,37 @@ test("accepts APInet Seedance 2.5 for text-to-video without source assets", asyn
   });
 });
 
+test("rejects every video reference role before charging while APInet silently ignores media inputs", async () => {
+  const [before] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  const roles = [
+    { sourceAssetId: randomUUID() },
+    { settings: { frameImageAssetIds: [randomUUID()] } },
+    { settings: { referenceImageAssetIds: [randomUUID()] } },
+    { settings: { referenceVideoAssetIds: [randomUUID()] } },
+    { settings: { referenceAudioAssetIds: [randomUUID()] } },
+  ];
+  for (const input of roles) {
+    const response = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        kind: "video",
+        prompt: "Не создавать видео без учёта референса",
+        ...input,
+        settings: { durationSeconds: 5, modelId: APINET_SEEDANCE_MODEL_ID, ...input.settings },
+      }),
+    });
+    assert.equal(response.status, 400);
+  }
+  const [after] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  assert.equal(after.creditsBalance, before.creditsBalance);
+});
+
 test("does not reserve credits when APInet Seedance is disabled or APInet is not configured", async () => {
   const [before] = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId));

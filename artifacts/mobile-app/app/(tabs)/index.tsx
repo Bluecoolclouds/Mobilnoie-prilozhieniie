@@ -1058,7 +1058,7 @@ function AuthenticatedMeduhaApp() {
 
   const recreateVideoTemplate = async (template: VideoTemplate) => {
     if (template.sourceImages.length > 0) {
-      toast('Для этого шаблона нужны референсы; текущая модель APINet их пока не поддерживает');
+      toast('APINet игнорирует исходные изображения; воссоздание такого шаблона отключено');
       return;
     }
     setVideoFrames([]);

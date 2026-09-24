@@ -156,7 +156,7 @@ const bodySchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "frameImageAssetIds"], message: "Используйте sourceAssetId или keyframes, но не оба варианта" });
     }
     if (frameIds.length || referenceIds.length || input.sourceAssetId) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Референсы для видео через APINet пока не проверены; используйте текстовый запрос" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Референсы для видео через APINet игнорируются провайдером; запуск с ними отключён во избежание списания кредитов" });
     }
     if (modelId === DEFAULT_VIDEO_TEXT_MODEL_ID && input.settings.resolution === "480p") {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "resolution"], message: "Пока проверено только разрешение 720p" });
