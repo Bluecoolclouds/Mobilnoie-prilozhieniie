@@ -9,13 +9,13 @@
         "buildType": "apk"
       },
       "env": {
-        "MEDUHA_RELEASE": "1"
+        "EXPO_PUBLIC_MEDUHA_RELEASE": "1"
       }
     },
     "production": {
       "autoIncrement": false,
       "env": {
-        "MEDUHA_RELEASE": "1"
+        "EXPO_PUBLIC_MEDUHA_RELEASE": "1"
       }
     }
   }

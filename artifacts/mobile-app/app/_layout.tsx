@@ -23,7 +23,9 @@ const queryClient = new QueryClient();
 const clerkPublishableKey = runtimeConfig.clerkPublishableKey;
 // Replit preview does not mount the API's production-only Clerk proxy. Native
 // release bundles always use the explicitly configured production proxy.
-const clerkProxyUrl = __DEV__ ? undefined : runtimeConfig.clerkProxyUrl;
+const clerkProxyUrl = process.env.EXPO_PUBLIC_MEDUHA_RELEASE === '1'
+  ? runtimeConfig.clerkProxyUrl
+  : (__DEV__ ? undefined : runtimeConfig.clerkProxyUrl);
 
 setBaseUrl(runtimeConfig.apiUrl);
 
@@ -75,7 +77,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-          <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache} proxyUrl={clerkProxyUrl}>
+        <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache} proxyUrl={clerkProxyUrl}>
           <ClerkLoaded>
             <ApiAuthBridge />
             <QueryClientProvider client={queryClient}>

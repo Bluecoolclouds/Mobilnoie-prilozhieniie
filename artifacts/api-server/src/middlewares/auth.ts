@@ -9,8 +9,7 @@ export function requireAuth(
   next: NextFunction,
 ): void {
   const auth = getAuth(req);
-  const claimUserId = auth.sessionClaims?.userId;
-  const userId = typeof claimUserId === "string" ? claimUserId : auth.userId;
+  const userId = auth.userId;
   if (!userId) {
     res.status(401).type("application/problem+json").json({
       type: "https://meduha.app/problems/unauthorized",
