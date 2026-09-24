@@ -14,11 +14,9 @@ import {
   DEFAULT_VIDEO_TEXT_MODEL_ID,
   isVideoGenerationAvailable,
   isSupportedVideoModel,
-  isTogetherVideoModel,
 } from "../lib/videoModels";
 import { getOrCreateUser } from "../lib/users";
 import { seedanceCreditOptions, videoCreditCost } from "../lib/videoPricing";
-import { TOGETHER_SEEDANCE_MODEL_ID } from "../lib/together";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -157,21 +155,11 @@ const bodySchema = z.object({
     if (input.sourceAssetId && frameIds.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "frameImageAssetIds"], message: "Используйте sourceAssetId или keyframes, но не оба варианта" });
     }
-    if (isTogetherVideoModel(modelId)) {
-      if (!input.settings.resolution) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "resolution"], message: "Для Seedance выберите 480p или 720p" });
-      }
-    } else if (
-      input.settings.durationSeconds !== 5
-      && input.settings.durationSeconds !== 10
-    ) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "durationSeconds"], message: "Для этой модели доступны только 5 или 10 секунд" });
-    } else if (
-      input.settings.resolution
-      || frameIds.length
-      || referenceIds.length
-    ) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Расширенные media-параметры доступны только для Seedance 2.5" });
+    if (frameIds.length || referenceIds.length || input.sourceAssetId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings"], message: "Референсы для видео через APINet пока не проверены; используйте текстовый запрос" });
+    }
+    if (modelId === DEFAULT_VIDEO_TEXT_MODEL_ID && input.settings.resolution === "480p") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "resolution"], message: "Пока проверено только разрешение 720p" });
     }
   }
 });
@@ -206,25 +194,25 @@ router.get("/video-models", requireAuth, async (_req, res, next) => {
     const [model] = await db.select({ enabled: aiModels.enabled })
       .from(aiModels)
       .where(and(
-        eq(aiModels.provider, "together"),
-        eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID),
+        eq(aiModels.provider, "apinet"),
+        eq(aiModels.providerModelId, DEFAULT_VIDEO_TEXT_MODEL_ID),
       ))
       .limit(1);
     res.json({
       data: [{
-        id: TOGETHER_SEEDANCE_MODEL_ID,
+        id: DEFAULT_VIDEO_TEXT_MODEL_ID,
         name: "Seedance 2.5",
-        available: (model?.enabled ?? true) && isVideoGenerationAvailable(TOGETHER_SEEDANCE_MODEL_ID),
+        available: (model?.enabled ?? true) && isVideoGenerationAvailable(DEFAULT_VIDEO_TEXT_MODEL_ID),
         durationMin: 4,
         durationMax: 30,
-        resolutions: ["480p", "720p"],
-        maxFrameImages: 2,
-        maxReferenceImages: 30,
-        maxReferenceVideos: 10,
-        maxReferenceAudios: 10,
-        creditOptions: seedanceCreditOptions(),
+        resolutions: ["720p"],
+        maxFrameImages: 0,
+        maxReferenceImages: 0,
+        maxReferenceVideos: 0,
+        maxReferenceAudios: 0,
+        creditOptions: seedanceCreditOptions().filter((option) => option.resolution === "720p"),
       }],
-      defaultModelId: TOGETHER_SEEDANCE_MODEL_ID,
+      defaultModelId: DEFAULT_VIDEO_TEXT_MODEL_ID,
     });
   } catch (error) {
     next(error);
@@ -286,17 +274,14 @@ router.post("/generations", requireAuth, async (req, res, next) => {
         : { genre: input.settings?.genre ?? defaults.genre };
     if (input.kind === "video") {
       const videoModelId = (settings as { modelId: string }).modelId;
-      let enabledByAdministrator = true;
-      if (isTogetherVideoModel(videoModelId)) {
-        const [localModel] = await db.select({ enabled: aiModels.enabled })
-          .from(aiModels)
-          .where(and(
-            eq(aiModels.provider, "together"),
-            eq(aiModels.providerModelId, videoModelId),
-          ))
-          .limit(1);
-        enabledByAdministrator = localModel?.enabled ?? true;
-      }
+      const [localModel] = await db.select({ enabled: aiModels.enabled })
+        .from(aiModels)
+        .where(and(
+          eq(aiModels.provider, "apinet"),
+          eq(aiModels.providerModelId, videoModelId),
+        ))
+        .limit(1);
+      const enabledByAdministrator = localModel?.enabled ?? true;
       if (!enabledByAdministrator || !isVideoGenerationAvailable(videoModelId)) {
         res.status(503).json({
           error: "Генерация видео временно недоступна: для выбранной модели не подключён рабочий канал провайдера",

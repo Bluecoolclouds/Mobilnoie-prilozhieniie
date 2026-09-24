@@ -105,7 +105,9 @@ type SourceReference = {
 };
 type AppReferenceAsset = { asset: Asset; previewUri: string; type: 'image' | 'video' | 'audio' };
 type AppCapabilities = {
-  generationAvailable: boolean;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
   chatAvailable: boolean;
   generationMessage: string;
   appVersion: string;
@@ -528,7 +530,7 @@ function SectionTitle({
 
 function CreatorImageSettings({
   theme,
-  generationAvailable,
+  modeAvailable,
   imageSize,
   imageBackground,
   imageOutputFormat,
@@ -541,7 +543,7 @@ function CreatorImageSettings({
   onImageModerationChange,
 }: {
   theme: Theme;
-  generationAvailable: boolean;
+  modeAvailable: boolean;
   imageSize: string;
   imageBackground: 'auto' | 'opaque' | 'transparent';
   imageOutputFormat: 'png' | 'jpeg' | 'webp';
@@ -608,9 +610,9 @@ function CreatorImageSettings({
         {['auto', '1024x1024', '1536x1024', '1024x1536'].map((sz) => (
           <Pressable
             key={sz}
-            disabled={!generationAvailable}
+            disabled={!modeAvailable}
             onPress={() => { onImageSizeChange(sz); setCustomSize(''); }}
-            style={[styles.durationChip, { backgroundColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.card, borderColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+            style={[styles.durationChip, { backgroundColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.card, borderColor: sz === imageSize && !isCustomSizeActive ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
           >
             <Text style={[styles.optionText, { color: sz === imageSize && !isCustomSizeActive ? theme.primaryForeground : theme.mutedForeground }]}>{sz === 'auto' ? 'Авто' : sz}</Text>
           </Pressable>
@@ -626,7 +628,7 @@ function CreatorImageSettings({
           onChangeText={setCustomSize}
           onBlur={handleCustomSizeBlur}
           onSubmitEditing={handleCustomSizeBlur}
-          editable={generationAvailable}
+          editable={modeAvailable}
           style={[styles.projectInput, {
             backgroundColor: isCustomSizeActive ? theme.secondaryForeground : theme.card,
             borderColor: isCustomSizeActive ? theme.secondaryForeground : theme.border,
@@ -643,9 +645,9 @@ function CreatorImageSettings({
           return (
             <Pressable
               key={bg}
-              disabled={!generationAvailable}
+              disabled={!modeAvailable}
               onPress={() => handleBackgroundChange(bg)}
-              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
             >
               <Text style={[styles.optionText, { color: isSelected ? theme.primaryForeground : theme.mutedForeground }]}>
                 {bg === 'auto' ? 'Авто' : bg === 'opaque' ? 'Сплошной' : 'Прозрачный'}
@@ -659,7 +661,7 @@ function CreatorImageSettings({
       <View style={styles.optionRow}>
         {(['png', 'jpeg', 'webp'] as const).map((fmt) => {
           const isSelected = fmt === imageOutputFormat;
-          const isDisabled = !generationAvailable || (fmt === 'jpeg' && imageBackground === 'transparent');
+          const isDisabled = !modeAvailable || (fmt === 'jpeg' && imageBackground === 'transparent');
           return (
             <Pressable
               key={fmt}
@@ -701,7 +703,7 @@ function CreatorImageSettings({
                   setCompressionText(imageOutputCompression.toString());
                 }
               }}
-              editable={generationAvailable}
+              editable={modeAvailable}
               style={[styles.projectInput, { width: 80, backgroundColor: theme.card, borderColor: theme.border, color: theme.foreground }]}
             />
             <Text style={{ color: theme.mutedForeground }}>{imageOutputFormat.toUpperCase()} (0-100)</Text>
@@ -716,9 +718,9 @@ function CreatorImageSettings({
           return (
             <Pressable
               key={mod}
-              disabled={!generationAvailable}
+              disabled={!modeAvailable}
               onPress={() => onImageModerationChange(mod)}
-              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+              style={[styles.option, { backgroundColor: isSelected ? theme.secondaryForeground : theme.card, borderColor: isSelected ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
             >
               <Text style={[styles.optionText, { color: isSelected ? theme.primaryForeground : theme.mutedForeground }]}>{mod === 'auto' ? 'Авто' : 'Низкая'}</Text>
             </Pressable>
@@ -737,7 +739,7 @@ function CreatorVideoSettings({
   videoResolution,
   videoFrames,
   videoReferences,
-  generationAvailable,
+  modeAvailable,
   onModelChange,
   onDurationChange,
   onResolutionChange,
@@ -754,7 +756,7 @@ function CreatorVideoSettings({
   videoResolution: '480p' | '720p';
   videoFrames: AppReferenceAsset[];
   videoReferences: AppReferenceAsset[];
-  generationAvailable: boolean;
+  modeAvailable: boolean;
   onModelChange: (id: string) => void;
   onDurationChange: (d: number) => void;
   onResolutionChange: (r: '480p' | '720p') => void;
@@ -770,6 +772,9 @@ function CreatorVideoSettings({
 
   const validDurations = selectedModel ? Array.from({length: selectedModel.durationMax - selectedModel.durationMin + 1}, (_, i) => selectedModel.durationMin + i) : [4,5,6,7,8,9,10];
   const validResolutions = selectedModel ? selectedModel.resolutions : ['480p', '720p'];
+  const maxReferences = selectedModel
+    ? selectedModel.maxReferenceImages + selectedModel.maxReferenceVideos + selectedModel.maxReferenceAudios
+    : 0;
 
   return (
     <View style={styles.videoSettings}>
@@ -780,9 +785,9 @@ function CreatorVideoSettings({
           return (
             <Pressable
               key={model.id}
-              disabled={!generationAvailable || !model.available}
+              disabled={!modeAvailable || !model.available}
               onPress={() => onModelChange(model.id)}
-              style={[styles.modelCard, { backgroundColor: theme.card, borderColor: selected ? theme.secondaryForeground : theme.border, opacity: (generationAvailable && model.available) ? 1 : 0.55 }]}
+              style={[styles.modelCard, { backgroundColor: theme.card, borderColor: selected ? theme.secondaryForeground : theme.border, opacity: (modeAvailable && model.available) ? 1 : 0.55 }]}
             >
               <View style={styles.modelHeader}>
                 <Text style={[styles.modelName, { color: theme.foreground }]}>{model.name}</Text>
@@ -798,9 +803,9 @@ function CreatorVideoSettings({
         {validResolutions.map((res) => (
           <Pressable
             key={res}
-            disabled={!generationAvailable}
+            disabled={!modeAvailable}
             onPress={() => onResolutionChange(res as '480p' | '720p')}
-            style={[styles.option, { backgroundColor: res === videoResolution ? theme.secondaryForeground : theme.card, borderColor: res === videoResolution ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+            style={[styles.option, { backgroundColor: res === videoResolution ? theme.secondaryForeground : theme.card, borderColor: res === videoResolution ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
           >
             <Text style={[styles.optionText, { color: res === videoResolution ? theme.primaryForeground : theme.mutedForeground }]}>{res}</Text>
           </Pressable>
@@ -812,9 +817,9 @@ function CreatorVideoSettings({
         {validDurations.map((dur) => (
           <Pressable
             key={dur}
-            disabled={!generationAvailable}
+            disabled={!modeAvailable}
             onPress={() => onDurationChange(dur)}
-            style={[styles.durationChip, { backgroundColor: dur === videoDuration ? theme.secondaryForeground : theme.card, borderColor: dur === videoDuration ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}
+            style={[styles.durationChip, { backgroundColor: dur === videoDuration ? theme.secondaryForeground : theme.card, borderColor: dur === videoDuration ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
           >
             <Text style={[styles.optionText, { color: dur === videoDuration ? theme.primaryForeground : theme.mutedForeground }]}>{dur}</Text>
           </Pressable>
@@ -854,15 +859,15 @@ function CreatorVideoSettings({
           </View>
         ))}
 
-        {!sourceReference && videoReferences.length === 0 && (!selectedModel || videoFrames.length < selectedModel.maxFrameImages) ? (
-          <Pressable onPress={() => onPickVideoAsset('frame')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card }]}>
+        {!sourceReference && videoReferences.length === 0 && selectedModel && selectedModel.available && videoFrames.length < selectedModel.maxFrameImages ? (
+          <Pressable disabled={!modeAvailable} onPress={() => onPickVideoAsset('frame')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card, opacity: modeAvailable ? 1 : 0.55 }]}>
             <Feather name="image" size={16} color={theme.mutedForeground} />
             <Text style={[styles.addRefText, { color: theme.mutedForeground }]}>Добавить кадр</Text>
           </Pressable>
         ) : null}
 
-        {!sourceReference && videoFrames.length === 0 && (!selectedModel || videoReferences.length < (selectedModel.maxReferenceImages + selectedModel.maxReferenceVideos + selectedModel.maxReferenceAudios)) ? (
-          <Pressable onPress={() => onPickVideoAsset('reference')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card }]}>
+        {!sourceReference && videoFrames.length === 0 && selectedModel && selectedModel.available && maxReferences > 0 && videoReferences.length < maxReferences ? (
+          <Pressable disabled={!modeAvailable} onPress={() => onPickVideoAsset('reference')} style={[styles.addRefCard, { borderColor: theme.border, backgroundColor: theme.card, opacity: modeAvailable ? 1 : 0.55 }]}>
             <Feather name="paperclip" size={16} color={theme.mutedForeground} />
             <Text style={[styles.addRefText, { color: theme.mutedForeground }]}>Референс</Text>
           </Pressable>
@@ -947,7 +952,7 @@ function AuthenticatedMeduhaApp() {
   const [imageModeration, setImageModeration] = useState<'auto' | 'low'>('auto');
   const [selectedVideoModelId, setSelectedVideoModelId] = useState('');
   const [videoDuration, setVideoDuration] = useState(5);
-  const [videoResolution, setVideoResolution] = useState<'480p' | '720p'>('480p');
+  const [videoResolution, setVideoResolution] = useState<'480p' | '720p'>('720p');
   const [videoFrames, setVideoFrames] = useState<AppReferenceAsset[]>([]);
   const [videoReferences, setVideoReferences] = useState<AppReferenceAsset[]>([]);
   const [videoReferenceType, setVideoReferenceType] = useState<'frame' | 'reference'>('frame');
@@ -964,10 +969,21 @@ function AuthenticatedMeduhaApp() {
     staleTime: 60_000,
     retry: 1,
   });
-  const generationAvailable = capabilitiesQuery.data?.generationAvailable === true;
+  const imageAvailable = capabilitiesQuery.data?.imageAvailable === true;
+  const videoAvailable = capabilitiesQuery.data?.videoAvailable === true;
+  // Music generation is not implemented in the mobile app yet, even if the server supports it.
+  const musicAvailable = false;
   const chatAvailable = capabilitiesQuery.data?.chatAvailable !== false;
   const generationMessage = capabilitiesQuery.data?.generationMessage
-    ?? 'Генерации фото, видео и музыки пока недоступны.';
+    ?? 'Генерации фото и видео пока недоступны.';
+  const capabilityForMode = (mediaMode: CreationMode) => (
+    mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable
+  );
+  const unavailableMessageForMode = (mediaMode: CreationMode) => (
+    mediaMode === 'Музыка'
+      ? 'Генерация музыки пока не реализована в мобильном приложении.'
+      : generationMessage
+  );
   const serviceUnavailable = accountActive && (
     capabilitiesQuery.isError
     || currentUserQuery.isError
@@ -1005,14 +1021,18 @@ function AuthenticatedMeduhaApp() {
     if (!defaultModelId) return;
     if (!videoModels.some((model) => model.id === selectedVideoModelId)) {
       setSelectedVideoModelId(defaultModelId);
-      const model = videoModels.find((m) => m.id === defaultModelId);
-      if (model) {
-        if (videoDuration < model.durationMin || videoDuration > model.durationMax) {
-          setVideoDuration(model.durationMin);
-        }
+    }
+    const model = videoModels.find((m) => m.id === selectedVideoModelId)
+      ?? videoModels.find((m) => m.id === defaultModelId);
+    if (model) {
+      if (videoDuration < model.durationMin || videoDuration > model.durationMax) {
+        setVideoDuration(model.durationMin);
+      }
+      if (!model.resolutions.includes(videoResolution)) {
+        setVideoResolution(model.resolutions[0] ?? '720p');
       }
     }
-  }, [videoModels, videoModelsQuery.data?.defaultModelId, selectedVideoModelId, videoDuration]);
+  }, [videoModels, videoModelsQuery.data?.defaultModelId, selectedVideoModelId, videoDuration, videoResolution]);
 
   const selectCreationMode = (nextMode: CreationMode) => {
     setMode(nextMode);
@@ -1020,8 +1040,8 @@ function AuthenticatedMeduhaApp() {
   };
 
   const openCreator = (nextMode: CreationMode, nextPrompt?: string, nextReference?: SourceReference | null) => {
-    if (!generationAvailable) {
-      toast(generationMessage);
+    if (!capabilityForMode(nextMode)) {
+      toast(unavailableMessageForMode(nextMode));
       return;
     }
     selectCreationMode(nextMode);
@@ -1037,36 +1057,14 @@ function AuthenticatedMeduhaApp() {
   };
 
   const recreateVideoTemplate = async (template: VideoTemplate) => {
-    if (referenceUploading) return;
-    setReferenceUploading(true);
-    try {
-      const imported: AppReferenceAsset[] = [];
-      for (const source of template.sourceImages) {
-        const response = await fetch(source.url);
-        if (!response.ok) throw new Error('Template source download failed');
-        const body = await response.blob();
-        const upload = await createAssetUploadMutation.mutateAsync({
-          data: { name: source.originalName, size: body.size, contentType: source.contentType },
-        });
-        const uploadResponse = await fetch(upload.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': source.contentType },
-          body,
-        });
-        if (!uploadResponse.ok) throw new Error('Template source upload failed');
-        const asset = await confirmAssetUploadMutation.mutateAsync({ assetId: upload.asset.id });
-        imported.push({ asset, previewUri: source.url, type: 'image' });
-      }
-      setVideoFrames([]);
-      setVideoReferences(imported);
-      setProjectTitle(template.title);
-      await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
-      openCreator('Видео', template.prompt);
-    } catch {
-      toast('Не удалось подготовить референсы шаблона');
-    } finally {
-      setReferenceUploading(false);
+    if (template.sourceImages.length > 0) {
+      toast('Для этого шаблона нужны референсы; текущая модель APINet их пока не поддерживает');
+      return;
     }
+    setVideoFrames([]);
+    setVideoReferences([]);
+    setProjectTitle(template.title);
+    openCreator('Видео', template.prompt);
   };
 
   const toggleTheme = () => {
@@ -1074,10 +1072,6 @@ function AuthenticatedMeduhaApp() {
   };
 
   const openQuickCreate = () => {
-    if (!generationAvailable) {
-      toast(generationMessage);
-      return;
-    }
     if (!accountActive) {
       setAuthIntent({ target: 'quick' });
       setAuthGateOpen(true);
@@ -1110,6 +1104,12 @@ function AuthenticatedMeduhaApp() {
     } else {
       const nextMode = resumeParams.mode;
       if (nextMode === 'Фото' || nextMode === 'Видео' || nextMode === 'Музыка') {
+        if (!capabilityForMode(nextMode)) {
+          toast(unavailableMessageForMode(nextMode));
+          setScreen('studio');
+          router.setParams({ resume: undefined, mode: undefined, prompt: undefined });
+          return;
+        }
         selectCreationMode(nextMode);
       }
       if (typeof resumeParams.prompt === 'string' && resumeParams.prompt) {
@@ -1132,8 +1132,8 @@ function AuthenticatedMeduhaApp() {
   };
 
   const generate = async () => {
-    if (!generationAvailable) {
-      toast(generationMessage);
+    if (!capabilityForMode(mode)) {
+      toast(unavailableMessageForMode(mode));
       return;
     }
     if (!accountActive) {
@@ -1164,6 +1164,18 @@ function AuthenticatedMeduhaApp() {
       const selectedVideoModel = videoModels.find(m => m.id === selectedVideoModelId);
       if (!selectedVideoModel || !selectedVideoModel.available) {
         toast('Выбранная модель пока недоступна для запуска');
+        return;
+      }
+      const maxReferences = selectedVideoModel.maxReferenceImages
+        + selectedVideoModel.maxReferenceVideos
+        + selectedVideoModel.maxReferenceAudios;
+      const hasSourceFrame = sourceReference?.asset.contentType.startsWith('image/') ?? false;
+      const hasSourceReference = Boolean(sourceReference && !hasSourceFrame);
+      if (
+        (selectedVideoModel.maxFrameImages === 0 && (videoFrames.length > 0 || hasSourceFrame))
+        || (maxReferences === 0 && (videoReferences.length > 0 || hasSourceReference))
+      ) {
+        toast('Выбранная модель не поддерживает референсы');
         return;
       }
     }
@@ -1299,6 +1311,21 @@ function AuthenticatedMeduhaApp() {
   };
 
   const pickVideoAdvancedAsset = async (assetType: 'frame' | 'reference') => {
+    const selectedModel = videoModels.find((model) => model.id === selectedVideoModelId);
+    if (!selectedModel || !selectedModel.available) {
+      toast('Выбранная модель пока недоступна для запуска');
+      return;
+    }
+    const maxReferences = selectedModel.maxReferenceImages
+      + selectedModel.maxReferenceVideos
+      + selectedModel.maxReferenceAudios;
+    const remainingAssets = assetType === 'frame'
+      ? selectedModel.maxFrameImages - videoFrames.length
+      : maxReferences - videoReferences.length - (sourceReference ? 1 : 0);
+    if (remainingAssets <= 0) {
+      toast(assetType === 'frame' ? 'Модель не поддерживает дополнительные кадры' : 'Модель не поддерживает референсы');
+      return;
+    }
     if (!accountActive) {
       setAuthIntent({ target: 'creator', mode: 'Видео', prompt });
       setAuthGateOpen(true);
@@ -1321,7 +1348,7 @@ function AuthenticatedMeduhaApp() {
       setReferenceUploading(true);
       const newAssets: AppReferenceAsset[] = [];
 
-      for (const selectedAsset of pickerResult.assets) {
+      for (const selectedAsset of pickerResult.assets.slice(0, remainingAssets)) {
         const inferredContentType = selectedAsset.mimeType ?? inferReferenceContentType(selectedAsset.name);
         const contentType = inferredContentType === 'audio/mp3' ? 'audio/mpeg' : inferredContentType;
         if (!contentType || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg'].includes(contentType)) {
@@ -1361,10 +1388,10 @@ function AuthenticatedMeduhaApp() {
 
       if (assetType === 'frame') {
         if (videoReferences.length > 0) setVideoReferences([]);
-        setVideoFrames(prev => [...prev, ...newAssets].slice(0, 2));
+        setVideoFrames(prev => [...prev, ...newAssets].slice(0, selectedModel.maxFrameImages));
       } else {
         if (videoFrames.length > 0) setVideoFrames([]);
-        setVideoReferences(prev => [...prev, ...newAssets]);
+        setVideoReferences(prev => [...prev, ...newAssets].slice(0, Math.max(0, maxReferences - (sourceReference ? 1 : 0))));
       }
 
       await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
@@ -1429,8 +1456,9 @@ function AuthenticatedMeduhaApp() {
     const message = chatMessages.find((item) => item.id === messageId);
     const proposal = message?.generation;
     if (!message || !proposal || message.generationJobId || chatLaunchPendingId) return;
-    if (!generationAvailable) {
-      toast(generationMessage);
+    const proposalMode: CreationMode = proposal.kind === 'image' ? 'Фото' : proposal.kind === 'video' ? 'Видео' : 'Музыка';
+    if (!capabilityForMode(proposalMode)) {
+      toast(unavailableMessageForMode(proposalMode));
       return;
     }
     if (!accountActive) {
@@ -1452,6 +1480,24 @@ function AuthenticatedMeduhaApp() {
     if (proposal.kind === 'image' && !selectedImageModel) {
       toast(imageModelsQuery.isError ? 'Не удалось загрузить каталог моделей' : 'Загружаем проверенную модель');
       return;
+    }
+    if (proposal.kind === 'video') {
+      const selectedVideoModel = videoModels.find((model) => model.id === selectedVideoModelId);
+      if (!selectedVideoModel || !selectedVideoModel.available) {
+        toast('Выбранная модель пока недоступна для запуска');
+        return;
+      }
+      if (
+        (
+          selectedVideoModel.maxReferenceImages
+          + selectedVideoModel.maxReferenceVideos
+          + selectedVideoModel.maxReferenceAudios === 0
+        )
+        && message.sourceAssetId
+      ) {
+        toast('Выбранная модель не поддерживает референсы');
+        return;
+      }
     }
 
     const baseRequest = {
@@ -1558,8 +1604,10 @@ function AuthenticatedMeduhaApp() {
           prompt={prompt}
           reference={sourceReference}
           generating={createGenerationMutation.isPending || referenceUploading}
-          generationAvailable={generationAvailable}
-          unavailableMessage={generationMessage}
+          imageAvailable={imageAvailable}
+          videoAvailable={videoAvailable}
+          musicAvailable={musicAvailable}
+          generationMessage={generationMessage}
           selectedOptionIndex={selectedOptionIndex}
           imageModels={imageModels}
           selectedImageModelId={selectedImageModelId}
@@ -1636,7 +1684,9 @@ function AuthenticatedMeduhaApp() {
           input={chatInput}
           selectedMode={chatMode}
           chatAvailable={chatAvailable}
-          generationAvailable={generationAvailable}
+          imageAvailable={imageAvailable}
+          videoAvailable={videoAvailable}
+          musicAvailable={musicAvailable}
           reference={sourceReference}
           uploadingReference={referenceUploading}
           sending={sendAiChatMutation.isPending}
@@ -1690,7 +1740,11 @@ function AuthenticatedMeduhaApp() {
           loading={feedQuery.isLoading}
           onOpenMedia={openSignedMedia}
           onCreate={openCreator}
-          generationAvailable={generationAvailable}
+          imageAvailable={imageAvailable}
+          videoAvailable={videoAvailable}
+          musicAvailable={musicAvailable}
+          generationMessage={generationMessage}
+          onToast={toast}
           onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
           templates={videoTemplatesQuery.data?.data ?? []}
           templatesLoading={videoTemplatesQuery.isLoading}
@@ -1703,8 +1757,10 @@ function AuthenticatedMeduhaApp() {
         theme={theme}
         isSignedIn={accountActive}
         credits={credits}
-        generationAvailable={generationAvailable}
-        unavailableMessage={generationMessage}
+          imageAvailable={imageAvailable}
+          videoAvailable={videoAvailable}
+          musicAvailable={musicAvailable}
+          generationMessage={generationMessage}
         onOpenSheet={openQuickCreate}
         onCreator={openCreator}
         onPreset={(index) => { setSelectedPreset(index); setScreen('preset'); }}
@@ -1744,7 +1800,9 @@ function AuthenticatedMeduhaApp() {
     chatLaunchPendingId,
     chatAvailable,
     accountActive,
-    generationAvailable,
+    imageAvailable,
+    videoAvailable,
+    musicAvailable,
     generationMessage,
     imageModels,
     imageModelsQuery.isError,
@@ -1793,7 +1851,16 @@ function AuthenticatedMeduhaApp() {
         onSignUp={() => continueWithAuth('/(auth)/sign-up')}
         onSignIn={() => continueWithAuth('/(auth)/sign-in')}
       />
-      <QuickCreateSheet theme={theme} visible={sheetOpen} onClose={() => setSheetOpen(false)} onChoose={openCreator} />
+      <QuickCreateSheet
+        theme={theme}
+        visible={sheetOpen}
+        imageAvailable={imageAvailable}
+        videoAvailable={videoAvailable}
+        musicAvailable={musicAvailable}
+        generationMessage={generationMessage}
+        onClose={() => setSheetOpen(false)}
+        onChoose={openCreator}
+      />
       <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
     </View>
   );
@@ -1803,8 +1870,10 @@ function StudioScreen({
   theme,
   isSignedIn,
   credits,
-  generationAvailable,
-  unavailableMessage,
+  imageAvailable,
+  videoAvailable,
+  musicAvailable,
+  generationMessage,
   onOpenSheet,
   onCreator,
   onPreset,
@@ -1819,8 +1888,10 @@ function StudioScreen({
   theme: Theme;
   isSignedIn: boolean;
   credits: number;
-  generationAvailable: boolean;
-  unavailableMessage: string;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
+  generationMessage: string;
   onOpenSheet: () => void;
   onCreator: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
@@ -1832,10 +1903,16 @@ function StudioScreen({
   templatesLoading: boolean;
   onVideoTemplate: (template: VideoTemplate) => void;
 }) {
+  const anyMediaAvailable = imageAvailable || videoAvailable || musicAvailable;
+  const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
+  const detailForMode = (mediaMode: CreationMode, available: boolean) => (
+    available ? (mediaMode === 'Фото' ? 'Идея или референс' : mediaMode === 'Видео' ? 'Движение в кадре' : 'Трек и настроение')
+      : mediaMode === 'Музыка' ? 'Пока недоступно в приложении' : 'Скоро'
+  );
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
-    { title: 'Фото', detail: generationAvailable ? 'Идея или референс' : 'Скоро', icon: 'image' },
-    { title: 'Видео', detail: generationAvailable ? 'Движение в кадре' : 'Скоро', icon: 'film' },
-    { title: 'Музыка', detail: generationAvailable ? 'Трек и настроение' : 'Скоро', icon: 'music' },
+    { title: 'Фото', detail: detailForMode('Фото', imageAvailable), icon: 'image' },
+    { title: 'Видео', detail: detailForMode('Видео', videoAvailable), icon: 'film' },
+    { title: 'Музыка', detail: detailForMode('Музыка', musicAvailable), icon: 'music' },
   ];
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -1875,13 +1952,14 @@ function StudioScreen({
             </Pressable>
           )}
         </View>
-        <SectionTitle theme={theme} title="В студии" caption={generationAvailable ? 'Подготовьте запуск.' : unavailableMessage} action={generationAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
+        <SectionTitle theme={theme} title="В студии" caption={anyMediaAvailable ? 'Подготовьте запуск.' : generationMessage} action={anyMediaAvailable ? 'Быстрый запуск  ›' : undefined} onPress={onOpenSheet} />
         <View style={styles.creationGrid}>
           {creationCards.map((item, index) => (
             <Pressable
               key={item.title}
               testID={`create-${item.title}`}
-              onPress={() => generationAvailable ? onCreator(item.title) : onToast(unavailableMessage)}
+              accessibilityState={{ disabled: !capabilityForMode(item.title) }}
+              onPress={() => capabilityForMode(item.title) ? onCreator(item.title) : onToast(item.title === 'Музыка' ? 'Генерация музыки пока не реализована в мобильном приложении.' : generationMessage)}
               style={[styles.creationCard, { borderColor: theme.border }]}
             >
               <CreationCardMedia index={index} />
@@ -1946,7 +2024,11 @@ function FeedScreen({
   theme,
   items,
   loading,
-  generationAvailable,
+  imageAvailable,
+  videoAvailable,
+  musicAvailable,
+  generationMessage,
+  onToast,
   onOpenMedia,
   onCreate,
   onPreset,
@@ -1957,7 +2039,11 @@ function FeedScreen({
   theme: Theme;
   items: GenerationJob[];
   loading: boolean;
-  generationAvailable: boolean;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
+  generationMessage: string;
+  onToast: (message: string) => void;
   onOpenMedia: (url: string) => void;
   onCreate: (mode: CreationMode) => void;
   onPreset: (index: number) => void;
@@ -1965,6 +2051,8 @@ function FeedScreen({
   templatesLoading: boolean;
   onVideoTemplate: (template: VideoTemplate) => void;
 }) {
+  const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
+  const anyMediaAvailable = imageAvailable || videoAvailable || musicAvailable;
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <Header theme={theme} title="Лента" onBell={() => undefined} />
@@ -1976,13 +2064,17 @@ function FeedScreen({
             <View style={styles.featuredCopy}><Text style={[styles.featuredEyebrow, { color: theme.primaryForeground }]}>PORCELAIN SELECTS</Text><Text style={[styles.featuredTitle, { color: theme.primaryForeground }]}>Визуальные истории{'\n'}этой недели</Text></View>
           </View>
         </View>
-        <SectionTitle theme={theme} title="Что создаём?" caption={generationAvailable ? 'Идея, кадр или настроение.' : 'Запуск генераций пока недоступен.'} />
+        <SectionTitle theme={theme} title="Что создаём?" caption={anyMediaAvailable ? 'Идея, кадр или настроение.' : 'Запуск генераций пока недоступен.'} />
         <View style={styles.feedCreateGrid}>
           {(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((name, index) => (
             <Pressable
               key={name}
               testID={`feed-create-${name}`}
-              onPress={() => generationAvailable ? onCreate(name) : undefined}
+              accessibilityState={{ disabled: !capabilityForMode(name) }}
+              onPress={() => {
+                if (capabilityForMode(name)) onCreate(name);
+                else onToast(name === 'Музыка' ? 'Генерация музыки пока не реализована в мобильном приложении.' : generationMessage);
+              }}
               style={[styles.feedCreateCard, { borderColor: theme.border }]}
             >
               <CreationCardMedia index={index} />
@@ -2002,7 +2094,7 @@ function FeedScreen({
                 <View>
                   <Text style={[styles.cardTitle, styles.feedCreateTitle]}>{name}</Text>
                   <Text style={[styles.cardDetail, styles.feedCreateDetail]}>
-                    {generationAvailable ? 'Создать' : 'Скоро'}
+                    {capabilityForMode(name) ? 'Создать' : name === 'Музыка' ? 'Пока недоступно' : 'Скоро'}
                   </Text>
                 </View>
               </View>
@@ -2193,7 +2285,9 @@ function ChatScreen({
   input,
   selectedMode,
   chatAvailable,
-  generationAvailable,
+  imageAvailable,
+  videoAvailable,
+  musicAvailable,
   reference,
   uploadingReference,
   sending,
@@ -2216,7 +2310,9 @@ function ChatScreen({
   input: string;
   selectedMode: CreationMode | null;
   chatAvailable: boolean;
-  generationAvailable: boolean;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
   reference: SourceReference | null;
   uploadingReference: boolean;
   sending: boolean;
@@ -2232,6 +2328,7 @@ function ChatScreen({
   onStartGeneration: (messageId: string) => void;
   onOpenMedia: (url: string) => void;
 }) {
+  const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
   const chatBottomSpace = bottomInset + CHAT_NAV_RESERVED_BOTTOM;
   const [inputFocused, setInputFocused] = useState(false);
   const quickActions: { mode: CreationMode; icon: keyof typeof Feather.glyphMap; title: string; detail: string }[] = [
@@ -2305,6 +2402,9 @@ function ChatScreen({
                 ? generations.find((item) => item.id === message.generationJobId) ?? message.generationJob
                 : undefined;
               const hasProposal = message.role === 'assistant' && Boolean(message.generation);
+              const proposalMode: CreationMode | undefined = message.generation
+                ? message.generation.kind === 'image' ? 'Фото' : message.generation.kind === 'video' ? 'Видео' : 'Музыка'
+                : undefined;
               return (
                 <View key={message.id} style={[styles.chatBubble, message.role === 'user' ? styles.chatBubbleUser : styles.chatBubbleAssistant, { backgroundColor: message.role === 'user' ? theme.primary : theme.card, borderColor: message.role === 'user' ? theme.primary : theme.border }]}>
                   <Text style={[styles.chatBubbleLabel, { color: message.role === 'user' ? theme.primaryForeground : theme.tint }]}>{message.role === 'user' ? 'ВЫ' : 'MEDUHA AI'}</Text>
@@ -2315,20 +2415,22 @@ function ChatScreen({
                         testID={`chat-start-generation-${message.id}`}
                         accessibilityRole="button"
                         accessibilityLabel="Запустить предложенную генерацию"
-                        disabled={!generationAvailable || launchingMessageId !== null}
+                        disabled={!proposalMode || !capabilityForMode(proposalMode) || launchingMessageId !== null}
                         onPress={() => onStartGeneration(message.id)}
-                        style={[styles.chatCreateAction, { backgroundColor: theme.secondary, opacity: !generationAvailable || launchingMessageId !== null ? 0.55 : 1 }]}
+                        style={[styles.chatCreateAction, { backgroundColor: theme.secondary, opacity: !proposalMode || !capabilityForMode(proposalMode) || launchingMessageId !== null ? 0.55 : 1 }]}
                       >
                         {launchingMessageId === message.id
                           ? <ActivityIndicator size="small" color={theme.secondaryForeground} />
-                          : <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction || `Запустить ${generationKindLabel(message.generation!.kind).toLowerCase()}`}</Text>}
+                          : <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{proposalMode && !capabilityForMode(proposalMode)
+                            ? proposalMode === 'Музыка' ? 'Музыка пока недоступна в мобильном приложении' : 'Этот тип генерации пока недоступен'
+                            : message.nextAction || `Запустить ${generationKindLabel(message.generation!.kind).toLowerCase()}`}</Text>}
                         <Feather name="zap" size={14} color={theme.tint} />
                       </Pressable>
                       {message.generationStartError ? <Text style={[styles.chatGenerationInlineError, { color: theme.tint }]}>{message.generationStartError}</Text> : null}
                     </>
                   ) : null}
                   {message.role === 'assistant' && message.generationJobId ? <ChatGenerationCard theme={theme} job={job} onOpenMedia={onOpenMedia} /> : null}
-                  {message.role === 'assistant' && !hasProposal && message.mode && generationAvailable ? (
+                  {message.role === 'assistant' && !hasProposal && message.mode && capabilityForMode(message.mode) ? (
                     <Pressable testID={`chat-open-creator-${message.id}`} accessibilityRole="button" onPress={() => onOpenCreator(message.mode!, message.text)} style={[styles.chatCreateAction, { backgroundColor: theme.secondary }]}>
                       <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{message.nextAction ?? `Открыть создание ${message.mode.toLowerCase()}`}</Text>
                       <Feather name="arrow-right" size={14} color={theme.tint} />
@@ -2439,8 +2541,10 @@ function CreatorScreen({
   prompt,
   reference,
   generating,
-  generationAvailable,
-  unavailableMessage,
+  imageAvailable,
+  videoAvailable,
+  musicAvailable,
+  generationMessage,
   selectedOptionIndex,
   imageModels,
   selectedImageModelId,
@@ -2484,8 +2588,10 @@ function CreatorScreen({
   prompt: string;
   reference: SourceReference | null;
   generating: boolean;
-  generationAvailable: boolean;
-  unavailableMessage: string;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
+  generationMessage: string;
   selectedOptionIndex: number;
   imageModels: ImageModel[];
   selectedImageModelId: string;
@@ -2522,6 +2628,16 @@ function CreatorScreen({
   onModeChange: (value: CreationMode) => void;
   onRemoveReference: () => void;
 }) {
+  const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
+  const modeAvailable = capabilityForMode(mode);
+  const unavailableMessage = mode === 'Музыка'
+    ? 'Генерация музыки пока не реализована в мобильном приложении.'
+    : generationMessage;
+  const selectedVideoModel = videoModels.find((model) => model.id === selectedVideoModelId);
+  const selectedImageModelAvailable = imageModels.find((model) => model.id === selectedImageModelId)?.verificationStatus === 'tested';
+  const canGenerate = modeAvailable
+    && (mode !== 'Видео' || selectedVideoModel?.available === true)
+    && (mode !== 'Фото' || selectedImageModelAvailable);
   let cost = mode === 'Фото' ? 2 : 3;
   if (mode === 'Видео') {
     const model = videoModels.find((m: VideoModel) => m.id === selectedVideoModelId);
@@ -2532,12 +2648,12 @@ function CreatorScreen({
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
-      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{generationAvailable ? 'Выберите параметры перед запуском генерации.' : unavailableMessage}</Text>
-        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!generationAvailable} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
+      <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{canGenerate ? 'Выберите параметры перед запуском генерации.' : unavailableMessage}</Text>
+        <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!capabilityForMode(item)} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: capabilityForMode(item) ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
         {mode === 'Фото' || mode === 'Музыка' ? (
           <>
             <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : 'Качество'} />
-            <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!generationAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: generationAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+            <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!modeAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
           </>
         ) : null}
 
@@ -2564,15 +2680,15 @@ function CreatorScreen({
                       key={model.id}
                       testID={`image-model-${model.id}`}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: selectedModel, disabled: !generationAvailable || !modelAvailable }}
-                      disabled={!generationAvailable || !modelAvailable}
+                      accessibilityState={{ selected: selectedModel, disabled: !imageAvailable || !modelAvailable }}
+                      disabled={!imageAvailable || !modelAvailable}
                       onPress={() => onImageModelChange(model.id)}
                       style={[
                         styles.modelOption,
                         {
                           backgroundColor: selectedModel ? theme.secondaryForeground : theme.card,
                           borderColor: selectedModel ? theme.secondaryForeground : theme.border,
-                          opacity: generationAvailable && modelAvailable ? 1 : 0.55,
+                          opacity: imageAvailable && modelAvailable ? 1 : 0.55,
                         },
                       ]}
                     >
@@ -2589,7 +2705,7 @@ function CreatorScreen({
             {selectedImageModelId === 'gpt-image-2' && (
               <CreatorImageSettings
                 theme={theme}
-                generationAvailable={generationAvailable}
+                modeAvailable={imageAvailable}
                 imageSize={imageSize}
                 imageBackground={imageBackground}
                 imageOutputFormat={imageOutputFormat}
@@ -2613,7 +2729,7 @@ function CreatorScreen({
             videoResolution={videoResolution}
             videoFrames={videoFrames}
             videoReferences={videoReferences}
-            generationAvailable={generationAvailable}
+            modeAvailable={videoAvailable}
             onModelChange={onVideoModelChange}
             onDurationChange={onVideoDurationChange}
             onResolutionChange={onVideoResolutionChange}
@@ -2630,7 +2746,7 @@ function CreatorScreen({
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
-        <Pressable testID="generate-button" disabled={generating || !generationAvailable} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !generationAvailable ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name={generationAvailable && mode === 'Музыка' ? 'music' : 'clock'} size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : generationAvailable ? `Создать · ${cost} кредита` : 'Генерации скоро'}</Text></Pressable>
+        <Pressable testID="generate-button" disabled={generating || !canGenerate} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !canGenerate ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="clock" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : canGenerate ? `Создать · ${cost} кредита` : mode === 'Музыка' ? 'Музыка пока недоступна' : 'Генерации скоро'}</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -2731,13 +2847,26 @@ function NavItem({ item, theme, active, onPress }: { item: { id: AppScreen; labe
   return <Pressable testID={`nav-${item.id}`} onPress={onPress} style={styles.navItem}><Feather name={item.icon} size={17} color={color} /><Text style={[styles.navLabel, { color }]}>{item.label}</Text></Pressable>;
 }
 
-function QuickCreateSheet({ theme, visible, onClose, onChoose }: { theme: Theme; visible: boolean; onClose: () => void; onChoose: (mode: CreationMode) => void }) {
+function QuickCreateSheet({ theme, visible, imageAvailable, videoAvailable, musicAvailable, generationMessage, onClose, onChoose }: {
+  theme: Theme;
+  visible: boolean;
+  imageAvailable: boolean;
+  videoAvailable: boolean;
+  musicAvailable: boolean;
+  generationMessage: string;
+  onClose: () => void;
+  onChoose: (mode: CreationMode) => void;
+}) {
+  const capabilityForMode = (mode: CreationMode) => mode === 'Фото' ? imageAvailable : mode === 'Видео' ? videoAvailable : musicAvailable;
   const options: { name: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
-    { name: 'Фото', detail: 'Модель, качество и несколько вариантов', icon: 'image' },
-    { name: 'Видео', detail: 'Текст или изображение в движение', icon: 'film' },
-    { name: 'Музыка', detail: 'Жанр, длительность и настроение', icon: 'music' },
+    { name: 'Фото', detail: imageAvailable ? 'Модель, качество и несколько вариантов' : generationMessage, icon: 'image' },
+    { name: 'Видео', detail: videoAvailable ? 'Текст или изображение в движение' : generationMessage, icon: 'film' },
+    { name: 'Музыка', detail: 'Пока недоступно в мобильном приложении', icon: 'music' },
   ];
-  return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => <Pressable key={item.name} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View><Feather name="chevron-right" size={17} color={theme.tint} /></Pressable>)}</Pressable></Pressable></Modal>;
+  return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => {
+    const available = capabilityForMode(item.name);
+    return <Pressable key={item.name} disabled={!available} accessibilityState={{ disabled: !available }} onPress={() => onChoose(item.name)} style={[styles.sheetOption, { backgroundColor: theme.card, borderColor: theme.border, opacity: available ? 1 : 0.6 }]}><View style={[styles.sheetIcon, { backgroundColor: theme.accent }]}><Feather name={item.icon} size={17} color={theme.tint} /></View><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{item.name}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{item.detail}</Text></View>{available ? <Feather name="chevron-right" size={17} color={theme.tint} /> : null}</Pressable>;
+  })}</Pressable></Pressable></Modal>;
 }
 
 function AuthFirstSheet({

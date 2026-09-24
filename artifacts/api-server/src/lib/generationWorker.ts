@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { aiModels, creditLedger, db, generationJobs, mediaAssets, users } from "@workspace/db";
 import {
   ApinetError,
@@ -9,12 +9,11 @@ import {
 } from "./apinet";
 import { logger } from "./logger";
 import { createReadUrl, deleteObject, storeGeneratedObject } from "./objectStorage";
-import { createTogetherVideoGeneration, getTogetherVideoTask } from "./together";
-import { isTogetherVideoModel } from "./videoModels";
+import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
 
 type ClaimedJob = typeof generationJobs.$inferSelect;
 type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm";
-type MediaProvider = "apinet" | "together";
+type MediaProvider = "apinet" | "together" | "apinet-seedance";
 
 const POLL_DELAY_MS = 4_000;
 const MAX_TASK_POLLS = 150;
@@ -78,6 +77,9 @@ async function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 function allowedMediaHosts(provider: MediaProvider): string[] {
+  // APInet Seedance returns an api.together.ai short link. Keep this exception
+  // scoped to the verified video route, not all APInet-generated media.
+  if (provider === "apinet-seedance") return ["api.together.ai"];
   const configured = (
     provider === "together"
       ? process.env.TOGETHER_MEDIA_HOSTS
@@ -298,16 +300,11 @@ export class GenerationWorker {
       }
       await pause(POLL_DELAY_MS, signal);
       try {
-        result = job.kind === "video" && isTogetherVideoModel(job.settings.modelId ?? "")
-          ? await getTogetherVideoTask({
-              providerTaskId: result.providerTaskId,
-              signal,
-            })
-          : await getApinetMediaTask({
-              kind: job.kind as "image" | "video",
-              providerTaskId: result.providerTaskId,
-              signal,
-            });
+        result = await getApinetMediaTask({
+          kind: job.kind as "image" | "video",
+          providerTaskId: result.providerTaskId,
+          signal,
+        });
       } catch (error) {
         if (!(error instanceof ApinetError) || (error.status !== null && error.status < 500)) throw error;
         if (poll >= 2) throw error;
@@ -328,17 +325,17 @@ export class GenerationWorker {
     const settings = job.settings;
     const modelId = settings.modelId;
     if (!modelId) throw new ApinetError("Generation job has no model", 400, "AI_PROVIDER_INVALID_RESPONSE");
-    if (job.kind === "video" && isTogetherVideoModel(modelId)) {
+    if (job.kind === "video") {
       const [localModel] = await db.select({ enabled: aiModels.enabled })
         .from(aiModels)
         .where(and(
-          eq(aiModels.provider, "together"),
+          eq(aiModels.provider, "apinet"),
           eq(aiModels.providerModelId, modelId),
         ))
         .limit(1);
       if (localModel?.enabled === false) {
         throw new ApinetError(
-          "Together AI video model is disabled",
+          "APInet video model is disabled",
           404,
           "AI_PROVIDER_MODEL_UNAVAILABLE",
         );
@@ -346,41 +343,12 @@ export class GenerationWorker {
     }
 
     let referenceUrl: string | undefined;
-    let togetherMedia: import("./together").TogetherVideoMedia | undefined;
-    if (job.kind === "video" && isTogetherVideoModel(modelId)) {
-      const frameIds = [
-        ...(job.sourceAssetId ? [job.sourceAssetId] : []),
-        ...(settings.frameImageAssetIds ?? []),
-      ];
-      const imageIds = settings.referenceImageAssetIds ?? [];
-      const videoIds = settings.referenceVideoAssetIds ?? [];
-      const audioIds = settings.referenceAudioAssetIds ?? [];
-      const ids = [...frameIds, ...imageIds, ...videoIds, ...audioIds];
-      const sources = ids.length
-        ? await db.select().from(mediaAssets).where(and(
-            inArray(mediaAssets.id, ids),
-            eq(mediaAssets.ownerId, job.ownerId),
-            eq(mediaAssets.status, "ready"),
-          ))
-        : [];
-      const byId = new Map(sources.map((source) => [source.id, source]));
-      if (byId.size !== ids.length) {
-        throw new ApinetError("Source media is not available", 400, "AI_PROVIDER_INVALID_RESPONSE");
-      }
-      const readUrls = new Map<string, string>();
-      for (const id of ids) readUrls.set(id, await createReadUrl(byId.get(id)!.objectPath));
-      togetherMedia = {
-        ...(frameIds.length ? {
-          frameImages: frameIds.map((id, index) => ({
-            inputImage: readUrls.get(id)!,
-            frame: index === 0 ? "first" as const : "last" as const,
-          })),
-        } : {}),
-        ...(imageIds.length ? { referenceImages: imageIds.map((id) => readUrls.get(id)!) } : {}),
-        ...(videoIds.length ? { referenceVideos: videoIds.map((id) => readUrls.get(id)!) } : {}),
-        ...(audioIds.length ? { referenceAudios: audioIds.map((id) => readUrls.get(id)!) } : {}),
-      };
-    } else if (job.sourceAssetId) {
+    if (job.kind === "video" && (job.sourceAssetId || settings.frameImageAssetIds?.length
+      || settings.referenceImageAssetIds?.length || settings.referenceVideoAssetIds?.length
+      || settings.referenceAudioAssetIds?.length)) {
+      throw new ApinetError("Video references are not supported on the verified APInet route", 400, "AI_PROVIDER_INVALID_RESPONSE");
+    }
+    if (job.kind === "image" && job.sourceAssetId) {
       const [source] = await db.select().from(mediaAssets)
         .where(and(
           eq(mediaAssets.id, job.sourceAssetId),
@@ -403,17 +371,7 @@ export class GenerationWorker {
         base64Data: null,
         downloadUrl: null,
       }
-      : job.kind === "video" && isTogetherVideoModel(modelId)
-        ? await createTogetherVideoGeneration({
-            model: modelId,
-            prompt: job.prompt,
-            durationSeconds: settings.durationSeconds ?? 5,
-            resolution: settings.resolution ?? "720p",
-            media: togetherMedia,
-            idempotencyKey: job.id,
-            signal,
-          })
-        : await createApinetMediaGeneration({
+      : await createApinetMediaGeneration({
             kind: job.kind,
             model: modelId,
             prompt: job.prompt,
@@ -423,9 +381,8 @@ export class GenerationWorker {
              outputFormat: settings.outputFormat,
              outputCompression: settings.outputCompression,
              moderation: settings.moderation,
-            durationSeconds: job.kind === "video"
-              ? settings.durationSeconds === 10 ? 10 : 5
-              : undefined,
+            durationSeconds: job.kind === "video" ? settings.durationSeconds ?? 4 : undefined,
+            resolution: job.kind === "video" ? "720p" : undefined,
             referenceUrl,
             idempotencyKey: job.id,
             signal,
@@ -444,7 +401,7 @@ export class GenerationWorker {
       completed,
       job.kind,
       signal,
-      job.kind === "video" && isTogetherVideoModel(modelId) ? "together" : "apinet",
+      job.kind === "video" && modelId === DEFAULT_VIDEO_TEXT_MODEL_ID ? "apinet-seedance" : "apinet",
     );
     const stored = await storeGeneratedObject({
       ownerId: job.ownerId,

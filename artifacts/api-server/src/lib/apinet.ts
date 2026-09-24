@@ -33,7 +33,8 @@ export type ApinetMediaRequest = {
   outputFormat?: "png" | "jpeg" | "webp";
   outputCompression?: number;
   moderation?: "low" | "auto";
-  durationSeconds?: 5 | 10;
+  durationSeconds?: number;
+  resolution?: "480p" | "720p";
   referenceUrl?: string;
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -291,8 +292,13 @@ export function parseApinetMediaResult(payload: unknown, responseStatus: number)
   const root = recordOf(payload);
   const data = Array.isArray(root.data) ? root.data[0] : root.data;
   const primary = recordOf(data);
+  const nested = recordOf(primary.data);
   const candidates = [
     primary,
+    nested,
+    recordOf(nested.outputs),
+    recordOf(nested.output),
+    recordOf(primary.outputs),
     recordOf(primary.output),
     recordOf(primary.result),
     recordOf(root.output),
@@ -305,7 +311,7 @@ export function parseApinetMediaResult(payload: unknown, responseStatus: number)
     if (base64Data || downloadUrl) {
       return {
         state: "completed",
-        providerTaskId: stringAt(primary, "id", "task_id") ?? stringAt(root, "id", "task_id"),
+        providerTaskId: stringAt(primary, "task_id", "id") ?? stringAt(root, "task_id", "id"),
         contentType: stringAt(candidate, "content_type", "mime_type", "mimeType")
           ?? stringAt(primary, "content_type", "mime_type", "mimeType")
           ?? stringAt(root, "content_type", "mime_type", "mimeType"),
@@ -325,7 +331,7 @@ export function parseApinetMediaResult(payload: unknown, responseStatus: number)
   if (["completed", "complete", "succeeded", "success", "done"].includes(status)) {
     throw new ApinetError("APInet completed a media task without an output", responseStatus, "AI_PROVIDER_INVALID_RESPONSE");
   }
-  const providerTaskId = stringAt(primary, "id", "task_id", "request_id")
+  const providerTaskId = stringAt(primary, "task_id", "id", "request_id")
     ?? stringAt(root, "id", "task_id", "request_id");
   if (
     providerTaskId
@@ -372,6 +378,7 @@ export async function createApinetMediaGeneration(input: ApinetMediaRequest): Pr
       prompt: input.prompt,
       duration: input.durationSeconds ?? 5,
       response_format: "url",
+      ...(input.resolution ? { resolution: input.resolution } : {}),
       ...(input.referenceUrl ? { image_url: input.referenceUrl } : {}),
     };
   const response = await providerFetch(

@@ -21,24 +21,14 @@ import {
   materializeProviderResult,
 } from "../lib/generationWorker";
 import { ApinetError, parseApinetMediaResult } from "../lib/apinet";
-import {
-  createTogetherVideoGeneration,
-  getTogetherVideoTask,
-  parseTogetherVideoResult,
-  TOGETHER_SEEDANCE_MODEL_ID,
-} from "../lib/together";
+import { parseTogetherVideoResult } from "../lib/together";
 
+const APINET_SEEDANCE_MODEL_ID = "ByteDance/Seedance-2.5";
 const clerkUserId = `test_${randomUUID()}`;
-    const idempotencyKey = `generation_${randomUUID()}`;
+const idempotencyKey = `generation_${randomUUID()}`;
 let databaseUserId: string;
 let server: Server;
 let baseUrl: string;
-let togetherCreateRequest: {
-  body: unknown;
-  authorization: string | undefined;
-  idempotencyKey: string | undefined;
-} | null = null;
-
 type GenerationResponse = {
   id: string;
   projectId: string | null;
@@ -101,8 +91,7 @@ async function requestGeneration() {
 
 before(async () => {
   process.env.MEDUHA_GENERATION_ENABLED = "true";
-  process.env.APINET_VIDEO_GENERATION_ENABLED = "true";
-  process.env.TOGETHER_API_KEY = "test-together-key";
+  process.env.APINET_API_KEY = "test-apinet-key";
   const [user] = await db
     .insert(users)
     .values({ clerkUserId, creditsBalance: 20 })
@@ -111,25 +100,6 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
-  app.post("/mock-together/v2/videos", (req, res) => {
-    togetherCreateRequest = {
-      body: req.body,
-      authorization: req.header("authorization"),
-      idempotencyKey: req.header("idempotency-key"),
-    };
-    res.status(202).json({
-      id: "together-video-task",
-      status: "pending",
-      received: req.body,
-    });
-  });
-  app.get("/mock-together/v2/videos/:taskId", (req, res) => {
-    res.json({
-      id: req.params.taskId,
-      status: "completed",
-      outputs: { video_url: "https://cdn.together.ai/generated/video.mp4" },
-    });
-  });
   app.use(attachTestAuth);
   app.use("/api", generationsRouter);
   app.use("/api", feedRouter);
@@ -141,7 +111,7 @@ before(async () => {
     throw new Error("Test server did not expose a TCP address");
   }
   baseUrl = `http://127.0.0.1:${address.port}`;
-  process.env.TOGETHER_BASE_URL = `${baseUrl}/mock-together`;
+  process.env.APINET_BASE_URL = `${baseUrl}/mock-apinet`;
 });
 
 after(async () => {
@@ -152,9 +122,8 @@ after(async () => {
   }
   await db.delete(users).where(eq(users.id, databaseUserId));
   delete process.env.MEDUHA_GENERATION_ENABLED;
-  delete process.env.APINET_VIDEO_GENERATION_ENABLED;
-  delete process.env.TOGETHER_API_KEY;
-  delete process.env.TOGETHER_BASE_URL;
+  delete process.env.APINET_API_KEY;
+  delete process.env.APINET_BASE_URL;
   await pool.end();
 });
 
@@ -287,16 +256,16 @@ test("persists a selected video duration and its routed model", async () => {
   });
   const body = await response.json() as GenerationResponse;
   assert.equal(response.status, 202);
-  assert.deepEqual(body.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
+  assert.deepEqual(body.settings, { durationSeconds: 10, modelId: APINET_SEEDANCE_MODEL_ID });
 
   const [storedJob] = await db
     .select({ settings: generationJobs.settings })
     .from(generationJobs)
     .where(eq(generationJobs.id, body.id));
-  assert.deepEqual(storedJob.settings, { durationSeconds: 10, modelId: "wan2.6-t2v" });
+  assert.deepEqual(storedJob.settings, { durationSeconds: 10, modelId: APINET_SEEDANCE_MODEL_ID });
 });
 
-test("accepts Seedance 2.5 for text-to-video and image-to-video jobs", async () => {
+test("accepts APInet Seedance 2.5 for text-to-video without source assets", async () => {
   const textResponse = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",
     headers: {
@@ -306,7 +275,7 @@ test("accepts Seedance 2.5 for text-to-video and image-to-video jobs", async () 
     body: JSON.stringify({
       kind: "video",
       prompt: "Сделай динамичный ролик с синхронным звуком",
-      settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
+      settings: { durationSeconds: 5, resolution: "720p", modelId: APINET_SEEDANCE_MODEL_ID },
     }),
   });
   const textBody = await textResponse.json() as GenerationResponse;
@@ -314,16 +283,16 @@ test("accepts Seedance 2.5 for text-to-video and image-to-video jobs", async () 
   assert.deepEqual(textBody.settings, {
     durationSeconds: 5,
     resolution: "720p",
-    modelId: TOGETHER_SEEDANCE_MODEL_ID,
+    modelId: APINET_SEEDANCE_MODEL_ID,
   });
 });
 
-test("does not reserve credits when Seedance is disabled or Together is not configured", async () => {
+test("does not reserve credits when APInet Seedance is disabled or APInet is not configured", async () => {
   const [before] = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId));
   await db.update(aiModels)
     .set({ enabled: false })
-    .where(eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID));
+    .where(eq(aiModels.providerModelId, APINET_SEEDANCE_MODEL_ID));
   try {
     const disabledResponse = await fetch(`${baseUrl}/api/generations`, {
       method: "POST",
@@ -334,17 +303,17 @@ test("does not reserve credits when Seedance is disabled or Together is not conf
       body: JSON.stringify({
         kind: "video",
         prompt: "Отключённая модель не должна списывать кредиты",
-        settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
+        settings: { durationSeconds: 5, resolution: "720p", modelId: APINET_SEEDANCE_MODEL_ID },
       }),
     });
     assert.equal(disabledResponse.status, 503);
   } finally {
     await db.update(aiModels)
       .set({ enabled: true })
-      .where(eq(aiModels.providerModelId, TOGETHER_SEEDANCE_MODEL_ID));
+      .where(eq(aiModels.providerModelId, APINET_SEEDANCE_MODEL_ID));
   }
 
-  delete process.env.TOGETHER_API_KEY;
+  delete process.env.APINET_API_KEY;
   try {
     const missingKeyResponse = await fetch(`${baseUrl}/api/generations`, {
       method: "POST",
@@ -355,12 +324,12 @@ test("does not reserve credits when Seedance is disabled or Together is not conf
       body: JSON.stringify({
         kind: "video",
         prompt: "Без ключа задача не должна попасть в очередь",
-        settings: { durationSeconds: 5, resolution: "720p", modelId: TOGETHER_SEEDANCE_MODEL_ID },
+        settings: { durationSeconds: 5, resolution: "720p", modelId: APINET_SEEDANCE_MODEL_ID },
       }),
     });
     assert.equal(missingKeyResponse.status, 503);
   } finally {
-    process.env.TOGETHER_API_KEY = "test-together-key";
+    process.env.APINET_API_KEY = "test-apinet-key";
   }
 
   const [after] = await db.select({ creditsBalance: users.creditsBalance })
@@ -368,10 +337,10 @@ test("does not reserve credits when Seedance is disabled or Together is not conf
   assert.equal(after.creditsBalance, before.creditsBalance);
 });
 
-test("keeps unavailable video from reserving credits or creating a job", async () => {
+test("keeps APInet Seedance unavailable when generation is explicitly disabled", async () => {
   const before = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId)).limit(1);
-  process.env.APINET_VIDEO_GENERATION_ENABLED = "false";
+  process.env.MEDUHA_GENERATION_ENABLED = "false";
   try {
     const response = await fetch(`${baseUrl}/api/generations`, {
       method: "POST",
@@ -383,7 +352,7 @@ test("keeps unavailable video from reserving credits or creating a job", async (
         project: { title: "Недоступное видео" },
         kind: "video",
         prompt: "Не создавать задачу без канала",
-        settings: { durationSeconds: 5 },
+        settings: { durationSeconds: 5, modelId: APINET_SEEDANCE_MODEL_ID },
       }),
     });
     const body = await response.json() as { code?: string };
@@ -393,7 +362,7 @@ test("keeps unavailable video from reserving credits or creating a job", async (
       .from(users).where(eq(users.id, databaseUserId)).limit(1);
     assert.equal(after[0]?.creditsBalance, before[0]?.creditsBalance);
   } finally {
-    process.env.APINET_VIDEO_GENERATION_ENABLED = "true";
+    process.env.MEDUHA_GENERATION_ENABLED = "true";
   }
 });
 
@@ -496,80 +465,37 @@ test("parses synchronous and asynchronous APInet media response fixtures without
     base64Data: null,
     downloadUrl: "https://apinet.cloud/media/video.mp4",
   });
-  assert.throws(
-    () => parseApinetMediaResult({ id: "broken-task", status: "completed" }, 200),
-    (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
-  );
-});
-
-test("creates, polls, parses, and downloads a Together Seedance video", async () => {
-  const created = await createTogetherVideoGeneration({
-    model: TOGETHER_SEEDANCE_MODEL_ID,
-    prompt: "Animate the reference image",
-    durationSeconds: 10,
-    resolution: "720p",
-    media: {
-      frameImages: [{
-        inputImage: "https://storage.googleapis.com/reference.png",
-        frame: "first",
-      }],
+  assert.deepEqual(parseApinetMediaResult({
+    data: {
+      task_id: "seedance-task-success",
+      status: "SUCCESS",
+      data: {
+        outputs: { video_url: "https://cdn.together.ai/generated/video.mp4" },
+      },
     },
-    idempotencyKey: "together-idempotency",
+  }, 200), {
+    state: "completed",
+    providerTaskId: "seedance-task-success",
+    contentType: null,
+    base64Data: null,
+    downloadUrl: "https://cdn.together.ai/generated/video.mp4",
   });
-  assert.deepEqual(created, {
+  assert.deepEqual(parseApinetMediaResult({
+    data: {
+      task_id: "seedance-task-pending",
+      status: "IN_PROGRESS",
+    },
+  }, 200), {
     state: "pending",
-    providerTaskId: "together-video-task",
+    providerTaskId: "seedance-task-pending",
     contentType: null,
     base64Data: null,
     downloadUrl: null,
   });
-  assert.deepEqual(togetherCreateRequest, {
-    body: {
-      model: TOGETHER_SEEDANCE_MODEL_ID,
-      prompt: "Animate the reference image",
-      resolution: "720p",
-      seconds: "10",
-      media: {
-        frame_images: [{
-          input_image: "https://storage.googleapis.com/reference.png",
-          frame: "first",
-        }],
-      },
-    },
-    authorization: "Bearer test-together-key",
-    idempotencyKey: "together-idempotency",
-  });
-
-  const completed = await getTogetherVideoTask({ providerTaskId: "together-video-task" });
-  assert.deepEqual(completed, {
-    state: "completed",
-    providerTaskId: "together-video-task",
-    contentType: "video/mp4",
-    base64Data: null,
-    downloadUrl: "https://cdn.together.ai/generated/video.mp4",
-  });
-  assert.equal(isAllowedMediaUrl(new URL(completed.downloadUrl!), "together"), true);
-
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => {
-    assert.equal(String(input), completed.downloadUrl);
-    return new Response(new Uint8Array([0, 1, 2, 3]), {
-      status: 200,
-      headers: { "content-type": "video/mp4", "content-length": "4" },
-    });
-  };
-  try {
-    const materialized = await materializeProviderResult(
-      completed,
-      "video",
-      new AbortController().signal,
-      "together",
-    );
-    assert.equal(materialized.contentType, "video/mp4");
-    assert.deepEqual([...materialized.data], [0, 1, 2, 3]);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  assert.throws(
+    () => parseApinetMediaResult({ id: "broken-task", status: "completed" }, 200),
+    (error: unknown) => error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
+  );
 });
 
 test("keeps APInet and Together media host overrides isolated and rejects untrusted redirects", async () => {
@@ -581,6 +507,12 @@ test("keeps APInet and Together media host overrides isolated and rejects untrus
     assert.equal(isAllowedMediaUrl(new URL("https://private-together.example/file"), "together"), true);
     assert.equal(isAllowedMediaUrl(new URL("https://cdn.together.ai/file"), "together"), false);
     assert.equal(isAllowedMediaUrl(new URL("https://private-apinet.example/file"), "together"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://api.together.ai/generated/video.mp4"), "apinet-seedance"), true);
+    assert.equal(isAllowedMediaUrl(new URL("https://cdn.together.ai/generated/video.mp4"), "apinet-seedance"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://apinet.cloud/media/video.mp4"), "apinet-seedance"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://private-apinet.example/file"), "apinet-seedance"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://private-together.example/file"), "apinet-seedance"), false);
+    assert.equal(isAllowedMediaUrl(new URL("https://video.together.ai/generated/video.mp4"), "apinet-seedance"), false);
 
     const originalFetch = globalThis.fetch;
     let requests = 0;
@@ -598,8 +530,8 @@ test("keeps APInet and Together media host overrides isolated and rejects untrus
           providerTaskId: "redirect-task",
           contentType: "video/mp4",
           base64Data: null,
-          downloadUrl: "https://private-together.example/video.mp4",
-        }, "video", new AbortController().signal, "together"),
+          downloadUrl: "https://api.together.ai/video.mp4",
+        }, "video", new AbortController().signal, "apinet-seedance"),
         (error: unknown) => error instanceof ApinetError
           && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE",
       );
@@ -639,7 +571,7 @@ test("keeps legacy requests working and rejects invalid setting combinations", a
   });
   const legacyBody = await legacyResponse.json() as GenerationResponse;
   assert.equal(legacyResponse.status, 202);
-  assert.deepEqual(legacyBody.settings, { durationSeconds: 5, modelId: "wan2.6-t2v" });
+  assert.deepEqual(legacyBody.settings, { durationSeconds: 5, modelId: APINET_SEEDANCE_MODEL_ID });
 
   const legacyImageResponse = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",
@@ -748,7 +680,7 @@ test("normalizes empty legacy settings in generation history and feed", async ()
   assert.equal(generationsResponse.status, 200);
   assert.deepEqual(
     generationsBody.data.find((job) => job.id === legacyJob.id)?.settings,
-    { durationSeconds: 5, modelId: "wan2.6-t2v" },
+    { durationSeconds: 5, modelId: APINET_SEEDANCE_MODEL_ID },
   );
 
   const feedResponse = await fetch(`${baseUrl}/api/feed`);
@@ -756,6 +688,6 @@ test("normalizes empty legacy settings in generation history and feed", async ()
   assert.equal(feedResponse.status, 200);
   assert.deepEqual(
     feedBody.data.find((job) => job.id === legacyJob.id)?.settings,
-    { durationSeconds: 5, modelId: "wan2.6-t2v" },
+    { durationSeconds: 5, modelId: APINET_SEEDANCE_MODEL_ID },
   );
 });

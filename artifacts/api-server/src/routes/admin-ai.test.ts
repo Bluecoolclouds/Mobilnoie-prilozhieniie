@@ -348,7 +348,7 @@ test("returns filtered token analytics and rankings and stays stable after reloa
     providerModelId: seedance.providerModelId,
     displayName: seedance.displayName,
   }, {
-    provider: "together",
+    provider: "apinet",
     providerModelId: "ByteDance/Seedance-2.5",
     displayName: "Seedance 2.5",
   });
