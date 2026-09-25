@@ -96,13 +96,13 @@ const bodySchema = z.object({
       message: "Выберите проверенную модель, доступную для запуска",
     });
   }
-  if (input.kind === "image" && input.settings.modelId === "gpt-image-2") {
+  if (input.kind === "image" && (input.settings.modelId ?? DEFAULT_IMAGE_MODEL_ID) === "gpt-image-2") {
     const size = input.settings.size;
     if (size && size !== "auto") {
       const match = /^(\d+)x(\d+)$/.exec(size);
       const width = match ? Number(match[1]) : 0;
       const height = match ? Number(match[2]) : 0;
-      if (!match || width % 16 !== 0 || height % 16 !== 0 || width / height < 1 / 3 || width / height > 3 || width > 3840 || height > 2160) {
+      if (!match || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 16 || height < 16 || width % 16 !== 0 || height % 16 !== 0 || width / height < 1 / 3 || width / height > 3 || width > 3840 || height > 2160) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "size"], message: "Размер должен иметь стороны, кратные 16, и соотношение от 1:3 до 3:1" });
       }
     }

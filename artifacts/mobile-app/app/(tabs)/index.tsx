@@ -572,6 +572,7 @@ function CreatorImageSettings({
     if (!match) return false;
     const w = parseInt(match[1], 10);
     const h = parseInt(match[2], 10);
+    if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 16 || h < 16) return false;
     if (w % 16 !== 0 || h % 16 !== 0) return false;
     if (w > 3840 || h > 2160) return false;
     const aspect = w / h;
@@ -686,8 +687,8 @@ function CreatorImageSettings({
               value={compressionText}
               onChangeText={setCompressionText}
               onBlur={() => {
-                const num = parseInt(compressionText, 10);
-                if (!isNaN(num) && num >= 0 && num <= 100) {
+                const num = Number(compressionText);
+                if (/^\d+$/.test(compressionText) && Number.isInteger(num) && num >= 0 && num <= 100) {
                   onImageOutputCompressionChange(num);
                   setCompressionText(num.toString());
                 } else {
@@ -695,8 +696,8 @@ function CreatorImageSettings({
                 }
               }}
               onSubmitEditing={() => {
-                const num = parseInt(compressionText, 10);
-                if (!isNaN(num) && num >= 0 && num <= 100) {
+                const num = Number(compressionText);
+                if (/^\d+$/.test(compressionText) && Number.isInteger(num) && num >= 0 && num <= 100) {
                   onImageOutputCompressionChange(num);
                   setCompressionText(num.toString());
                 } else {

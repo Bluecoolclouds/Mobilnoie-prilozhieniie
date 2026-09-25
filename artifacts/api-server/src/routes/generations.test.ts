@@ -651,6 +651,22 @@ test("keeps legacy requests working and rejects invalid setting combinations", a
   });
   assert.equal(unknownSettingsKey.status, 400);
 
+  for (const size of ["0x0", "0x1024", "16x0", "1023x1024"]) {
+    const invalidSize = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": `generation_${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        kind: "image",
+        prompt: "Размер изображения должен быть положительным и кратным 16",
+        settings: { modelId: "gpt-image-2", quality: "auto", size },
+      }),
+    });
+    assert.equal(invalidSize.status, 400, `Invalid image size ${size} must be rejected`);
+  }
+
   const unsupportedModel = await fetch(`${baseUrl}/api/generations`, {
     method: "POST",
     headers: {
