@@ -397,7 +397,9 @@ test("keeps APInet Seedance unavailable when generation is explicitly disabled",
   }
 });
 
-test("keeps music unavailable without reserving a credit", async () => {
+test("keeps music unavailable without reserving a credit when disabled", async () => {
+  process.env.MEDUHA_MUSIC_ENABLED = "false";
+  try {
   const [before] = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId));
   const response = await fetch(`${baseUrl}/api/generations`, {
@@ -418,6 +420,43 @@ test("keeps music unavailable without reserving a credit", async () => {
   const [after] = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId));
   assert.equal(after.creditsBalance, before.creditsBalance);
+  } finally {
+    delete process.env.MEDUHA_MUSIC_ENABLED;
+  }
+});
+
+test("queues Suno music once with selected style and vocals, rejecting source media", async () => {
+  await db.update(users).set({ creditsBalance: 20 }).where(eq(users.id, databaseUserId));
+  const key = `music_${randomUUID()}`;
+  const request = {
+    kind: "music",
+    prompt: "Нежная поп-мелодия о летнем вечере",
+    settings: { genre: "cinematic-pop", instrumental: false },
+  };
+  const submit = () => fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": key },
+    body: JSON.stringify(request),
+  });
+  const first = await submit();
+  assert.equal(first.status, 202);
+  const created = await first.json() as GenerationResponse;
+  assert.equal(created.settings.modelId, "suno_music");
+  assert.deepEqual(created.settings, { ...request.settings, modelId: "suno_music" });
+  assert.equal(created.creditsCost, "3");
+  const second = await submit();
+  assert.equal(second.status, 200);
+  assert.equal((await second.json() as GenerationResponse).id, created.id);
+  const [balance] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  assert.equal(balance.creditsBalance, 17);
+
+  const unsupportedSource = await fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": `music_${randomUUID()}` },
+    body: JSON.stringify({ ...request, sourceAssetId: randomUUID() }),
+  });
+  assert.equal(unsupportedSource.status, 400);
 });
 
 test("returns a claimed job's reserved credits exactly once after a terminal worker failure", async () => {

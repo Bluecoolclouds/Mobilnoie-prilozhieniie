@@ -24,6 +24,7 @@ export interface GenerationSettings {
      */
   outputCompression?: number;
   moderation?: GenerationSettingsModeration;
+  instrumental?: boolean;
   /**
      * @minimum 4
      * @maximum 30

@@ -236,6 +236,8 @@ export const MusicGenerationSettingsGenre = {
 
 export interface MusicGenerationSettings {
   genre: MusicGenerationSettingsGenre;
+  /** Generate without vocals */
+  instrumental?: boolean;
 }
 
 export interface CreateMusicGenerationRequest {
@@ -320,6 +322,7 @@ export interface GenerationSettings {
      */
   outputCompression?: number;
   moderation?: GenerationSettingsModeration;
+  instrumental?: boolean;
   /**
      * @minimum 4
      * @maximum 30

@@ -22,6 +22,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer, type VideoSource } from 'expo-video';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -214,6 +215,7 @@ const presets = [
 const feedPresetIndices: [number[], number[]] = [[0, 6, 3, 8, 4], [1, 7, 2, 9, 5]];
 
 const STARTING_CREDITS = 8;
+const MUSIC_UNAVAILABLE_MESSAGE = 'Генерация музыки пока временно недоступна.';
 const BOTTOM_NAV_HEIGHT = 64;
 const BOTTOM_NAV_BOTTOM_OFFSET = 12;
 const CHAT_NAV_GAP = 12;
@@ -930,6 +932,7 @@ function AuthenticatedMeduhaApp() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<CreationMode>('Фото');
   const [selectedOptionIndex, setSelectedOptionIndex] = useState(0);
+  const [musicInstrumental, setMusicInstrumental] = useState(true);
   const [selectedPreset, setSelectedPreset] = useState(0);
   const [selectedVideoTemplate, setSelectedVideoTemplate] = useState<VideoTemplate | null>(null);
   const [prompt, setPrompt] = useState('Белые кроссовки на мокром сланце, утренний свет, тихое движение');
@@ -977,8 +980,7 @@ function AuthenticatedMeduhaApp() {
   });
   const imageAvailable = capabilitiesQuery.data?.imageAvailable === true;
   const videoAvailable = capabilitiesQuery.data?.videoAvailable === true;
-  // Music generation is not implemented in the mobile app yet, even if the server supports it.
-  const musicAvailable = false;
+  const musicAvailable = capabilitiesQuery.data?.musicAvailable === true;
   const chatAvailable = capabilitiesQuery.data?.chatAvailable !== false;
   const generationMessage = capabilitiesQuery.data?.generationMessage
     ?? 'Генерации фото и видео пока недоступны.';
@@ -987,7 +989,7 @@ function AuthenticatedMeduhaApp() {
   );
   const unavailableMessageForMode = (mediaMode: CreationMode) => (
     mediaMode === 'Музыка'
-      ? 'Генерация музыки пока не реализована в мобильном приложении.'
+      ? MUSIC_UNAVAILABLE_MESSAGE
       : generationMessage
   );
   const serviceUnavailable = accountActive && (
@@ -1142,6 +1144,10 @@ function AuthenticatedMeduhaApp() {
       toast(unavailableMessageForMode(mode));
       return;
     }
+    if (mode === 'Музыка' && sourceReference) {
+      toast('Suno пока не поддерживает референсы. Удалите файл перед запуском.');
+      return;
+    }
     if (!accountActive) {
       setAuthIntent({ target: 'creator', mode, prompt });
       setAuthGateOpen(true);
@@ -1236,7 +1242,15 @@ function AuthenticatedMeduhaApp() {
                  ],
               }
             }
-          : { ...sharedRequest, kind: 'music' as const, settings: { genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const } };
+           : {
+               project: sharedRequest.project,
+               prompt: sharedRequest.prompt,
+               kind: 'music' as const,
+               settings: {
+                 genre: selectedCreatorOption.settings.genre ?? 'cinematic-pop' as const,
+                 instrumental: musicInstrumental,
+               },
+             };
       await createGenerationMutation.mutateAsync({
         data: generationRequest,
       });
@@ -1487,6 +1501,10 @@ function AuthenticatedMeduhaApp() {
       toast(imageModelsQuery.isError ? 'Не удалось загрузить каталог моделей' : 'Загружаем проверенную модель');
       return;
     }
+    if (proposal.kind === 'music' && message.sourceAssetId) {
+      toast('Suno пока не поддерживает референсы. Создайте трек без прикреплённого файла.');
+      return;
+    }
     if (proposal.kind === 'video') {
       const selectedVideoModel = videoModels.find((model) => model.id === selectedVideoModelId);
       if (!selectedVideoModel || !selectedVideoModel.available) {
@@ -1529,10 +1547,11 @@ function AuthenticatedMeduhaApp() {
           kind: 'video' as const,
           settings: { durationSeconds: proposal.settings.durationSeconds },
         }
-        : {
-          ...baseRequest,
+       : {
+           project: baseRequest.project,
+           prompt: baseRequest.prompt,
           kind: 'music' as const,
-          settings: { genre: proposal.settings.genre },
+           settings: { genre: proposal.settings.genre, instrumental: true },
         };
 
     const generationIdempotencyKey = message.generationIdempotencyKey ?? createIdempotencyKey();
@@ -1643,6 +1662,8 @@ function AuthenticatedMeduhaApp() {
           musicAvailable={musicAvailable}
           generationMessage={generationMessage}
           selectedOptionIndex={selectedOptionIndex}
+          musicInstrumental={musicInstrumental}
+          onMusicInstrumentalChange={setMusicInstrumental}
           imageModels={imageModels}
           selectedImageModelId={selectedImageModelId}
           imageModelsLoading={imageModelsQuery.isLoading}
@@ -1721,6 +1742,7 @@ function AuthenticatedMeduhaApp() {
           imageAvailable={imageAvailable}
           videoAvailable={videoAvailable}
           musicAvailable={musicAvailable}
+          generationMessage={generationMessage}
           reference={sourceReference}
           uploadingReference={referenceUploading}
           sending={sendAiChatMutation.isPending}
@@ -1850,6 +1872,7 @@ function AuthenticatedMeduhaApp() {
     selectedImageModelId,
     selectedPreset,
     selectedOptionIndex,
+    musicInstrumental,
     theme,
   ]);
 
@@ -1959,7 +1982,7 @@ function StudioScreen({
   const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
   const detailForMode = (mediaMode: CreationMode, available: boolean) => (
     available ? (mediaMode === 'Фото' ? 'Идея или референс' : mediaMode === 'Видео' ? 'Движение в кадре' : 'Трек и настроение')
-      : mediaMode === 'Музыка' ? 'Пока недоступно в приложении' : 'Скоро'
+      : mediaMode === 'Музыка' ? MUSIC_UNAVAILABLE_MESSAGE : 'Скоро'
   );
   const creationCards: { title: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
     { title: 'Фото', detail: detailForMode('Фото', imageAvailable), icon: 'image' },
@@ -2011,7 +2034,7 @@ function StudioScreen({
               key={item.title}
               testID={`create-${item.title}`}
               accessibilityState={{ disabled: !capabilityForMode(item.title) }}
-              onPress={() => capabilityForMode(item.title) ? onCreator(item.title) : onToast(item.title === 'Музыка' ? 'Генерация музыки пока не реализована в мобильном приложении.' : generationMessage)}
+              onPress={() => capabilityForMode(item.title) ? onCreator(item.title) : onToast(item.title === 'Музыка' ? MUSIC_UNAVAILABLE_MESSAGE : generationMessage)}
               style={[styles.creationCard, { borderColor: theme.border }]}
             >
               <CreationCardMedia index={index} />
@@ -2072,6 +2095,124 @@ function MediaArtwork({
   );
 }
 
+function AudioPlaybackControl({ theme, assetId }: { theme: Theme; assetId: string }) {
+  const player = useAudioPlayer(null, { updateInterval: 500 });
+  const status = useAudioPlayerStatus(player);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const expiresAt = useRef(0);
+
+  useEffect(() => () => player.pause(), [player]);
+
+  const togglePlayback = async () => {
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    setError('');
+    if (loading) return;
+    setLoading(true);
+    try {
+      if (!expiresAt.current || Date.now() >= expiresAt.current) {
+        const playback = await getAssetPlaybackUrl(assetId);
+        player.replace({ uri: playback.url });
+        expiresAt.current = Date.now() + Math.max(1, playback.expiresInSec) * 1000;
+      }
+      if (status.didJustFinish) await player.seekTo(0);
+      player.play();
+    } catch {
+      setError('Не удалось загрузить аудио. Попробуйте ещё раз.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const duration = status.duration || 0;
+  const progress = duration > 0 ? Math.min(1, status.currentTime / duration) : 0;
+  const formatTime = (seconds: number) => {
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, '0')}`;
+  };
+
+  return (
+    <View style={styles.audioControl}>
+      <Pressable
+        testID={`audio-play-${assetId}`}
+        accessibilityRole="button"
+        accessibilityLabel={status.playing ? 'Приостановить аудио' : 'Воспроизвести аудио'}
+        disabled={loading}
+        onPress={() => { void togglePlayback(); }}
+        style={[styles.audioPlayButton, { backgroundColor: theme.tint, opacity: loading ? 0.65 : 1 }]}
+      >
+        {loading ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : <Feather name={status.playing ? 'pause' : 'play'} size={15} color={theme.primaryForeground} />}
+      </Pressable>
+      <View style={styles.flexOne}>
+        <View style={[styles.audioTrack, { backgroundColor: theme.input }]}>
+          <View style={[styles.audioProgress, { backgroundColor: theme.tint, width: `${progress * 100}%` }]} />
+        </View>
+        <Text style={[styles.audioTime, { color: theme.mutedForeground }]}>
+          {status.isBuffering ? 'Загрузка…' : `${formatTime(status.currentTime)} / ${formatTime(duration)}`}
+        </Text>
+        {error ? <Text style={[styles.audioError, { color: theme.tint }]}>{error}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function GenerationResultRow({
+  theme,
+  item,
+  index,
+  variant,
+  onOpenMedia,
+  onOpenStudio,
+}: {
+  theme: Theme;
+  item: GenerationJob;
+  index: number;
+  variant: 'feed' | 'history';
+  onOpenMedia: (url: string) => void;
+  onOpenStudio?: () => void;
+}) {
+  const isInlineAudio = item.kind === 'music' && item.media?.contentType.startsWith('audio/');
+  const canOpen = item.media && !isInlineAudio;
+  const content = (
+    <>
+      <MediaArtwork
+        theme={theme}
+        media={item.media}
+        index={index}
+        style={variant === 'feed' ? styles.feedWorkArt : styles.historyArt}
+      />
+      <View style={styles.flexOne}>
+        <Text numberOfLines={variant === 'feed' ? 2 : 1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text>
+        <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media && !isInlineAudio ? ' · открыть' : ''}</Text>
+        {isInlineAudio && item.media ? <AudioPlaybackControl theme={theme} assetId={item.media.assetId} /> : null}
+      </View>
+      {canOpen ? <Feather name="external-link" size={15} color={theme.tint} /> : !item.media ? <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} /> : null}
+    </>
+  );
+  const rowStyle = [
+    variant === 'feed' ? styles.feedWorkCard : styles.historyCard,
+    { backgroundColor: theme.card, borderColor: theme.border },
+  ];
+  if (!canOpen && !(variant === 'history' && !item.media)) {
+    return <View testID={`${variant}-item-${item.id}`} style={rowStyle}>{content}</View>;
+  }
+  return (
+    <Pressable
+      testID={`${variant}-item-${item.id}`}
+      onPress={() => {
+        if (canOpen && item.media) onOpenMedia(item.media.url);
+        else if (variant === 'history' && !item.media) onOpenStudio?.();
+      }}
+      style={rowStyle}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
 function FeedScreen({
   theme,
   items,
@@ -2125,7 +2266,7 @@ function FeedScreen({
               accessibilityState={{ disabled: !capabilityForMode(name) }}
               onPress={() => {
                 if (capabilityForMode(name)) onCreate(name);
-                else onToast(name === 'Музыка' ? 'Генерация музыки пока не реализована в мобильном приложении.' : generationMessage);
+                else onToast(name === 'Музыка' ? MUSIC_UNAVAILABLE_MESSAGE : generationMessage);
               }}
               style={[styles.feedCreateCard, { borderColor: theme.border }]}
             >
@@ -2146,7 +2287,7 @@ function FeedScreen({
                 <View>
                   <Text style={[styles.cardTitle, styles.feedCreateTitle]}>{name}</Text>
                   <Text style={[styles.cardDetail, styles.feedCreateDetail]}>
-                    {capabilityForMode(name) ? 'Создать' : name === 'Музыка' ? 'Пока недоступно' : 'Скоро'}
+                    {capabilityForMode(name) ? 'Создать' : name === 'Музыка' ? 'Недоступно' : 'Скоро'}
                   </Text>
                 </View>
               </View>
@@ -2160,19 +2301,7 @@ function FeedScreen({
           <View style={[styles.compactStateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="inbox" size={18} color={theme.mutedForeground} /><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Готовые результаты появятся здесь.</Text></View>
         ) : (
           <View style={styles.feedWorkList}>
-            {items.slice(0, 6).map((item, index) => (
-              <Pressable
-                key={item.id}
-                testID={`feed-item-${item.id}`}
-                disabled={!item.media}
-                onPress={() => item.media && onOpenMedia(item.media.url)}
-                style={[styles.feedWorkCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-              >
-                <MediaArtwork theme={theme} media={item.media} index={index} style={styles.feedWorkArt} />
-                <View style={styles.flexOne}><Text numberOfLines={2} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}</Text></View>
-                {item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}
-              </Pressable>
-            ))}
+            {items.slice(0, 6).map((item, index) => <GenerationResultRow key={item.id} theme={theme} item={item} index={index} variant="feed" onOpenMedia={onOpenMedia} />)}
           </View>
         )}
         <SectionTitle theme={theme} title="Видео-шаблоны" caption="Стили, движения и готовые сцены." />
@@ -2225,7 +2354,7 @@ function HistoryScreen({
         ) : generations.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="clock" size={22} color={theme.mutedForeground} /><Text style={[styles.stateTitle, { color: theme.foreground }]}>История пока пуста</Text><Text style={[styles.stateText, { color: theme.mutedForeground }]}>Создайте первую работу в Studio — она появится здесь.</Text><Pressable onPress={onOpenStudio} style={[styles.secondaryButton, { backgroundColor: theme.secondary }]}><Text style={[styles.secondaryButtonText, { color: theme.secondaryForeground }]}>Открыть Studio</Text></Pressable></View>
         ) : (
-          <View style={styles.historyList}>{generations.map((item, index) => <Pressable key={item.id} testID={`history-item-${item.id}`} onPress={() => item.media ? onOpenMedia(item.media.url) : onOpenStudio()} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}><MediaArtwork theme={theme} media={item.media} index={index} style={styles.historyArt} /><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media ? ' · открыть' : ''}</Text></View>{item.media ? <Feather name="external-link" size={15} color={theme.tint} /> : <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} />}</Pressable>)}</View>
+          <View style={styles.historyList}>{generations.map((item, index) => <GenerationResultRow key={item.id} theme={theme} item={item} index={index} variant="history" onOpenMedia={onOpenMedia} onOpenStudio={onOpenStudio} />)}</View>
         )}
       </View>
     </ScrollView>
@@ -2300,6 +2429,23 @@ function ChatGenerationCard({
     return <ChatGenerationLoadingCard theme={theme} status={job?.status ?? 'queued'} />;
   }
   if (job.status === 'completed' && job.media) {
+    const isAudio = job.kind === 'music' && job.media.contentType.startsWith('audio/');
+    if (isAudio) {
+      return (
+        <View
+          testID={`chat-generation-result-${job.id}`}
+          style={[styles.chatGenerationResult, { backgroundColor: theme.secondary, borderColor: theme.border }]}
+        >
+          <MediaArtwork theme={theme} media={job.media} index={0} style={styles.chatGenerationArtwork} />
+          <View style={styles.flexOne}>
+            <Text style={[styles.chatGenerationResultLabel, { color: theme.tint }]}>РЕЗУЛЬТАТ ГОТОВ</Text>
+            <Text numberOfLines={2} style={[styles.chatGenerationResultPrompt, { color: theme.foreground }]}>{job.prompt}</Text>
+            <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)}</Text>
+            <AudioPlaybackControl theme={theme} assetId={job.media.assetId} />
+          </View>
+        </View>
+      );
+    }
     return (
       <Pressable
         testID={`chat-generation-result-${job.id}`}
@@ -2312,7 +2458,7 @@ function ChatGenerationCard({
         <View style={styles.flexOne}>
           <Text style={[styles.chatGenerationResultLabel, { color: theme.tint }]}>РЕЗУЛЬТАТ ГОТОВ</Text>
           <Text numberOfLines={2} style={[styles.chatGenerationResultPrompt, { color: theme.foreground }]}>{job.prompt}</Text>
-          <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)} · открыть</Text>
+        <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)} · открыть</Text>
         </View>
         <Feather name="external-link" size={15} color={theme.tint} />
       </Pressable>
@@ -2340,6 +2486,7 @@ function ChatScreen({
   imageAvailable,
   videoAvailable,
   musicAvailable,
+  generationMessage,
   reference,
   uploadingReference,
   sending,
@@ -2365,6 +2512,7 @@ function ChatScreen({
   imageAvailable: boolean;
   videoAvailable: boolean;
   musicAvailable: boolean;
+  generationMessage: string;
   reference: SourceReference | null;
   uploadingReference: boolean;
   sending: boolean;
@@ -2474,7 +2622,7 @@ function ChatScreen({
                         {launchingMessageId === message.id
                           ? <ActivityIndicator size="small" color={theme.secondaryForeground} />
                           : <Text style={[styles.chatCreateActionText, { color: theme.secondaryForeground }]}>{proposalMode && !capabilityForMode(proposalMode)
-                            ? proposalMode === 'Музыка' ? 'Музыка пока недоступна в мобильном приложении' : 'Этот тип генерации пока недоступен'
+                            ? proposalMode === 'Музыка' ? MUSIC_UNAVAILABLE_MESSAGE : 'Этот тип генерации пока недоступен'
                             : message.nextAction || `Запустить ${generationKindLabel(message.generation!.kind).toLowerCase()}`}</Text>}
                         <Feather name="zap" size={14} color={theme.tint} />
                       </Pressable>
@@ -2598,6 +2746,8 @@ function CreatorScreen({
   musicAvailable,
   generationMessage,
   selectedOptionIndex,
+  musicInstrumental,
+  onMusicInstrumentalChange,
   imageModels,
   selectedImageModelId,
   imageModelsLoading,
@@ -2645,6 +2795,8 @@ function CreatorScreen({
   musicAvailable: boolean;
   generationMessage: string;
   selectedOptionIndex: number;
+  musicInstrumental: boolean;
+  onMusicInstrumentalChange: (value: boolean) => void;
   imageModels: ImageModel[];
   selectedImageModelId: string;
   imageModelsLoading: boolean;
@@ -2682,9 +2834,7 @@ function CreatorScreen({
 }) {
   const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
   const modeAvailable = capabilityForMode(mode);
-  const unavailableMessage = mode === 'Музыка'
-    ? 'Генерация музыки пока не реализована в мобильном приложении.'
-    : generationMessage;
+  const unavailableMessage = mode === 'Музыка' ? MUSIC_UNAVAILABLE_MESSAGE : generationMessage;
   const selectedVideoModel = videoModels.find((model) => model.id === selectedVideoModelId);
   const selectedImageModelAvailable = imageModels.find((model) => model.id === selectedImageModelId)?.verificationStatus === 'tested';
   const canGenerate = modeAvailable
@@ -2706,6 +2856,24 @@ function CreatorScreen({
           <>
             <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : 'Качество'} />
             <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!modeAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+            {mode === 'Музыка' ? (
+              <Pressable
+                testID="music-instrumental-toggle"
+                accessibilityRole="button"
+                accessibilityState={{ selected: musicInstrumental }}
+                disabled={!modeAvailable}
+                onPress={() => onMusicInstrumentalChange(!musicInstrumental)}
+                style={[styles.instrumentalToggle, { backgroundColor: theme.card, borderColor: theme.border, opacity: modeAvailable ? 1 : 0.55 }]}
+              >
+                <View style={styles.flexOne}>
+                  <Text style={[styles.cardTitle, { color: theme.foreground }]}>Вокал</Text>
+                  <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{musicInstrumental ? 'Инструментальная музыка' : 'Музыка с вокалом'}</Text>
+                </View>
+                <View style={[styles.instrumentalSwitch, { backgroundColor: musicInstrumental ? theme.tint : theme.input }]}>
+                  <Feather name={musicInstrumental ? 'music' : 'mic'} size={14} color={theme.primaryForeground} />
+                </View>
+              </Pressable>
+            ) : null}
           </>
         ) : null}
 
@@ -2794,11 +2962,11 @@ function CreatorScreen({
         ) : null}
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
-        {reference && mode !== 'Видео' ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>Референс прикреплён</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
+        {reference && mode !== 'Видео' ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{mode === 'Музыка' ? 'Удалите референс для Suno' : 'Референс прикреплён'}</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
         <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
-        <Pressable testID="generate-button" disabled={generating || !canGenerate} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !canGenerate ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="clock" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : canGenerate ? `Создать · ${cost} кредита` : mode === 'Музыка' ? 'Музыка пока недоступна' : 'Генерации скоро'}</Text></Pressable>
+        <Pressable testID="generate-button" disabled={generating || !canGenerate} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !canGenerate ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="clock" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : canGenerate ? `Создать · ${cost} кредита` : mode === 'Музыка' ? 'Временно недоступна' : 'Генерации скоро'}</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -2919,7 +3087,7 @@ function QuickCreateSheet({ theme, visible, imageAvailable, videoAvailable, musi
   const options: { name: CreationMode; detail: string; icon: keyof typeof Feather.glyphMap }[] = [
     { name: 'Фото', detail: imageAvailable ? 'Модель, качество и несколько вариантов' : generationMessage, icon: 'image' },
     { name: 'Видео', detail: videoAvailable ? 'Текст или изображение в движение' : generationMessage, icon: 'film' },
-    { name: 'Музыка', detail: 'Пока недоступно в мобильном приложении', icon: 'music' },
+    { name: 'Музыка', detail: musicAvailable ? 'Выберите жанр и настроение трека' : MUSIC_UNAVAILABLE_MESSAGE, icon: 'music' },
   ];
   return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}><Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose}><Pressable onPress={(event) => event.stopPropagation()} style={[styles.sheet, { backgroundColor: theme.elevated, borderColor: theme.border }]}><View style={[styles.sheetHandle, { backgroundColor: theme.input }]} /><View style={styles.sheetHeading}><View><Text style={[styles.greeting, { color: theme.tint }]}>Быстрая генерация</Text><Text style={[styles.sheetTitle, { color: theme.foreground }]}>Что создаём?</Text></View><Pressable onPress={onClose} accessibilityLabel="Закрыть"><Feather name="x" size={20} color={theme.foreground} /></Pressable></View>{options.map((item) => {
     const available = capabilityForMode(item.name);
@@ -3127,6 +3295,14 @@ const mainStyles = StyleSheet.create({
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   option: { flexGrow: 0, flexShrink: 0, alignItems: 'center', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   optionText: { fontSize: typography.micro, fontFamily: 'Inter_600SemiBold' },
+  instrumentalToggle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 14, borderWidth: 1 },
+  instrumentalSwitch: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17 },
+  audioControl: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
+  audioPlayButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  audioTrack: { height: 4, overflow: 'hidden', borderRadius: 3 },
+  audioProgress: { height: '100%', borderRadius: 3 },
+  audioTime: { marginTop: 3, fontSize: 10, fontFamily: 'Inter_400Regular' },
+  audioError: { marginTop: 3, fontSize: 10, lineHeight: 13, fontFamily: 'Inter_500Medium' },
   modelList: { gap: 8 },
   modelOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 15, borderWidth: 1 },
   modelState: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, borderRadius: 15, borderWidth: 1 },

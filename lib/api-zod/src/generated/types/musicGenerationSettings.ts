@@ -9,4 +9,6 @@ import type { MusicGenerationSettingsGenre } from './musicGenerationSettingsGenr
 
 export interface MusicGenerationSettings {
   genre: MusicGenerationSettingsGenre;
+  /** Generate without vocals */
+  instrumental?: boolean;
 }

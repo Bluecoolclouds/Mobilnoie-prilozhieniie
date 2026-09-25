@@ -227,7 +227,7 @@ export async function cleanupAbandonedUploads(input: {
 
 export async function storeGeneratedObject(input: {
   ownerId: string;
-  contentType: "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm";
+  contentType: "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm" | "audio/mpeg";
   data: Uint8Array;
   maxBytes: number;
 }) {

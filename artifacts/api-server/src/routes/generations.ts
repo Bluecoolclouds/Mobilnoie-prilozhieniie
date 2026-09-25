@@ -18,6 +18,7 @@ import {
 import { getOrCreateUser } from "../lib/users";
 import { seedanceCreditOptions, videoCreditCost } from "../lib/videoPricing";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { isSunoAvailable, SUNO_MODEL_ID } from "../lib/suno";
 
 const router: IRouter = Router();
 const generationSettingsSchema = z.object({
@@ -35,6 +36,7 @@ const generationSettingsSchema = z.object({
   referenceVideoAssetIds: z.array(z.string().uuid()).max(10).optional(),
   referenceAudioAssetIds: z.array(z.string().uuid()).max(10).optional(),
   genre: z.enum(["cinematic-pop", "electronic", "lo-fi"]).optional(),
+  instrumental: z.boolean().optional(),
 }).strict();
 
 function defaultSettingsFor(kind: "image" | "video" | "music") {
@@ -62,6 +64,9 @@ const bodySchema = z.object({
   message: "Укажите существующий проект или данные нового проекта, но не оба варианта",
   path: ["project"],
 }).superRefine((input, ctx) => {
+  if (input.kind === "music" && input.sourceAssetId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sourceAssetId"], message: "Suno пока не поддерживает исходные файлы в этом режиме" });
+  }
   if (!input.settings) return;
   const allowedSettings = input.kind === "image"
      ? ["quality", "modelId", "size", "background", "outputFormat", "outputCompression", "moderation"]
@@ -75,7 +80,7 @@ const bodySchema = z.object({
           "referenceVideoAssetIds",
           "referenceAudioAssetIds",
         ]
-      : ["genre"];
+      : ["genre", "instrumental"];
   const requiredSetting = allowedSettings[0];
   const providedSettings = Object.keys(input.settings);
   if (
@@ -242,7 +247,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const input = parsed.data;
-    if (input.kind === "music") {
+    if (input.kind === "music" && !isSunoAvailable()) {
       res.status(503).json({
         error: "Генерация музыки пока недоступна: для неё не выбрана подходящая модель",
         code: "MUSIC_GENERATION_UNAVAILABLE",
@@ -271,7 +276,11 @@ router.post("/generations", requireAuth, async (req, res, next) => {
           ...(input.settings?.referenceVideoAssetIds?.length ? { referenceVideoAssetIds: input.settings.referenceVideoAssetIds } : {}),
           ...(input.settings?.referenceAudioAssetIds?.length ? { referenceAudioAssetIds: input.settings.referenceAudioAssetIds } : {}),
         }
-        : { genre: input.settings?.genre ?? defaults.genre };
+        : {
+          genre: input.settings?.genre ?? defaults.genre,
+          instrumental: input.settings?.instrumental ?? true,
+          modelId: SUNO_MODEL_ID,
+        };
     if (input.kind === "video") {
       const videoModelId = (settings as { modelId: string }).modelId;
       const [localModel] = await db.select({ enabled: aiModels.enabled })

@@ -18,6 +18,7 @@ export type GenerationSettings = {
   referenceVideoAssetIds?: string[];
   referenceAudioAssetIds?: string[];
   genre?: "cinematic-pop" | "electronic" | "lo-fi";
+  instrumental?: boolean;
 };
 
 export const generationJobs = pgTable(

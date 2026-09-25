@@ -193,6 +193,7 @@ export const ListGenerationsResponse = zod.object({
   "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
   "outputCompression": zod.number().min(listGenerationsResponseDataItemSettingsOutputCompressionMin).max(listGenerationsResponseDataItemSettingsOutputCompressionMax).optional(),
   "moderation": zod.enum(['low', 'auto']).optional(),
+  "instrumental": zod.boolean().optional(),
   "durationSeconds": zod.number().min(listGenerationsResponseDataItemSettingsDurationSecondsMin).max(listGenerationsResponseDataItemSettingsDurationSecondsMax).optional(),
   "resolution": zod.enum(['480p', '720p']).optional(),
   "frameImageAssetIds": zod.array(zod.string()).optional(),
@@ -312,7 +313,8 @@ export const CreateGenerationBody = zod.union([zod.object({
   "kind": zod.enum(['music']),
   "prompt": zod.string().min(createGenerationBodyThreePromptMin).max(createGenerationBodyThreePromptMax),
   "settings": zod.object({
-  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi'])
+  "genre": zod.enum(['cinematic-pop', 'electronic', 'lo-fi']),
+  "instrumental": zod.boolean().optional().describe('Generate without vocals')
 }).optional()
 })])
 
@@ -340,6 +342,7 @@ export const CreateGenerationResponse = zod.object({
   "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
   "outputCompression": zod.number().min(createGenerationResponseSettingsOutputCompressionMin).max(createGenerationResponseSettingsOutputCompressionMax).optional(),
   "moderation": zod.enum(['low', 'auto']).optional(),
+  "instrumental": zod.boolean().optional(),
   "durationSeconds": zod.number().min(createGenerationResponseSettingsDurationSecondsMin).max(createGenerationResponseSettingsDurationSecondsMax).optional(),
   "resolution": zod.enum(['480p', '720p']).optional(),
   "frameImageAssetIds": zod.array(zod.string()).optional(),
@@ -426,6 +429,7 @@ export const GetPersonalFeedResponse = zod.object({
   "outputFormat": zod.enum(['png', 'jpeg', 'webp']).optional(),
   "outputCompression": zod.number().min(getPersonalFeedResponseDataItemSettingsOutputCompressionMin).max(getPersonalFeedResponseDataItemSettingsOutputCompressionMax).optional(),
   "moderation": zod.enum(['low', 'auto']).optional(),
+  "instrumental": zod.boolean().optional(),
   "durationSeconds": zod.number().min(getPersonalFeedResponseDataItemSettingsDurationSecondsMin).max(getPersonalFeedResponseDataItemSettingsDurationSecondsMax).optional(),
   "resolution": zod.enum(['480p', '720p']).optional(),
   "frameImageAssetIds": zod.array(zod.string()).optional(),

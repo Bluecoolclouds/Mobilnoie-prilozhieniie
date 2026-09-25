@@ -2,6 +2,7 @@ import { generationJobs, mediaAssets } from "@workspace/db";
 import { DEFAULT_IMAGE_MODEL_ID } from "./imageModels";
 import { createReadUrl } from "./objectStorage";
 import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
+import { SUNO_MODEL_ID } from "./suno";
 
 type GenerationJobRow = typeof generationJobs.$inferSelect;
 type MediaAssetRow = typeof mediaAssets.$inferSelect;
@@ -21,6 +22,7 @@ type EffectiveGenerationSettings = {
   referenceVideoAssetIds?: string[];
   referenceAudioAssetIds?: string[];
   genre?: "cinematic-pop" | "electronic" | "lo-fi";
+  instrumental?: boolean;
 };
 
 function effectiveSettings(kind: string, settings: EffectiveGenerationSettings | null | undefined): EffectiveGenerationSettings {
@@ -58,7 +60,11 @@ function effectiveSettings(kind: string, settings: EffectiveGenerationSettings |
       ...(settings?.referenceAudioAssetIds?.length ? { referenceAudioAssetIds: settings.referenceAudioAssetIds } : {}),
     };
   }
-  return { genre: settings?.genre === "electronic" || settings?.genre === "lo-fi" ? settings.genre : "cinematic-pop" };
+  return {
+    genre: settings?.genre === "electronic" || settings?.genre === "lo-fi" ? settings.genre : "cinematic-pop",
+    instrumental: settings?.instrumental ?? true,
+    modelId: settings?.modelId ?? SUNO_MODEL_ID,
+  };
 }
 
 export async function serializeGenerationJob(

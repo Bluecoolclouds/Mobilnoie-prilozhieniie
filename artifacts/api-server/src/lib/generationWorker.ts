@@ -9,16 +9,18 @@ import {
 } from "./apinet";
 import { logger } from "./logger";
 import { createReadUrl, deleteObject, storeGeneratedObject } from "./objectStorage";
+import { createSunoMusic, getSunoMusicTask, SUNO_MODEL_ID } from "./suno";
 import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
 
 type ClaimedJob = typeof generationJobs.$inferSelect;
-type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm";
-type MediaProvider = "apinet" | "together" | "apinet-seedance";
+type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm" | "audio/mpeg";
+type MediaProvider = "apinet" | "together" | "apinet-seedance" | "suno";
 
 const POLL_DELAY_MS = 4_000;
 const MAX_TASK_POLLS = 150;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
 const MAX_MEDIA_REDIRECTS = 3;
 
 function workerEnabled(): boolean {
@@ -41,7 +43,7 @@ function errorCode(error: unknown): string {
   return "provider_unavailable";
 }
 
-function contentTypeFor(value: string | null, kind: "image" | "video"): GeneratedContentType {
+function contentTypeFor(value: string | null, kind: "image" | "video" | "music"): GeneratedContentType {
   const normalized = value?.split(";")[0]?.trim().toLowerCase();
   if (
     normalized === "image/png"
@@ -49,17 +51,21 @@ function contentTypeFor(value: string | null, kind: "image" | "video"): Generate
     || normalized === "image/webp"
     || normalized === "video/mp4"
     || normalized === "video/webm"
+    || normalized === "audio/mpeg"
+    || normalized === "audio/mp3"
   ) {
-    if (kind === "image" && normalized.startsWith("image/")) return normalized;
-    if (kind === "video" && normalized.startsWith("video/")) return normalized;
+    if (kind === "image" && (normalized === "image/png" || normalized === "image/jpeg" || normalized === "image/webp")) return normalized;
+    if (kind === "video" && (normalized === "video/mp4" || normalized === "video/webm")) return normalized;
+    if (kind === "music" && (normalized === "audio/mpeg" || normalized === "audio/mp3")) return "audio/mpeg";
   }
   if (!normalized || normalized === "application/octet-stream") {
-    return kind === "image" ? "image/png" : "video/mp4";
+    return kind === "image" ? "image/png" : kind === "video" ? "video/mp4" : "audio/mpeg";
   }
   throw new ApinetError("APInet returned an unsupported media type", 502, "AI_PROVIDER_INVALID_RESPONSE");
 }
 
 function extensionFor(contentType: GeneratedContentType): string {
+  if (contentType === "audio/mpeg") return "mp3";
   if (contentType === "image/jpeg") return "jpg";
   if (contentType === "image/webp" || contentType === "video/webm") return "webm";
   if (contentType === "video/mp4") return "mp4";
@@ -77,6 +83,7 @@ async function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 function allowedMediaHosts(provider: MediaProvider): string[] {
+  if (provider === "suno") return ["suno.day", "*.suno.day", "suno.ai", "*.suno.ai"];
   // APInet Seedance returns an api.together.ai short link. Keep this exception
   // scoped to the verified video route, not all APInet-generated media.
   if (provider === "apinet-seedance") return ["api.together.ai"];
@@ -138,7 +145,7 @@ async function readResponseWithLimit(response: Response, maxBytes: number): Prom
 
 async function fetchRemoteMedia(
   url: string,
-  kind: "image" | "video",
+  kind: "image" | "video" | "music",
   provider: MediaProvider,
   signal: AbortSignal,
 ) {
@@ -173,7 +180,7 @@ async function fetchRemoteMedia(
   if (!response.ok) {
     throw new ApinetError("Generated media download failed", response.status, "AI_PROVIDER_UNAVAILABLE");
   }
-  const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+  const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : kind === "video" ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES;
   const declaredSize = Number(response.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredSize) && declaredSize > maxBytes) {
     throw new ApinetError("Generated media exceeds the permitted size", 502, "AI_PROVIDER_INVALID_RESPONSE");
@@ -184,13 +191,13 @@ async function fetchRemoteMedia(
 
 export async function materializeProviderResult(
   result: ApinetMediaResult,
-  kind: "image" | "video",
+  kind: "image" | "video" | "music",
   signal: AbortSignal,
   provider: MediaProvider = "apinet",
 ) {
   if (result.base64Data) {
     const data = new Uint8Array(Buffer.from(result.base64Data, "base64"));
-    const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+    const maxBytes = kind === "image" ? MAX_IMAGE_BYTES : kind === "video" ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES;
     if (data.byteLength < 1 || data.byteLength > maxBytes) {
       throw new ApinetError("Generated media exceeds the permitted size", 502, "AI_PROVIDER_INVALID_RESPONSE");
     }
@@ -262,9 +269,15 @@ export class GenerationWorker {
           updated_at = now()
       FROM candidate
       WHERE job.id = candidate.id
-      RETURNING job.*
+      RETURNING job.id
     `);
-    return (result.rows[0] as ClaimedJob | undefined) ?? null;
+    const claimedId = result.rows[0]?.id;
+    if (typeof claimedId !== "string") return null;
+    // Raw SQL returns snake_case column names; Drizzle's typed select maps
+    // them back to claimToken, providerTaskId, settings, etc.
+    const [claimed] = await db.select().from(generationJobs)
+      .where(eq(generationJobs.id, claimedId)).limit(1);
+    return claimed ?? null;
   }
 
   private async runOne() {
@@ -300,11 +313,13 @@ export class GenerationWorker {
       }
       await pause(POLL_DELAY_MS, signal);
       try {
-        result = await getApinetMediaTask({
-          kind: job.kind as "image" | "video",
-          providerTaskId: result.providerTaskId,
-          signal,
-        });
+        result = job.kind === "music"
+          ? await getSunoMusicTask(result.providerTaskId, signal)
+          : await getApinetMediaTask({
+            kind: job.kind as "image" | "video",
+            providerTaskId: result.providerTaskId,
+            signal,
+          });
       } catch (error) {
         if (!(error instanceof ApinetError) || (error.status !== null && error.status < 500)) throw error;
         if (poll >= 2) throw error;
@@ -317,7 +332,7 @@ export class GenerationWorker {
   }
 
   private async process(job: ClaimedJob, signal: AbortSignal) {
-    if (job.kind !== "image" && job.kind !== "video") {
+    if (job.kind !== "image" && job.kind !== "video" && job.kind !== "music") {
       throw new ApinetError("Unsupported generation kind", 400, "AI_PROVIDER_INVALID_RESPONSE");
     }
     const claimToken = job.claimToken;
@@ -325,6 +340,9 @@ export class GenerationWorker {
     const settings = job.settings;
     const modelId = settings.modelId;
     if (!modelId) throw new ApinetError("Generation job has no model", 400, "AI_PROVIDER_INVALID_RESPONSE");
+    if (job.kind === "music" && modelId !== SUNO_MODEL_ID) {
+      throw new ApinetError("Unsupported music model", 400, "AI_PROVIDER_INVALID_RESPONSE");
+    }
     if (job.kind === "video") {
       const [localModel] = await db.select({ enabled: aiModels.enabled })
         .from(aiModels)
@@ -371,7 +389,14 @@ export class GenerationWorker {
         base64Data: null,
         downloadUrl: null,
       }
-      : await createApinetMediaGeneration({
+      : job.kind === "music"
+        ? await createSunoMusic({
+          prompt: job.prompt,
+          genre: settings.genre ?? "cinematic-pop",
+          instrumental: settings.instrumental ?? true,
+          signal,
+        })
+        : await createApinetMediaGeneration({
             kind: job.kind,
             model: modelId,
             prompt: job.prompt,
@@ -401,13 +426,13 @@ export class GenerationWorker {
       completed,
       job.kind,
       signal,
-      job.kind === "video" && modelId === DEFAULT_VIDEO_TEXT_MODEL_ID ? "apinet-seedance" : "apinet",
+      job.kind === "music" ? "suno" : job.kind === "video" && modelId === DEFAULT_VIDEO_TEXT_MODEL_ID ? "apinet-seedance" : "apinet",
     );
     const stored = await storeGeneratedObject({
       ownerId: job.ownerId,
       contentType: media.contentType,
       data: media.data,
-      maxBytes: job.kind === "image" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES,
+      maxBytes: job.kind === "image" ? MAX_IMAGE_BYTES : job.kind === "video" ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES,
     });
     try {
       await db.transaction(async (tx) => {
@@ -418,7 +443,7 @@ export class GenerationWorker {
           contentType: media.contentType,
           originalName: `meduha-${job.kind}-${job.id}.${extensionFor(media.contentType)}`,
           sizeBytes: String(stored.sizeBytes),
-          kind: job.kind,
+          kind: job.kind === "music" ? "audio" : job.kind,
           status: "ready",
         }).returning({ id: mediaAssets.id });
         const [updated] = await tx.update(generationJobs)

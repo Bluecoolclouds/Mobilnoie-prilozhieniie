@@ -523,6 +523,7 @@ components:
       additionalProperties: false
       properties:
         genre: { type: string, enum: [cinematic-pop, electronic, lo-fi] }
+        instrumental: { type: boolean, description: Generate without vocals }
     GenerationSettings:
       type: object
       additionalProperties: false
@@ -534,6 +535,7 @@ components:
         outputFormat: { type: string, enum: [png, jpeg, webp] }
         outputCompression: { type: number, minimum: 0, maximum: 100 }
         moderation: { type: string, enum: [low, auto] }
+        instrumental: { type: boolean }
         durationSeconds: { type: number, minimum: 4, maximum: 30 }
         resolution: { type: string, enum: [480p, 720p] }
         frameImageAssetIds: { type: array, items: { type: string } }

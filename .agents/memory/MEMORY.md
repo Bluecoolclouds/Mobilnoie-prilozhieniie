@@ -13,3 +13,4 @@
 - [Migration journal integrity](migration-journal-integrity.md) — Drizzle runs journaled migrations only; every schema SQL change needs one ordered journal entry.
 - [Secure initial admin access](secure-initial-admin-access.md) — An owner code, not first login alone, authorizes the one-time administrator claim.
 - [Admin analytics verification](admin-analytics-verification.md) — Filter and ranking checks need isolated multi-dimensional usage events, then cleanup.
+- [Scoped Expo dependency reconciliation](scoped-expo-dependency-reconciliation.md) — removing an accidental root package can break a mobile-only dependency link and lockfile.
