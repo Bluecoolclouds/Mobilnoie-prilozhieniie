@@ -786,6 +786,71 @@ export function useGetAssetPlaybackUrl<TData = Awaited<ReturnType<typeof getAsse
 
 
 
+export const getRemoveAssetBackgroundUrl = (assetId: string,) => {
+
+
+
+
+  return `/api/assets/${assetId}/remove-background`
+}
+
+export const removeAssetBackground = async (assetId: string, options?: Parameters<typeof customFetch>[1]): Promise<Asset> => {
+
+  return customFetch<Asset>(getRemoveAssetBackgroundUrl(assetId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveAssetBackgroundMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAssetBackground>>, TError,{assetId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeAssetBackground>>, TError,{assetId: string}, TContext> => {
+
+const mutationKey = ['removeAssetBackground'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeAssetBackground>>, {assetId: string}> = (props) => {
+          const {assetId} = props ?? {};
+
+          return  removeAssetBackground(assetId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveAssetBackgroundMutationResult = NonNullable<Awaited<ReturnType<typeof removeAssetBackground>>>
+
+    export type RemoveAssetBackgroundMutationError = ErrorType<void>
+
+    export const useRemoveAssetBackground = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAssetBackground>>, TError,{assetId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeAssetBackground>>,
+        TError,
+        {assetId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveAssetBackgroundMutationOptions(options));
+    }
+
 export const getDeleteAssetUrl = (assetId: string,) => {
 
 

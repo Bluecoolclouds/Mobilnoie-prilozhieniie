@@ -243,6 +243,16 @@ export async function storeGeneratedObject(input: {
   return { objectPath, sizeBytes: input.data.byteLength };
 }
 
+// Keep cutouts in the same private namespace as other generated media.
+export async function storeBackgroundRemovedPng(ownerId: string, data: Uint8Array) {
+  return storeGeneratedObject({
+    ownerId,
+    contentType: "image/png",
+    data,
+    maxBytes: 25 * 1024 * 1024,
+  });
+}
+
 export async function verifyUploadedObject(
   objectPath: string,
   expected: { contentType: string; maxBytes: number },

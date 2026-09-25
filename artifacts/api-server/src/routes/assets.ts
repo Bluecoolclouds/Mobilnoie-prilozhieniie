@@ -1,8 +1,9 @@
-import { and, desc, eq, notExists } from "drizzle-orm";
+import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { db, generationJobs, mediaAssets, projects } from "@workspace/db";
-import { createReadUrl, createUploadUrl, deleteObject, verifyUploadedObject } from "../lib/objectStorage";
+import { createReadUrl, createUploadUrl, deleteObject, storeBackgroundRemovedPng, verifyUploadedObject } from "../lib/objectStorage";
+import { BackgroundRemovalError, removeBackground } from "../lib/backgroundRemoval";
 import { getOrCreateUser } from "../lib/users";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
@@ -98,6 +99,70 @@ router.get("/assets/:assetId/url", requireAuth, async (req, res, next) => {
     }
     res.json({ assetId: asset.id, url: await createReadUrl(asset.objectPath), expiresInSec: 600 });
   } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/assets/:assetId/remove-background", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
+    const assetId = Array.isArray(req.params.assetId) ? req.params.assetId[0] : req.params.assetId;
+    if (!z.string().uuid().safeParse(assetId).success) {
+      res.status(400).json({ error: "Некорректный идентификатор файла" });
+      return;
+    }
+    const [asset] = await db.select().from(mediaAssets)
+      .where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerId, user.id))).limit(1);
+    if (!asset || asset.status !== "ready") {
+      res.status(404).json({ error: "Фото не найдено" });
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(asset.contentType) || Number(asset.sizeBytes) > 10 * 1024 * 1024) {
+      res.status(400).json({ error: "Нужно загруженное фото JPG, PNG или WebP до 10 МБ" });
+      return;
+    }
+    if (!process.env.FAL_KEY?.trim()) {
+      res.status(503).json({ error: "Сервис удаления фона не подключён" });
+      return;
+    }
+    // Count attempts atomically before calling a paid provider, including failed calls.
+    const attempts = await db.execute(sql`
+      INSERT INTO rate_limit_buckets (key, window_start, count, updated_at)
+      VALUES (${"background-remove:user:" + user.id}, date_trunc('hour', now()), 1, now())
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN rate_limit_buckets.window_start = date_trunc('hour', now())
+          THEN rate_limit_buckets.count + 1 ELSE 1 END,
+        window_start = date_trunc('hour', now()),
+        updated_at = now()
+      RETURNING count
+    `);
+    if (Number(attempts.rows[0]?.count ?? 21) > 20) {
+      res.status(429).json({ error: "Лимит обработок за час исчерпан" });
+      return;
+    }
+    const png = await removeBackground(asset.objectPath);
+    const stored = await storeBackgroundRemovedPng(user.id, png);
+    try {
+      const [cutout] = await db.insert(mediaAssets).values({
+        ownerId: user.id,
+        projectId: asset.projectId,
+        objectPath: stored.objectPath,
+        contentType: "image/png",
+        originalName: `${asset.originalName.replace(/\.[^.]+$/, "").slice(0, 220)}-без-фона.png`,
+        sizeBytes: String(stored.sizeBytes),
+        kind: "background-cutout",
+        status: "ready",
+      }).returning();
+      res.status(201).json(cutout);
+    } catch (error) {
+      await deleteObject(stored.objectPath).catch(() => undefined);
+      throw error;
+    }
+  } catch (error) {
+    if (error instanceof BackgroundRemovalError) {
+      res.status(502).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 });

@@ -13,6 +13,11 @@
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required services: Replit PostgreSQL and Replit-managed Clerk authentication
 
+### Photo background removal
+
+- The separate "Удалить фон" action uses Bria RMBG 2.0 through the fal.ai HTTP API, not prompt-based image generation. fal.ai lists $0.018 per processed image (check current provider pricing before enabling). The API server requires a private `FAL_KEY` secret; without it this action returns 503 and does not process images. Never put this key in Expo variables or source code.
+- The server accepts an existing ready JPG/PNG/WebP up to 10 MB, limits each account to 20 attempts per hour, validates that the provider returned an actual transparent PNG, and saves a separate private asset. The original is not modified. Provider fees are not deducted from Meduha credits.
+
 ### Replit setup
 
 - Dependencies are installed from the committed `pnpm-lock.yaml` with `pnpm install --frozen-lockfile`.

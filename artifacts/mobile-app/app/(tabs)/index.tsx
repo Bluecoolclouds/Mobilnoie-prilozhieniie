@@ -43,6 +43,7 @@ import {
   getListImageModelsQueryKey,
   getListProjectsQueryKey,
   getListVideoTemplatesQueryKey,
+  getAssetPlaybackUrl,
   createGeneration,
   type Asset,
   type AiChatGenerationProposal,
@@ -60,6 +61,7 @@ import {
   useGetCurrentUser,
   useGetPersonalFeed,
   useListAssets,
+  useRemoveAssetBackground,
   useListGenerations,
     getListVideoModelsQueryKey,
   useListVideoModels,
@@ -936,6 +938,8 @@ function AuthenticatedMeduhaApp() {
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [authIntent, setAuthIntent] = useState<CreationIntent | null>(null);
   const [assetPendingDeletion, setAssetPendingDeletion] = useState<Asset | null>(null);
+  const [cutoutPreview, setCutoutPreview] = useState<{ original: string; result: string; name: string } | null>(null);
+  const [cutoutPendingId, setCutoutPendingId] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<'Все' | 'Проекты' | 'Генерации'>('Все');
   const [sourceReference, setSourceReference] = useState<SourceReference | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -961,6 +965,7 @@ function AuthenticatedMeduhaApp() {
     request: { headers: { 'Idempotency-Key': idempotencyKey } },
   });
   const deleteAssetMutation = useDeleteAsset();
+  const removeBackgroundMutation = useRemoveAssetBackground();
   const createAssetUploadMutation = useCreateAssetUpload();
   const confirmAssetUploadMutation = useConfirmAssetUpload();
   const sendAiChatMutation = useSendAiChat();
@@ -1594,6 +1599,34 @@ function AuthenticatedMeduhaApp() {
     }
   };
 
+  const removePhotoBackground = async (asset: Asset) => {
+    if (cutoutPendingId || asset.status !== 'ready') return;
+    setCutoutPendingId(asset.id);
+    try {
+      const original = await getAssetPlaybackUrl(asset.id);
+      const result = await removeBackgroundMutation.mutateAsync({ assetId: asset.id });
+      const cutout = await getAssetPlaybackUrl(result.id);
+      await queryClient.invalidateQueries({ queryKey: getListAssetsQueryKey() });
+      setCutoutPreview({ original: original.url, result: cutout.url, name: result.originalName });
+    } catch (error) {
+      const status = typeof error === 'object' && error !== null && 'status' in error
+        ? (error as { status?: number }).status : undefined;
+      toast(status === 503 ? 'Сервис удаления фона не подключён' : status === 429
+        ? 'Лимит обработок за час исчерпан' : 'Не удалось удалить фон. Исходное фото сохранено.');
+    } finally {
+      setCutoutPendingId(null);
+    }
+  };
+
+  const viewCutout = async (asset: Asset) => {
+    try {
+      const result = await getAssetPlaybackUrl(asset.id);
+      setCutoutPreview({ original: '', result: result.url, name: asset.originalName });
+    } catch {
+      toast('Не удалось открыть PNG');
+    }
+  };
+
   const content = useMemo(() => {
     if (screen === 'creator') {
       return (
@@ -1725,6 +1758,9 @@ function AuthenticatedMeduhaApp() {
           onProfileTabChange={setProfileTab}
           onToast={toast}
           onDeleteAsset={setAssetPendingDeletion}
+          onRemoveBackground={removePhotoBackground}
+          onViewCutout={viewCutout}
+          cutoutPendingId={cutoutPendingId}
           onDeleteAccount={() => { void Linking.openURL(runtimeConfig.supportUrl); }}
           onSignOut={async () => {
             await signOut();
@@ -1863,6 +1899,21 @@ function AuthenticatedMeduhaApp() {
         onChoose={openCreator}
       />
       <DeleteAssetSheet theme={theme} asset={assetPendingDeletion} deleting={deleteAssetMutation.isPending} onCancel={() => setAssetPendingDeletion(null)} onConfirm={confirmDeleteSourceAsset} />
+      <Modal visible={cutoutPreview !== null} transparent animationType="fade" onRequestClose={() => setCutoutPreview(null)}>
+        <View style={[styles.cutoutModalBackdrop, { backgroundColor: theme.background }]}>
+          <View style={[styles.cutoutModalContent, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.cardTitle, { color: theme.foreground }]}>Прозрачный PNG готов</Text>
+            <Text style={[styles.cardDetail, { color: theme.mutedForeground }]} numberOfLines={2}>{cutoutPreview?.name}</Text>
+            {cutoutPreview?.original ? <View style={styles.cutoutCompare}><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Исходник</Text><Image source={{ uri: cutoutPreview.original }} resizeMode="contain" style={styles.cutoutImage} /></View> : null}
+            <View style={[styles.cutoutCompare, { backgroundColor: theme.secondary }]}>
+              <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Без фона · проверить контур</Text>
+              {cutoutPreview ? <Image source={{ uri: cutoutPreview.result }} resizeMode="contain" style={styles.cutoutImage} /> : null}
+            </View>
+            <Pressable testID="open-cutout-png" accessibilityRole="button" onPress={() => cutoutPreview && void openSignedMedia(cutoutPreview.result)} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Открыть PNG</Text></Pressable>
+            <Pressable testID="close-cutout-preview" accessibilityRole="button" onPress={() => setCutoutPreview(null)} style={styles.chatReferenceRemove}><Feather name="x" size={20} color={theme.foreground} /></Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2768,6 +2819,9 @@ function ProfileScreen({
   onProfileTabChange,
   onToast,
   onDeleteAsset,
+  onRemoveBackground,
+  onViewCutout,
+  cutoutPendingId,
   onDeleteAccount,
   onSignOut,
 }: {
@@ -2785,6 +2839,9 @@ function ProfileScreen({
   onProfileTabChange: (value: 'Все' | 'Проекты' | 'Генерации') => void;
   onToast: (message: string) => void;
   onDeleteAsset: (asset: Asset) => void;
+  onRemoveBackground: (asset: Asset) => void;
+  onViewCutout: (asset: Asset) => void;
+  cutoutPendingId: string | null;
   onDeleteAccount: () => void;
   onSignOut: () => Promise<void>;
 }) {
@@ -2811,7 +2868,7 @@ function ProfileScreen({
         <SectionTitle theme={theme} title="Журнал кредитов" caption="Операции из вашего баланса." />
         {creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
         <SectionTitle theme={theme} title="Исходные материалы" caption="Удаление очищает файл из хранилища." />
-        {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{asset.status === 'ready' ? 'Сохранён в профиле' : 'Загружается'}</Text></View><Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
+        {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{cutoutPendingId === asset.id ? 'Удаляем фон…' : asset.kind === 'background-cutout' ? 'PNG · прозрачный фон' : asset.status === 'ready' ? 'Сохранён в профиле' : 'Загружается'}</Text>{asset.status === 'ready' && asset.kind === 'image' && Number(asset.sizeBytes) <= 10 * 1024 * 1024 ? <Pressable testID={`remove-background-${asset.id}`} accessibilityRole="button" disabled={cutoutPendingId !== null} onPress={() => onRemoveBackground(asset)}><Text style={[styles.cardDetail, { color: theme.tint }]}>Удалить фон · Bria RMBG</Text></Pressable> : asset.kind === 'background-cutout' ? <Pressable testID={`view-cutout-${asset.id}`} accessibilityRole="button" onPress={() => onViewCutout(asset)}><Text style={[styles.cardDetail, { color: theme.tint }]}>Посмотреть PNG</Text></Pressable> : null}</View>{cutoutPendingId === asset.id ? <ActivityIndicator color={theme.tint} /> : null}<Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
         <SectionTitle theme={theme} title="Поддержка и данные" caption="Документы и управление личными данными." />
         <View style={styles.legalLinks}>
           <Pressable testID="privacy-link" onPress={() => { void Linking.openURL(runtimeConfig.privacyUrl); }} style={[styles.legalLink, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="shield" size={16} color={theme.tint} /><Text style={[styles.cardTitle, { color: theme.foreground }]}>Политика конфиденциальности</Text><Feather name="external-link" size={14} color={theme.mutedForeground} /></Pressable>
@@ -3128,6 +3185,10 @@ const mainStyles = StyleSheet.create({
   assetCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderWidth: 1, borderRadius: 15 },
   assetIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   deleteAssetButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
+  cutoutModalBackdrop: { flex: 1, justifyContent: 'center', padding: 20 },
+  cutoutModalContent: { borderWidth: 1, borderRadius: 18, padding: 20, gap: 12 },
+  cutoutCompare: { borderRadius: 12, padding: 8 },
+  cutoutImage: { width: '100%', height: 170 },
   legalLinks: { gap: 8, marginTop: 3 },
   legalLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: 14 },
   signOutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, paddingVertical: 13, borderRadius: 14, borderWidth: 1 },

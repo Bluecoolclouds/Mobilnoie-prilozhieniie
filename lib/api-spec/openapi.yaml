@@ -92,6 +92,17 @@ paths:
       parameters: [{ $ref: "#/components/parameters/AssetId" }]
       responses:
         "200": { description: Temporary playback URL, content: { application/json: { schema: { $ref: "#/components/schemas/PlaybackUrl" } } } }
+  /assets/{assetId}/remove-background:
+    post:
+      operationId: removeAssetBackground
+      tags: [media]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/AssetId" }]
+      responses:
+        "201": { description: Transparent PNG asset, content: { application/json: { schema: { $ref: "#/components/schemas/Asset" } } } }
+        "400": { description: Unsupported or invalid source image }
+        "404": { description: Source asset not found }
+        "503": { description: Background removal provider unavailable }
   /assets/{assetId}:
     delete:
       operationId: deleteAsset

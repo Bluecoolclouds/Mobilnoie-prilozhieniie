@@ -144,6 +144,23 @@ export const GetAssetPlaybackUrlResponse = zod.object({
 })
 
 
+export const RemoveAssetBackgroundParams = zod.object({
+  "assetId": zod.coerce.string()
+})
+
+export const RemoveAssetBackgroundResponse = zod.object({
+  "id": zod.string(),
+  "objectPath": zod.string(),
+  "contentType": zod.string(),
+  "originalName": zod.string(),
+  "sizeBytes": zod.string(),
+  "kind": zod.string(),
+  "projectId": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
 export const DeleteAssetParams = zod.object({
   "assetId": zod.coerce.string()
 })
