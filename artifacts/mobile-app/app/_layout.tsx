@@ -14,7 +14,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SecureStore from 'expo-secure-store';
 import { ClerkLoaded, ClerkProvider, useAuth } from '@clerk/expo';
 import { setAuthTokenGetter, setBaseUrl } from '@workspace/api-client-react';
-import { runtimeConfig } from '@/constants/runtime-config';
+import { apiRequestBaseUrl, runtimeConfig } from '@/constants/runtime-config';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -27,7 +27,7 @@ const clerkProxyUrl = process.env.EXPO_PUBLIC_MEDUHA_RELEASE === '1'
   ? runtimeConfig.clerkProxyUrl
   : (__DEV__ ? undefined : runtimeConfig.clerkProxyUrl);
 
-setBaseUrl(runtimeConfig.apiUrl);
+setBaseUrl(apiRequestBaseUrl());
 
 const tokenCache = {
   async getToken(key: string) {

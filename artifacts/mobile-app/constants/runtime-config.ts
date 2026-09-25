@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 function required(value: string | undefined, name: string) {
   const normalized = value?.trim();
   if (!normalized) {
@@ -65,3 +67,18 @@ export const runtimeConfig = {
     'EXPO_PUBLIC_TERMS_URL',
   ),
 } as const;
+
+export function apiRequestBaseUrl(): string {
+  // Replit routes /api on the Expo preview host to the shared API service.
+  // Same-origin requests avoid a browser-only preflight that can block signed-in
+  // simulator sessions. Native and release builds keep their explicit API URL.
+  if (
+    Platform.OS === 'web'
+    && !isNativeRelease
+    && typeof window !== 'undefined'
+    && /\.expo\.[^.]+\.replit\.dev$/i.test(window.location.hostname)
+  ) {
+    return window.location.origin;
+  }
+  return runtimeConfig.apiUrl;
+}

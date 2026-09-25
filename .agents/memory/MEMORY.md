@@ -1,6 +1,7 @@
 - [Approved mobile design direction](approved-mobile-design.md) — Porcelain Studio is the chosen visual base; Russian localization and floating oval navigation are required.
 - [Mobile auth SDK compatibility](mobile-auth-sdk-compatibility.md) — Expo’s React constraint takes precedence; installed Clerk SSO self-activates completed sessions.
 - [Mobile release auth configuration](mobile-release-auth-configuration.md) — Replit preview must not use the production Clerk proxy; production must fail closed on missing public URLs.
+- [Expo preview API diagnosis](expo-preview-api-diagnosis.md) — Successful shell preflights do not prove the user's browser completed an authenticated cross-origin request.
 - [Expo auth route guard](expo-auth-route-guard.md) — Protect the tabs entry, not the root stack; route groups are unreliable as web guard predicates.
 - [Generation response contract](generation-response-contract.md) — Feed, history, and creation responses share one complete job shape with explicit media.
 - [Web template video compatibility](web-template-video-compatibility.md) — Use WebM for Expo web previews and keep MP4 for native template playback.

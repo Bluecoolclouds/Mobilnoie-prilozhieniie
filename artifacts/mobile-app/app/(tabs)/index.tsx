@@ -34,7 +34,7 @@ import {
 } from '@/components/KeyboardAwareScrollViewCompat';
 import colors from '@/constants/colors';
 import { typography } from '@/constants/typography';
-import { runtimeConfig } from '@/constants/runtime-config';
+import { apiRequestBaseUrl, runtimeConfig } from '@/constants/runtime-config';
 import { creditState } from '@/components/credit-state';
 import {
   getGetCurrentUserQueryKey,
@@ -196,7 +196,7 @@ function videoAspectLabel(aspectRatio: number) {
 }
 
 async function getCapabilities(): Promise<AppCapabilities> {
-  const response = await fetch(`${runtimeConfig.apiUrl}/api/capabilities`);
+  const response = await fetch(`${apiRequestBaseUrl()}/api/capabilities`);
   if (!response.ok) throw new Error(`Capabilities request failed with ${response.status}`);
   return response.json() as Promise<AppCapabilities>;
 }
@@ -997,15 +997,31 @@ function AuthenticatedMeduhaApp() {
     mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable
   );
   const unavailableMessageForMode = (mediaMode: CreationMode) => (
-    mediaMode === 'Музыка'
+    !capabilitiesQuery.data
+      ? capabilitiesQuery.isError
+        ? 'Не удалось проверить доступность генерации. Повторите попытку.'
+        : 'Проверяем доступность генерации. Повторите попытку через несколько секунд.'
+      : mediaMode === 'Музыка'
       ? MUSIC_UNAVAILABLE_MESSAGE
       : generationMessage
   );
-  const serviceUnavailable = accountActive && (
-    capabilitiesQuery.isError
-    || currentUserQuery.isError
-    || assetsQuery.isError
+  const accountDataError = accountActive && (currentUserQuery.isError || assetsQuery.isError);
+  const serviceUnavailable = capabilitiesQuery.isError || accountDataError;
+  const accountAuthError = [currentUserQuery.error, assetsQuery.error].some(
+    (error) => error && typeof error === 'object' && 'status' in error && error.status === 401,
   );
+  const serviceErrorMessage = capabilitiesQuery.isError
+    ? 'Не удалось проверить доступность Meduha. Повторите запрос.'
+    : accountAuthError
+      ? 'Сеанс входа истёк. Войдите заново.'
+      : 'Не удалось загрузить данные аккаунта. Повторите запрос.';
+  const retryService = () => {
+    void capabilitiesQuery.refetch();
+    if (accountActive) {
+      void currentUserQuery.refetch();
+      void assetsQuery.refetch();
+    }
+  };
   const balanceState = creditState(accountActive ? accountId : undefined, creditLedgerQuery.data?.balance, currentUserQuery.data?.creditsBalance, creditLedgerQuery.isError && currentUserQuery.isError);
   const credits = balanceState.status === 'ready' ? balanceState.balance : null;
   const creditError = balanceState.status === 'error';
@@ -1954,7 +1970,10 @@ function AuthenticatedMeduhaApp() {
       {serviceUnavailable ? (
         <View testID="service-unavailable" style={[styles.serviceBanner, { backgroundColor: theme.accent, borderColor: theme.border }]}>
           <Feather name="wifi-off" size={15} color={theme.tint} />
-          <Text style={[styles.serviceBannerText, { color: theme.secondaryForeground }]}>Сервер Meduha недоступен. Проверьте соединение и повторите попытку.</Text>
+          <Text style={[styles.serviceBannerText, { color: theme.secondaryForeground }]}>{serviceErrorMessage}</Text>
+          <Pressable testID="retry-service" onPress={retryService} accessibilityRole="button" accessibilityLabel="Повторить запрос">
+            <Feather name="refresh-cw" size={17} color={theme.tint} />
+          </Pressable>
         </View>
       ) : null}
       <View style={styles.content}>{content}</View>
