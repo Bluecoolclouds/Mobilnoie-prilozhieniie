@@ -223,6 +223,7 @@ test("lists catalog models but only permits verified photo models", async () => 
     role: "Выберите качество: 1K, 2K или 4K",
     verificationStatus: "tested",
     credits: 3,
+    supportsSourceImage: true,
     qualityOptions: [
       { quality: "standard", label: "1K", credits: 3 },
       { quality: "medium", label: "2K", credits: 4 },
@@ -325,15 +326,47 @@ test("routes Nano Banana 2 quality through verified IDs and charges each tier on
       });
       assert.equal(denied.status, 400);
     }
-    const withReference = await fetch(`${baseUrl}/api/generations`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": `nano2_${randomUUID()}` },
-      body: JSON.stringify({
-        kind: "image", prompt: "Изменить фото", sourceAssetId: randomUUID(),
-        settings: { modelId: "nano-banana-2", quality: "medium" },
-      }),
-    });
-    assert.equal(withReference.status, 400);
+    const [after] = await db.select({ creditsBalance: users.creditsBalance })
+      .from(users).where(eq(users.id, databaseUserId));
+    assert.equal(after.creditsBalance, 17);
+  } finally {
+    await db.update(users).set({ creditsBalance: original.creditsBalance }).where(eq(users.id, databaseUserId));
+  }
+});
+
+test("queues source-photo edits for every Nano Banana 2 tier and reserves the matching credits once", async () => {
+  const [original] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  const [source] = await db.insert(mediaAssets).values({
+    ownerId: databaseUserId,
+    objectPath: `/objects/media/${databaseUserId}/uploaded/${randomUUID()}`,
+    contentType: "image/png",
+    kind: "image",
+    originalName: "source.png",
+    sizeBytes: "1024",
+    status: "ready",
+  }).returning({ id: mediaAssets.id });
+  await db.update(users).set({ creditsBalance: 30 }).where(eq(users.id, databaseUserId));
+  try {
+    for (const [quality, cost] of [["standard", 3], ["medium", 4], ["high", 6]] as const) {
+      const key = `nano2_edit_${randomUUID()}`;
+      const submit = () => fetch(`${baseUrl}/api/generations`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": key },
+        body: JSON.stringify({
+          kind: "image", prompt: "Добавить звезду на фото", sourceAssetId: source.id,
+          settings: { modelId: "nano-banana-2", quality },
+        }),
+      });
+      const response = await submit();
+      assert.equal(response.status, 202);
+      const job = await response.json() as GenerationResponse;
+      assert.equal(job.creditsCost, String(cost));
+      assert.equal(job.settings.quality, quality);
+      const [stored] = await db.select().from(generationJobs).where(eq(generationJobs.id, job.id));
+      assert.equal(stored.sourceAssetId, source.id);
+      assert.equal((await submit()).status, 200);
+    }
     const [after] = await db.select({ creditsBalance: users.creditsBalance })
       .from(users).where(eq(users.id, databaseUserId));
     assert.equal(after.creditsBalance, 17);
@@ -362,21 +395,26 @@ test("routes Nano Banana edits as multipart bytes, not ignored image_url on gene
   process.env.APINET_BASE_URL = `http://127.0.0.1:${address.port}`;
   try {
     const image = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]);
+    for (const model of ["nano-banana-pro-4k", "nano-banana-2", "nano-banana-2-2k", "nano-banana-2-4k"]) {
+      await createApinetMediaGeneration({
+        kind: "image", model, prompt: "Add a star",
+        referenceImage: { contentType: "image/png", data: image },
+      });
+    }
     await createApinetMediaGeneration({
       kind: "image", model: "nano-banana-pro-4k", prompt: "Add a star",
-      referenceImage: { contentType: "image/png", data: image },
     });
-    await createApinetMediaGeneration({
-      kind: "image", model: "nano-banana-pro-4k", prompt: "Add a star",
-    });
-    assert.equal(received[0].path, "/images/edits");
-    assert.match(received[0].contentType, /^multipart\/form-data; boundary=/);
-    assert.match(received[0].body, /name="image"; filename="source.png"/);
-    assert.match(received[0].body, /name="model"/);
-    assert.equal(received[1].path, "/images/generations");
-    assert.equal(received[1].contentType, "application/json");
-    assert.equal(JSON.parse(received[1].body).image_url, undefined);
-    assert.equal(JSON.parse(received[1].body).quality, undefined);
+    for (const [index, model] of ["nano-banana-pro-4k", "nano-banana-2", "nano-banana-2-2k", "nano-banana-2-4k"].entries()) {
+      assert.equal(received[index].path, "/images/edits");
+      assert.match(received[index].contentType, /^multipart\/form-data; boundary=/);
+      assert.match(received[index].body, /name="image"; filename="source.png"/);
+      assert.match(received[index].body, new RegExp(`name="model"\\r\\n\\r\\n${model}`));
+      assert.doesNotMatch(received[index].body, /name="quality"/);
+    }
+    assert.equal(received[4].path, "/images/generations");
+    assert.equal(received[4].contentType, "application/json");
+    assert.equal(JSON.parse(received[4].body).image_url, undefined);
+    assert.equal(JSON.parse(received[4].body).quality, undefined);
   } finally {
     process.env.APINET_BASE_URL = originalBaseUrl;
     await new Promise<void>((resolve) => provider.close(() => resolve()));

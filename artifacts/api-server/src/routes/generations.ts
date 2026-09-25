@@ -114,9 +114,6 @@ const bodySchema = z.object({
      if (input.settings.quality && !["standard", "medium", "high"].includes(input.settings.quality)) {
        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "quality"], message: "Для Nano Banana 2 выберите качество 1K, 2K или 4K" });
      }
-     if (input.sourceAssetId) {
-       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sourceAssetId"], message: "Правка исходного фото для Nano Banana 2 пока не проверена" });
-     }
    }
   if (input.kind === "image" && (input.settings.modelId ?? DEFAULT_IMAGE_MODEL_ID) === "gpt-image-2") {
     const size = input.settings.size;

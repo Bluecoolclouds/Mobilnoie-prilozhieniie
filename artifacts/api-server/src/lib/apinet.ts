@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { aiModels, db } from "@workspace/db";
-import { NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
+import { NANO_BANANA_2_MODEL_ID, NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
 
 export const DEFAULT_APINET_BASE_URL = "https://apinet.cloud/v1";
 
@@ -363,7 +363,12 @@ async function parseMediaResponse(response: Response): Promise<ApinetMediaResult
 }
 
 export async function createApinetMediaGeneration(input: ApinetMediaRequest): Promise<ApinetMediaResult> {
-  if (input.kind === "image" && input.model === NANO_BANANA_PRO_4K_MODEL_ID && input.referenceImage) {
+  if (input.kind === "image" && input.referenceImage && (
+    input.model === NANO_BANANA_PRO_4K_MODEL_ID
+    || input.model === NANO_BANANA_2_MODEL_ID
+    || input.model === "nano-banana-2-2k"
+    || input.model === "nano-banana-2-4k"
+  )) {
     const form = new FormData();
     form.set("model", input.model);
     form.set("prompt", input.prompt);

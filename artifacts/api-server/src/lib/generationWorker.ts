@@ -379,9 +379,6 @@ export class GenerationWorker {
       throw new ApinetError("Video references are not supported on the verified APInet route", 400, "AI_PROVIDER_INVALID_RESPONSE");
     }
     if (job.kind === "image" && job.sourceAssetId) {
-      if (modelId === NANO_BANANA_2_MODEL_ID) {
-        throw new ApinetError("Nano Banana 2 source edits are not verified", 400, "AI_PROVIDER_INVALID_RESPONSE");
-      }
       const [source] = await db.select().from(mediaAssets)
         .where(and(
           eq(mediaAssets.id, job.sourceAssetId),
@@ -393,7 +390,7 @@ export class GenerationWorker {
       if (!["image/png", "image/jpeg", "image/webp"].includes(source.contentType)) {
         throw new ApinetError("Generation references must be images", 400, "AI_PROVIDER_INVALID_RESPONSE");
       }
-      if (modelId === NANO_BANANA_PRO_4K_MODEL_ID) {
+      if (modelId === NANO_BANANA_PRO_4K_MODEL_ID || modelId === NANO_BANANA_2_MODEL_ID) {
         referenceImage = {
           data: await readImageForEditing(source.objectPath),
           contentType: source.contentType as "image/png" | "image/jpeg" | "image/webp",

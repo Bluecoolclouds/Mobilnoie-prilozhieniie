@@ -1180,9 +1180,7 @@ function AuthenticatedMeduhaApp() {
       || !['image/png', 'image/jpeg', 'image/webp'].includes(sourceReference.asset.contentType)
       || Number(sourceReference.asset.sizeBytes) > 20 * 1024 * 1024
     )) {
-      toast(selectedImageModelId === 'nano-banana-2'
-        ? 'Правка фото для Nano Banana 2 пока не проверена. Удалите референс или выберите другую модель.'
-        : 'Для правки нужен JPG, PNG или WebP не больше 20 МБ');
+      toast('Для правки нужна модель с поддержкой референсов и файл JPG, PNG или WebP не больше 20 МБ');
       return;
     }
     if (mode === 'Видео') {
@@ -1528,9 +1526,7 @@ function AuthenticatedMeduhaApp() {
       if (!selectedImageModel?.supportsSourceImage || !source
         || !['image/png', 'image/jpeg', 'image/webp'].includes(source.contentType)
         || Number(source.sizeBytes) > 20 * 1024 * 1024) {
-        toast(selectedImageModel?.id === 'nano-banana-2'
-          ? 'Для правки фото выберите модель с поддержкой референсов.'
-          : 'Для правки нужен JPG, PNG или WebP не больше 20 МБ');
+        toast('Для правки нужна модель с поддержкой референсов и файл JPG, PNG или WebP не больше 20 МБ');
         return;
       }
     }
@@ -3029,7 +3025,7 @@ function CreatorScreen({
             )}
             {selectedImageModelId === 'nano-banana-2' && (
               <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>
-                1K · 3 кр. / 2K · 4 кр. / 4K · 6 кр. Правка исходного фото для этой модели пока недоступна.
+                1K · 3 кр. / 2K · 4 кр. / 4K · 6 кр. Для правки прикрепите JPG, PNG или WebP до 20 МБ.
               </Text>
             )}
           </>

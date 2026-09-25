@@ -24,6 +24,7 @@ export const IMAGE_MODEL_CATALOG: readonly ImageModel[] = [
     role: "Выберите качество: 1K, 2K или 4K",
     verificationStatus: "tested",
     credits: 3,
+    supportsSourceImage: true,
     qualityOptions: [
       { quality: "standard", label: "1K", credits: 3 },
       { quality: "medium", label: "2K", credits: 4 },
