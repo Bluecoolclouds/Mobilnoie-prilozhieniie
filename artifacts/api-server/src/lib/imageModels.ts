@@ -5,9 +5,15 @@ export type ImageModel = {
   name: string;
   role: string;
   verificationStatus: ImageModelVerificationStatus;
+  credits?: number;
+  supportsSourceImage?: boolean;
 };
 
 export const DEFAULT_IMAGE_MODEL_ID = "gpt-image-2";
+export const NANO_BANANA_PRO_4K_MODEL_ID = "nano-banana-pro-4k";
+// APINet public tariff: tier("base", p*3.45 + c*20.7 + img_o*207).
+// The verified 4K result used 2,000 image tokens. Meduha charges its own fixed credits.
+export const NANO_BANANA_PRO_4K_CREDITS = 6;
 
 export const IMAGE_MODEL_CATALOG: readonly ImageModel[] = [
   {
@@ -15,6 +21,8 @@ export const IMAGE_MODEL_CATALOG: readonly ImageModel[] = [
     name: "GPT Image 2",
     role: "Основная модель",
     verificationStatus: "tested",
+    credits: 2,
+    supportsSourceImage: true,
   },
   {
     id: "google/imagen-4.0-ultra",
@@ -53,10 +61,12 @@ export const IMAGE_MODEL_CATALOG: readonly ImageModel[] = [
     verificationStatus: "pending",
   },
   {
-    id: "nano-banana-pro-4k",
+    id: NANO_BANANA_PRO_4K_MODEL_ID,
     name: "Nano Banana Pro 4K",
-    role: "Премиальный high-resolution",
-    verificationStatus: "pending",
+    role: "4096×4096 · генерация и правка по фото",
+    verificationStatus: "tested",
+    credits: NANO_BANANA_PRO_4K_CREDITS,
+    supportsSourceImage: true,
   },
   {
     id: "black-forest-labs/FLUX.1-schnell",
@@ -88,4 +98,10 @@ export function isSupportedImageModel(modelId: string): boolean {
   return IMAGE_MODEL_CATALOG.some(
     (model) => model.id === modelId && model.verificationStatus === "tested",
   );
+}
+
+export function imageCreditCost(modelId: string): number {
+  const model = IMAGE_MODEL_CATALOG.find((candidate) => candidate.id === modelId && candidate.verificationStatus === "tested");
+  if (!model) throw new Error("Image model is not available");
+  return model.credits ?? 2;
 }

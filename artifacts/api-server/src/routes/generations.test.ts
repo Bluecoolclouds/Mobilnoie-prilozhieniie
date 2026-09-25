@@ -20,7 +20,7 @@ import {
   isAllowedMediaUrl,
   materializeProviderResult,
 } from "../lib/generationWorker";
-import { ApinetError, parseApinetMediaResult } from "../lib/apinet";
+import { ApinetError, createApinetMediaGeneration, parseApinetMediaResult } from "../lib/apinet";
 import { parseTogetherVideoResult } from "../lib/together";
 
 const APINET_SEEDANCE_MODEL_ID = "ByteDance/Seedance-2.5";
@@ -94,7 +94,7 @@ before(async () => {
   process.env.APINET_API_KEY = "test-apinet-key";
   const [user] = await db
     .insert(users)
-    .values({ clerkUserId, creditsBalance: 20 })
+    .values({ clerkUserId, creditsBalance: 30 })
     .returning({ id: users.id });
   databaseUserId = user.id;
 
@@ -186,7 +186,7 @@ test("replaying a generation request creates one project, job, and charge", asyn
   assert.equal(storedLedger[0].referenceId, storedJobs[0].id);
   assert.equal(storedJobs[0].projectId, storedProjects[0].id);
   assert.deepEqual(storedJobs[0].settings, expectedSettings);
-  assert.equal(storedUser.creditsBalance, 18);
+  assert.equal(storedUser.creditsBalance, 28);
 });
 
 test("lists catalog models but only permits verified photo models", async () => {
@@ -203,6 +203,16 @@ test("lists catalog models but only permits verified photo models", async () => 
     name: "GPT Image 2",
     role: "Основная модель",
     verificationStatus: "tested",
+    credits: 2,
+    supportsSourceImage: true,
+  });
+  assert.deepEqual(catalog.data.find((model) => model.id === "nano-banana-pro-4k"), {
+    id: "nano-banana-pro-4k",
+    name: "Nano Banana Pro 4K",
+    role: "4096×4096 · генерация и правка по фото",
+    verificationStatus: "tested",
+    credits: 6,
+    supportsSourceImage: true,
   });
   assert.deepEqual(catalog.data.find((model) => model.id === "google/imagen-4.0-ultra"), {
     id: "google/imagen-4.0-ultra",
@@ -238,6 +248,70 @@ test("lists catalog models but only permits verified photo models", async () => 
     .from(users)
     .where(eq(users.id, databaseUserId));
   assert.equal(userAfter.creditsBalance, userBefore.creditsBalance);
+});
+
+test("charges Nano Banana Pro 4K at its own rate and rejects unverified quality options", async () => {
+  const before = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  const request = (quality: string) => fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": `nano_${randomUUID()}` },
+    body: JSON.stringify({
+      kind: "image", prompt: "Нарисуй большой зелёный квадрат",
+      settings: { modelId: "nano-banana-pro-4k", quality },
+    }),
+  });
+  const rejected = await request("high");
+  assert.equal(rejected.status, 400);
+  const accepted = await request("standard");
+  assert.equal(accepted.status, 202);
+  const job = await accepted.json() as GenerationResponse;
+  assert.equal(job.creditsCost, "6");
+  assert.equal(job.settings.modelId, "nano-banana-pro-4k");
+  const after = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  assert.equal(after[0].creditsBalance, before[0].creditsBalance - 6);
+});
+
+test("routes Nano Banana edits as multipart bytes, not ignored image_url on generations", async () => {
+  const received: Array<{ path: string; contentType: string; body: string }> = [];
+  const provider = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    received.push({
+      path: req.url ?? "",
+      contentType: req.headers["content-type"] ?? "",
+      body: Buffer.concat(chunks).toString("latin1"),
+    });
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ data: [{ b64_json: "aGVsbG8=" }] }));
+  });
+  await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
+  const address = provider.address();
+  if (!address || typeof address === "string") throw new Error("Provider mock did not listen");
+  const originalBaseUrl = process.env.APINET_BASE_URL;
+  process.env.APINET_BASE_URL = `http://127.0.0.1:${address.port}`;
+  try {
+    const image = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]);
+    await createApinetMediaGeneration({
+      kind: "image", model: "nano-banana-pro-4k", prompt: "Add a star",
+      referenceImage: { contentType: "image/png", data: image },
+    });
+    await createApinetMediaGeneration({
+      kind: "image", model: "nano-banana-pro-4k", prompt: "Add a star",
+    });
+    assert.equal(received[0].path, "/images/edits");
+    assert.match(received[0].contentType, /^multipart\/form-data; boundary=/);
+    assert.match(received[0].body, /name="image"; filename="source.png"/);
+    assert.match(received[0].body, /name="model"/);
+    assert.equal(received[1].path, "/images/generations");
+    assert.equal(received[1].contentType, "application/json");
+    assert.equal(JSON.parse(received[1].body).image_url, undefined);
+    assert.equal(JSON.parse(received[1].body).quality, undefined);
+  } finally {
+    process.env.APINET_BASE_URL = originalBaseUrl;
+    await new Promise<void>((resolve) => provider.close(() => resolve()));
+  }
 });
 
 test("persists a selected video duration and its routed model", async () => {

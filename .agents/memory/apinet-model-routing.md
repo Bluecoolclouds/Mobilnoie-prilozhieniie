@@ -20,3 +20,9 @@ APINet's working Seedance text-to-video route does not reliably carry reference 
 **Why:** Enabling reference controls based on Together's published Seedance contract alone risks charging users for text-only videos that ignore their uploaded media. Both APINet gateway routes accepted impossible media without failing.
 
 **How to apply:** Keep reference generation and source-image template recreation blocked until a provider route demonstrates a completed output visibly conditioned on valid inputs and rejects (or fails) an invalid reference. Then test all distinct input roles independently before advertising their capacities.
+
+For Nano Banana Pro 4K, APInet's text image-generation route can return success even when given an impossible `image_url`; that field is ignored (usage reports zero input image tokens). Its multipart image-edits route does accept the source bytes: a live 4K result preserved a source's solid background and inserted the requested shape, with nonzero input image tokens. The public APInet pricing catalog publishes a tiered token expression for this model, not a fixed per-image price.
+
+**Why:** Treating a successful text-generation response as proof of reference editing would charge for an image unrelated to the uploaded photo. Fixed internal credits must account for the verified 4K image-output token usage without pretending the supplier price is flat.
+
+**How to apply:** Keep image editing on the multipart edits route, verify media bytes and output type, and separately review APInet's public pricing expression if its token rates or output usage change. Do not pass image references as `image_url` to the text-generation route.

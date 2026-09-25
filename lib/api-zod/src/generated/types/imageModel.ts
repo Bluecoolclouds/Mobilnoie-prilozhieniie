@@ -12,4 +12,11 @@ export interface ImageModel {
   name: string;
   role: string;
   verificationStatus: ImageModelVerificationStatus;
+  /**
+     * Meduha credits for one image; present only for tested models
+     * @minimum 1
+     */
+  credits?: number;
+  /** Whether a source photo can be used */
+  supportsSourceImage?: boolean;
 }

@@ -1153,7 +1153,9 @@ function AuthenticatedMeduhaApp() {
       setAuthGateOpen(true);
       return;
     }
-    let cost = mode === 'Фото' ? 2 : 3;
+    let cost = mode === 'Фото'
+      ? imageModels.find((model) => model.id === selectedImageModelId)?.credits ?? 2
+      : 3;
     if (mode === 'Видео') {
       const model = videoModels.find(m => m.id === selectedVideoModelId);
       const option = model?.creditOptions.find(o => o.durationSeconds === videoDuration && o.resolution === videoResolution);
@@ -1170,6 +1172,14 @@ function AuthenticatedMeduhaApp() {
     }
     if (mode === 'Фото' && selectedImageModel?.verificationStatus !== 'tested') {
       toast('Выбранная модель пока недоступна для запуска');
+      return;
+    }
+    if (mode === 'Фото' && sourceReference && (
+      !selectedImageModel?.supportsSourceImage
+      || !['image/png', 'image/jpeg', 'image/webp'].includes(sourceReference.asset.contentType)
+      || Number(sourceReference.asset.sizeBytes) > 20 * 1024 * 1024
+    )) {
+      toast('Для правки нужен JPG, PNG или WebP не больше 20 МБ');
       return;
     }
     if (mode === 'Видео') {
@@ -1208,7 +1218,9 @@ function AuthenticatedMeduhaApp() {
           ...sharedRequest,
           kind: 'image' as const,
           settings: {
-             quality: selectedCreatorOption.settings.quality ?? 'auto' as const,
+              quality: selectedImageModelId === 'nano-banana-pro-4k'
+                ? 'standard' as const
+                : selectedCreatorOption.settings.quality ?? 'auto' as const,
             modelId: selectedImageModelId,
              ...(selectedImageModelId === 'gpt-image-2' ? {
                size: imageSize,
@@ -1281,13 +1293,16 @@ function AuthenticatedMeduhaApp() {
 
   const pickReference = async () => {
     if (!accountActive) {
-      setAuthIntent({ target: 'creator', mode: chatMode ?? 'Фото', prompt: chatInput || undefined });
+      setAuthIntent(screen === 'creator'
+        ? { target: 'creator', mode, prompt: prompt || undefined }
+        : { target: 'chat' });
       setAuthGateOpen(true);
       return;
     }
     if (referenceUploading) return;
+    const photoOnly = screen === 'creator' && mode === 'Фото';
     const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
+      mediaTypes: photoOnly ? ['images'] : ['images', 'videos'],
       allowsMultipleSelection: false,
       quality: 0.9,
     });
@@ -1303,6 +1318,10 @@ function AuthenticatedMeduhaApp() {
       const fileResponse = await fetch(selectedAsset.uri);
       const fileBody = await fileResponse.blob();
       const size = selectedAsset.fileSize ?? fileBody.size;
+      if (photoOnly && size > 20 * 1024 * 1024) {
+        toast('Фото должно быть не больше 20 МБ');
+        return;
+      }
       if (!size || size > 500 * 1024 * 1024) {
         toast('Файл должен быть не больше 500 МБ');
         return;
@@ -1486,12 +1505,6 @@ function AuthenticatedMeduhaApp() {
       setAuthGateOpen(true);
       return;
     }
-    const cost = proposal.kind === 'image' ? 2 : 3;
-    if (credits < cost) {
-      toast('Недостаточно кредитов для этого запуска');
-      return;
-    }
-
     const selectedImageModel = imageModels.find((model) => (
       model.id === selectedImageModelId && model.verificationStatus === 'tested'
     )) ?? imageModels.find((model) => (
@@ -1503,6 +1516,20 @@ function AuthenticatedMeduhaApp() {
     }
     if (proposal.kind === 'music' && message.sourceAssetId) {
       toast('Suno пока не поддерживает референсы. Создайте трек без прикреплённого файла.');
+      return;
+    }
+    if (proposal.kind === 'image' && message.sourceAssetId) {
+      const source = assetsQuery.data?.data.find((asset) => asset.id === message.sourceAssetId);
+      if (!selectedImageModel?.supportsSourceImage || !source
+        || !['image/png', 'image/jpeg', 'image/webp'].includes(source.contentType)
+        || Number(source.sizeBytes) > 20 * 1024 * 1024) {
+        toast('Для правки нужен JPG, PNG или WebP не больше 20 МБ');
+        return;
+      }
+    }
+    const cost = proposal.kind === 'image' ? selectedImageModel?.credits ?? 2 : 3;
+    if (credits < cost) {
+      toast('Недостаточно кредитов для этого запуска');
       return;
     }
     if (proposal.kind === 'video') {
@@ -1537,7 +1564,9 @@ function AuthenticatedMeduhaApp() {
         ...baseRequest,
         kind: 'image' as const,
         settings: {
-          quality: proposal.settings.quality,
+          quality: selectedImageModel!.id === 'nano-banana-pro-4k'
+            ? 'standard' as const
+            : proposal.settings.quality,
           modelId: selectedImageModel!.id,
         },
       }
@@ -1668,6 +1697,7 @@ function AuthenticatedMeduhaApp() {
           selectedImageModelId={selectedImageModelId}
           imageModelsLoading={imageModelsQuery.isLoading}
           imageModelsError={imageModelsQuery.isError}
+          onPickImageSource={pickReference}
           imageSize={imageSize}
           imageBackground={imageBackground}
           imageOutputFormat={imageOutputFormat}
@@ -2782,6 +2812,7 @@ function CreatorScreen({
   onGenerate,
   onModeChange,
   onRemoveReference,
+  onPickImageSource,
 }: {
   theme: Theme;
   mode: CreationMode;
@@ -2831,6 +2862,7 @@ function CreatorScreen({
   onGenerate: () => void;
   onModeChange: (value: CreationMode) => void;
   onRemoveReference: () => void;
+  onPickImageSource: () => void;
 }) {
   const capabilityForMode = (mediaMode: CreationMode) => mediaMode === 'Фото' ? imageAvailable : mediaMode === 'Видео' ? videoAvailable : musicAvailable;
   const modeAvailable = capabilityForMode(mode);
@@ -2840,7 +2872,7 @@ function CreatorScreen({
   const canGenerate = modeAvailable
     && (mode !== 'Видео' || selectedVideoModel?.available === true)
     && (mode !== 'Фото' || selectedImageModelAvailable);
-  let cost = mode === 'Фото' ? 2 : 3;
+  let cost = mode === 'Фото' ? imageModels.find((model) => model.id === selectedImageModelId)?.credits ?? 2 : 3;
   if (mode === 'Видео') {
     const model = videoModels.find((m: VideoModel) => m.id === selectedVideoModelId);
     const option = model?.creditOptions.find((o: VideoCreditOption) => o.durationSeconds === videoDuration && o.resolution === videoResolution);
@@ -2852,7 +2884,7 @@ function CreatorScreen({
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
       <View style={styles.pagePadding}><Text style={[styles.screenTitle, { color: theme.foreground }]}>{mode === 'Фото' ? 'Настройте результат' : mode === 'Видео' ? 'Добавьте движение' : 'Задайте настроение'}</Text><Text style={[styles.screenSubtitle, { color: theme.mutedForeground }]}>{canGenerate ? 'Выберите параметры перед запуском генерации.' : unavailableMessage}</Text>
         <View style={[styles.modeRow, { backgroundColor: theme.card, borderColor: theme.border }]}>{(['Фото', 'Видео', 'Музыка'] as CreationMode[]).map((item) => <Pressable key={item} disabled={!capabilityForMode(item)} onPress={() => onModeChange(item)} style={[styles.modeButton, { backgroundColor: item === mode ? theme.primary : 'transparent', opacity: capabilityForMode(item) ? 1 : 0.55 }]}><Text style={[styles.modeButtonText, { color: item === mode ? theme.primaryForeground : theme.mutedForeground }]}>{item}</Text></Pressable>)}</View>
-        {mode === 'Фото' || mode === 'Музыка' ? (
+        {mode === 'Музыка' || (mode === 'Фото' && selectedImageModelId !== 'nano-banana-pro-4k') ? (
           <>
             <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : 'Качество'} />
             <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!modeAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
@@ -2914,7 +2946,7 @@ function CreatorScreen({
                     >
                       <View style={styles.flexOne}>
                         <Text style={[styles.modelName, { color: selectedModel ? theme.primaryForeground : theme.foreground }]}>{model.name}</Text>
-                        <Text style={[styles.modelDetail, { color: selectedModel ? theme.primaryForeground : theme.mutedForeground }]}>{model.role} · {model.verificationStatus === 'tested' ? 'Проверена' : model.verificationStatus === 'unavailable' ? 'Недоступна: не прошла проверку API' : 'Ожидает проверки: запуск пока недоступен'}</Text>
+                        <Text style={[styles.modelDetail, { color: selectedModel ? theme.primaryForeground : theme.mutedForeground }]}>{model.role} · {model.verificationStatus === 'tested' ? `${model.credits ?? 2} кр. · Проверена` : model.verificationStatus === 'unavailable' ? 'Недоступна: не прошла проверку API' : 'Ожидает проверки: запуск пока недоступен'}</Text>
                       </View>
                       <Feather name={selectedModel ? 'check-circle' : 'circle'} size={18} color={selectedModel ? theme.primaryForeground : theme.mutedForeground} />
                     </Pressable>
@@ -2937,6 +2969,11 @@ function CreatorScreen({
                 onImageOutputCompressionChange={onImageOutputCompressionChange}
                 onImageModerationChange={onImageModerationChange}
               />
+            )}
+            {selectedImageModelId === 'nano-banana-pro-4k' && (
+              <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>
+                Результат 4096×4096. Для правки прикрепите JPG, PNG или WebP до 20 МБ; размер, прозрачность и уровни качества не настраиваются.
+              </Text>
             )}
           </>
         ) : null}
@@ -2962,6 +2999,12 @@ function CreatorScreen({
         ) : null}
         <SectionTitle theme={theme} title="Название проекта" />
         <TextInput testID="project-title" value={projectTitle} onChangeText={onProjectTitleChange} maxLength={120} style={[styles.projectInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholder="Например, Образ для кампании" placeholderTextColor={theme.mutedForeground} />
+        {mode === 'Фото' && !reference && imageModels.find((model) => model.id === selectedImageModelId)?.supportsSourceImage ? (
+          <Pressable testID="creator-add-image" accessibilityRole="button" onPress={onPickImageSource} style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Feather name="image" size={18} color={theme.tint} />
+            <Text style={[styles.cardDetail, { color: theme.foreground }]}>Прикрепить фото для редактирования · JPG, PNG, WebP до 20 МБ</Text>
+          </Pressable>
+        ) : null}
         {reference && mode !== 'Видео' ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{mode === 'Музыка' ? 'Удалите референс для Suno' : 'Референс прикреплён'}</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />

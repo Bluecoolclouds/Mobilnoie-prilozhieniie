@@ -8,9 +8,10 @@ import {
   type ApinetMediaResult,
 } from "./apinet";
 import { logger } from "./logger";
-import { createReadUrl, deleteObject, storeGeneratedObject } from "./objectStorage";
 import { createSunoMusic, getSunoMusicTask, SUNO_MODEL_ID } from "./suno";
 import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
+import { createReadUrl, deleteObject, readImageForEditing, storeGeneratedObject } from "./objectStorage";
+import { NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
 
 type ClaimedJob = typeof generationJobs.$inferSelect;
 type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm" | "audio/mpeg";
@@ -67,7 +68,8 @@ function contentTypeFor(value: string | null, kind: "image" | "video" | "music")
 function extensionFor(contentType: GeneratedContentType): string {
   if (contentType === "audio/mpeg") return "mp3";
   if (contentType === "image/jpeg") return "jpg";
-  if (contentType === "image/webp" || contentType === "video/webm") return "webm";
+  if (contentType === "image/webp") return "webp";
+  if (contentType === "video/webm") return "webm";
   if (contentType === "video/mp4") return "mp4";
   return "png";
 }
@@ -201,7 +203,16 @@ export async function materializeProviderResult(
     if (data.byteLength < 1 || data.byteLength > maxBytes) {
       throw new ApinetError("Generated media exceeds the permitted size", 502, "AI_PROVIDER_INVALID_RESPONSE");
     }
-    return { data, contentType: contentTypeFor(result.contentType, kind) };
+    const detectedImageType = kind === "image"
+      ? data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff ? "image/jpeg"
+        : data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47 ? "image/png"
+          : Buffer.from(data.subarray(0, 4)).toString() === "RIFF" && Buffer.from(data.subarray(8, 12)).toString() === "WEBP" ? "image/webp"
+            : null
+      : null;
+    if (kind === "image" && !detectedImageType) {
+      throw new ApinetError("APInet returned unrecognized image bytes", 502, "AI_PROVIDER_INVALID_RESPONSE");
+    }
+    return { data, contentType: detectedImageType ?? contentTypeFor(result.contentType, kind) };
   }
   if (result.downloadUrl) return fetchRemoteMedia(result.downloadUrl, kind, provider, signal);
   throw new ApinetError("APInet returned no completed media", 502, "AI_PROVIDER_INVALID_RESPONSE");
@@ -361,6 +372,7 @@ export class GenerationWorker {
     }
 
     let referenceUrl: string | undefined;
+    let referenceImage: { data: Uint8Array; contentType: "image/png" | "image/jpeg" | "image/webp" } | undefined;
     if (job.kind === "video" && (job.sourceAssetId || settings.frameImageAssetIds?.length
       || settings.referenceImageAssetIds?.length || settings.referenceVideoAssetIds?.length
       || settings.referenceAudioAssetIds?.length)) {
@@ -375,10 +387,17 @@ export class GenerationWorker {
         ))
         .limit(1);
       if (!source) throw new ApinetError("Source media is not available", 400, "AI_PROVIDER_INVALID_RESPONSE");
-      if (!source.contentType.startsWith("image/")) {
+      if (!["image/png", "image/jpeg", "image/webp"].includes(source.contentType)) {
         throw new ApinetError("Generation references must be images", 400, "AI_PROVIDER_INVALID_RESPONSE");
       }
-      referenceUrl = await createReadUrl(source.objectPath);
+      if (modelId === NANO_BANANA_PRO_4K_MODEL_ID) {
+        referenceImage = {
+          data: await readImageForEditing(source.objectPath),
+          contentType: source.contentType as "image/png" | "image/jpeg" | "image/webp",
+        };
+      } else {
+        referenceUrl = await createReadUrl(source.objectPath);
+      }
     }
 
     const created = job.providerTaskId
@@ -409,6 +428,7 @@ export class GenerationWorker {
             durationSeconds: job.kind === "video" ? settings.durationSeconds ?? 4 : undefined,
             resolution: job.kind === "video" ? "720p" : undefined,
             referenceUrl,
+             referenceImage,
             idempotencyKey: job.id,
             signal,
           });

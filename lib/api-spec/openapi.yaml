@@ -551,6 +551,8 @@ components:
         name: { type: string }
         role: { type: string }
         verificationStatus: { type: string, enum: [tested, pending, unavailable] }
+        credits: { type: number, minimum: 1, description: Meduha credits for one image; present only for tested models }
+        supportsSourceImage: { type: boolean, description: Whether a source photo can be used }
     ImageModelsResponse:
       type: object
       required: [data, defaultModelId]

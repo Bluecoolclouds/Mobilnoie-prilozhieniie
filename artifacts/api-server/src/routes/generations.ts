@@ -101,6 +101,10 @@ const bodySchema = z.object({
       message: "Выберите проверенную модель, доступную для запуска",
     });
   }
+   if (input.kind === "image" && input.settings.modelId === NANO_BANANA_PRO_4K_MODEL_ID
+     && input.settings.quality && input.settings.quality !== "standard") {
+     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "quality"], message: "Для Nano Banana Pro 4K проверен только стандартный режим без настроек качества" });
+   }
   if (input.kind === "image" && (input.settings.modelId ?? DEFAULT_IMAGE_MODEL_ID) === "gpt-image-2") {
     const size = input.settings.size;
     if (size && size !== "auto") {
@@ -176,7 +180,7 @@ function costFor(kind: "image" | "video" | "music", settings?: {
   durationSeconds?: number;
   resolution?: "480p" | "720p";
 }) {
-  if (kind === "image") return 2;
+   if (kind === "image") return imageCreditCost(settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID);
   if (kind === "video" && settings?.modelId && settings.durationSeconds) {
     return videoCreditCost({
       modelId: settings.modelId,
@@ -317,8 +321,11 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     if (input.projectId) {
-      const [project] = await db.select({ id: projects.id }).from(projects)
-        .where(and(eq(projects.id, input.projectId), eq(projects.ownerId, user.id))).limit(1);
+          const [project] = await tx.insert(projects).values({
+            ownerId: user.id,
+            title: input.project.title,
+            description: input.project.description,
+          }).returning({ id: projects.id });
       if (!project) {
         res.status(404).json({ error: "Проект не найден" });
         return;
@@ -379,7 +386,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
           return;
         }
       }
-      if (input.kind === "image" && assets.some((asset) => !asset.contentType.startsWith("image/"))) {
+       if (input.kind === "image" && assets.some((asset) => !["image/png", "image/jpeg", "image/webp"].includes(asset.contentType) || Number(asset.sizeBytes) > 20 * 1024 * 1024)) {
         res.status(400).json({ error: "Для фото нужен файл изображения" });
         return;
       }
@@ -394,7 +401,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       res.status(400).json({ error: "Модель видео не соответствует выбранному типу генерации" });
       return;
     }
-    const creditsCost = costFor(input.kind, input.kind === "video" ? videoSettings ?? undefined : undefined);
+    const creditsCost = costFor(input.kind, input.kind === "video" ? videoSettings ?? undefined : settings as { modelId?: string });
     let job;
     try {
       job = await db.transaction(async (tx) => {

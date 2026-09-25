@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { aiModels, db } from "@workspace/db";
+import { NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
 
 export const DEFAULT_APINET_BASE_URL = "https://apinet.cloud/v1";
 
@@ -36,6 +37,7 @@ export type ApinetMediaRequest = {
   durationSeconds?: number;
   resolution?: "480p" | "720p";
   referenceUrl?: string;
+  referenceImage?: { data: Uint8Array; contentType: "image/png" | "image/jpeg" | "image/webp" };
   idempotencyKey?: string;
   signal?: AbortSignal;
 };
@@ -119,7 +121,7 @@ async function providerFetch(path: string, init?: RequestInit): Promise<Response
       ...init,
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
-        "Content-Type": "application/json",
+        ...(!(init?.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
         ...(init?.headers ?? {}),
       },
       signal: init?.signal ?? AbortSignal.timeout(20_000),
@@ -360,8 +362,27 @@ async function parseMediaResponse(response: Response): Promise<ApinetMediaResult
 }
 
 export async function createApinetMediaGeneration(input: ApinetMediaRequest): Promise<ApinetMediaResult> {
+  if (input.kind === "image" && input.model === NANO_BANANA_PRO_4K_MODEL_ID && input.referenceImage) {
+    const form = new FormData();
+    form.set("model", input.model);
+    form.set("prompt", input.prompt);
+    form.set("response_format", "b64_json");
+    const extension = input.referenceImage.contentType === "image/jpeg" ? "jpg" : input.referenceImage.contentType.split("/")[1];
+    form.set("image", new Blob([new Uint8Array(input.referenceImage.data)], { type: input.referenceImage.contentType }), `source.${extension}`);
+    const response = await providerFetch("/images/edits", {
+      method: "POST",
+      body: form,
+      headers: input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : undefined,
+      signal: input.signal ?? AbortSignal.timeout(120_000),
+    });
+    return parseMediaResponse(response);
+  }
   const body = input.kind === "image"
-    ? {
+    ? input.model === NANO_BANANA_PRO_4K_MODEL_ID ? {
+        model: input.model,
+        prompt: input.prompt,
+        response_format: "b64_json",
+      } : {
       model: input.model,
       prompt: input.prompt,
       quality: input.quality ?? "standard",

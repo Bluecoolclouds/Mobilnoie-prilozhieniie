@@ -31,7 +31,6 @@ export const GetCurrentUserResponse = zod.object({
 export const updateCurrentUserBodyDisplayNameMax = 80;
 
 
-
 export const UpdateCurrentUserBody = zod.object({
   "displayName": zod.string().min(1).max(updateCurrentUserBodyDisplayNameMax).optional(),
   "preferences": zod.record(zod.string(), zod.unknown()).optional()
@@ -61,7 +60,6 @@ export const createProjectBodyTitleMax = 120;
 export const createProjectBodyDescriptionMax = 1000;
 
 
-
 export const CreateProjectBody = zod.object({
   "title": zod.string().min(1).max(createProjectBodyTitleMax),
   "description": zod.string().max(createProjectBodyDescriptionMax).optional()
@@ -73,9 +71,6 @@ export const CreateProjectResponse = zod.object({
   "description": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
-
-
-
 
 
 export const CreateAssetUploadBody = zod.object({
@@ -175,7 +170,6 @@ export const listGenerationsResponseDataItemSettingsDurationSecondsMin = 4;
 export const listGenerationsResponseDataItemSettingsDurationSecondsMax = 30;
 
 
-
 export const ListGenerationsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
@@ -218,7 +212,6 @@ export const ListGenerationsResponse = zod.object({
 
 
 export const createGenerationHeaderIdempotencyKeyMax = 128;
-
 
 
 export const CreateGenerationHeader = zod.object({
@@ -264,7 +257,6 @@ export const createGenerationBodyThreeProjectDescriptionMax = 1000;
 
 export const createGenerationBodyThreePromptMin = 3;
 export const createGenerationBodyThreePromptMax = 2000;
-
 
 
 export const CreateGenerationBody = zod.union([zod.object({
@@ -325,7 +317,6 @@ export const createGenerationResponseSettingsDurationSecondsMin = 4;
 export const createGenerationResponseSettingsDurationSecondsMax = 30;
 
 
-
 export const CreateGenerationResponse = zod.object({
   "id": zod.string(),
   "ownerId": zod.string(),
@@ -370,7 +361,9 @@ export const ListImageModelsResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "role": zod.string(),
-  "verificationStatus": zod.enum(['tested', 'pending', 'unavailable'])
+  "verificationStatus": zod.enum(['tested', 'pending', 'unavailable']),
+  "credits": zod.number().min(1).optional().describe('Meduha credits for one image; present only for tested models'),
+  "supportsSourceImage": zod.boolean().optional().describe('Whether a source photo can be used')
 })),
   "defaultModelId": zod.string()
 })
@@ -378,8 +371,6 @@ export const ListImageModelsResponse = zod.object({
 
 export const listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMin = 4;
 export const listVideoModelsResponseDataItemCreditOptionsItemDurationSecondsMax = 30;
-
-
 
 
 export const ListVideoModelsResponse = zod.object({
@@ -409,7 +400,6 @@ export const getPersonalFeedResponseDataItemSettingsOutputCompressionMax = 100;
 
 export const getPersonalFeedResponseDataItemSettingsDurationSecondsMin = 4;
 export const getPersonalFeedResponseDataItemSettingsDurationSecondsMax = 30;
-
 
 
 export const GetPersonalFeedResponse = zod.object({
@@ -514,7 +504,6 @@ export const sendAiChatBodyHistoryItemMessageMax = 1200;
 export const sendAiChatBodyHistoryMax = 12;
 
 
-
 export const SendAiChatBody = zod.object({
   "message": zod.string().min(1).max(sendAiChatBodyMessageMax),
   "mode": zod.enum(['Фото', 'Видео', 'Музыка']).optional(),
@@ -533,7 +522,6 @@ export const sendAiChatResponseGenerationTwoPromptMax = 2000;
 
 export const sendAiChatResponseGenerationThreePromptMin = 3;
 export const sendAiChatResponseGenerationThreePromptMax = 2000;
-
 
 
 export const SendAiChatResponse = zod.object({
@@ -564,7 +552,6 @@ export const SendAiChatResponse = zod.object({
 
 export const bootstrapAdminBodyCodeMin = 16;
 export const bootstrapAdminBodyCodeMax = 128;
-
 
 
 export const BootstrapAdminBody = zod.object({
@@ -617,7 +604,6 @@ export const listAdminUsersQueryPageSizeMax = 100;
 export const listAdminUsersQuerySearchMax = 80;
 
 
-
 export const ListAdminUsersQueryParams = zod.object({
   "page": zod.coerce.number().min(1).default(listAdminUsersQueryPageDefault),
   "pageSize": zod.coerce.number().min(1).max(listAdminUsersQueryPageSizeMax).default(listAdminUsersQueryPageSizeDefault),
@@ -649,7 +635,6 @@ export const listAdminGenerationsQueryPageSizeMax = 100;
 export const listAdminGenerationsQueryStatusMax = 30;
 
 export const listAdminGenerationsQuerySearchMax = 200;
-
 
 
 export const ListAdminGenerationsQueryParams = zod.object({
@@ -691,7 +676,6 @@ export const listAdminAssetsQueryPageSizeMax = 100;
 export const listAdminAssetsQueryStatusMax = 30;
 
 
-
 export const ListAdminAssetsQueryParams = zod.object({
   "page": zod.coerce.number().min(1).default(listAdminAssetsQueryPageDefault),
   "pageSize": zod.coerce.number().min(1).max(listAdminAssetsQueryPageSizeMax).default(listAdminAssetsQueryPageSizeDefault),
@@ -722,7 +706,6 @@ export const ListAdminAssetsResponse = zod.object({
 })
 
 
-
 export const listAdminVideoTemplatesResponseDataItemVideoOriginalNameMax = 255;
 
 
@@ -730,7 +713,6 @@ export const listAdminVideoTemplatesResponseDataItemPosterOriginalNameMax = 255;
 
 
 export const listAdminVideoTemplatesResponseDataItemSourceImagesItemOriginalNameMax = 255;
-
 
 
 export const ListAdminVideoTemplatesResponse = zod.object({
@@ -787,7 +769,6 @@ export const createAdminVideoTemplateBodySourceImagesItemOriginalNameMax = 255;
 export const createAdminVideoTemplateBodySourceImagesMax = 8;
 
 
-
 export const CreateAdminVideoTemplateBody = zod.object({
   "title": zod.string().min(1).max(createAdminVideoTemplateBodyTitleMax),
   "description": zod.string().max(createAdminVideoTemplateBodyDescriptionMax).optional(),
@@ -824,7 +805,6 @@ export const createAdminVideoTemplateResponsePosterOriginalNameMax = 255;
 
 
 export const createAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
-
 
 
 export const CreateAdminVideoTemplateResponse = zod.object({
@@ -864,7 +844,6 @@ export const CreateAdminVideoTemplateResponse = zod.object({
 export const createAdminVideoTemplateUploadBodyOriginalNameMax = 255;
 
 
-
 export const CreateAdminVideoTemplateUploadBody = zod.object({
   "originalName": zod.string().min(1).max(createAdminVideoTemplateUploadBodyOriginalNameMax),
   "contentType": zod.enum(['video/mp4', 'image/jpeg', 'image/png', 'image/webp'])
@@ -888,7 +867,6 @@ export const updateAdminVideoTemplateBodyDescriptionMax = 500;
 export const updateAdminVideoTemplateBodyPromptMax = 4000;
 
 
-
 export const UpdateAdminVideoTemplateBody = zod.object({
   "title": zod.string().min(1).max(updateAdminVideoTemplateBodyTitleMax).optional(),
   "description": zod.string().max(updateAdminVideoTemplateBodyDescriptionMax).nullish(),
@@ -904,7 +882,6 @@ export const updateAdminVideoTemplateResponsePosterOriginalNameMax = 255;
 
 
 export const updateAdminVideoTemplateResponseSourceImagesItemOriginalNameMax = 255;
-
 
 
 export const UpdateAdminVideoTemplateResponse = zod.object({
@@ -949,7 +926,6 @@ export const listAdminProjectsQueryPageSizeMax = 100;
 export const listAdminProjectsQuerySearchMax = 120;
 
 
-
 export const ListAdminProjectsQueryParams = zod.object({
   "page": zod.coerce.number().min(1).default(listAdminProjectsQueryPageDefault),
   "pageSize": zod.coerce.number().min(1).max(listAdminProjectsQueryPageSizeMax).default(listAdminProjectsQueryPageSizeDefault),
@@ -983,7 +959,6 @@ export const listAdminCreditsQueryPageSizeMax = 100;
 export const listAdminCreditsQueryReasonMax = 100;
 
 
-
 export const ListAdminCreditsQueryParams = zod.object({
   "page": zod.coerce.number().min(1).default(listAdminCreditsQueryPageDefault),
   "pageSize": zod.coerce.number().min(1).max(listAdminCreditsQueryPageSizeMax).default(listAdminCreditsQueryPageSizeDefault),
@@ -1011,7 +986,6 @@ export const ListAdminCreditsResponse = zod.object({
 
 export const listAdminActivityQueryLimitDefault = 12;
 export const listAdminActivityQueryLimitMax = 50;
-
 
 
 export const ListAdminActivityQueryParams = zod.object({
@@ -1087,7 +1061,6 @@ export const updateAdminAiModelBodyInputPricePerMillionMin = 0;
 export const updateAdminAiModelBodyOutputPricePerMillionMin = 0;
 
 
-
 export const UpdateAdminAiModelBody = zod.object({
   "enabled": zod.boolean().optional(),
   "isDefault": zod.boolean().optional(),
@@ -1122,7 +1095,6 @@ export const getAdminAiCostsQueryModelIdMax = 160;
 export const getAdminAiCostsQueryScenarioMax = 80;
 
 export const getAdminAiCostsQueryStatusMax = 40;
-
 
 
 export const GetAdminAiCostsQueryParams = zod.object({
@@ -1192,7 +1164,6 @@ export const getAdminAiTokensQueryScenarioMax = 80;
 export const getAdminAiTokensQueryStatusMax = 40;
 
 
-
 export const GetAdminAiTokensQueryParams = zod.object({
   "from": zod.coerce.string().max(getAdminAiTokensQueryFromMax).optional(),
   "to": zod.coerce.string().max(getAdminAiTokensQueryToMax).optional(),
@@ -1245,5 +1216,4 @@ export const GetAdminAiTokensResponse = zod.object({
   "providerCostUsd": zod.number()
 }))
 })
-
 

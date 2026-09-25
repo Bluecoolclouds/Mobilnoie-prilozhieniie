@@ -157,6 +157,16 @@ export async function createReadUrl(objectPath: string) {
   return signObject(objectPath.slice("/objects/".length), "GET", 10 * 60);
 }
 
+export async function readImageForEditing(objectPath: string, maxBytes = 20 * 1024 * 1024): Promise<Uint8Array> {
+  const file = getPrivateFile(objectPath);
+  const [metadata] = await file.getMetadata();
+  if (Number(metadata.size) < 1 || Number(metadata.size) > maxBytes) {
+    throw new Error("Source image exceeds the permitted size");
+  }
+  const [data] = await file.download();
+  if (data.length < 1 || data.length > maxBytes) throw new Error("Source image exceeds the permitted size");
+  return data;
+}
 function getPrivateFile(objectPath: string) {
   if (!objectPath.startsWith("/objects/")) throw new Error("Invalid object path");
   const [bucketName, ...prefix] = privateDir().replace(/^\//, "").split("/");
