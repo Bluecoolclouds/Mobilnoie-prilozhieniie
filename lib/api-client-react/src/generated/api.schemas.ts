@@ -345,6 +345,22 @@ export const ImageModelVerificationStatus = {
   unavailable: 'unavailable',
 } as const;
 
+export type ImageModelQualityOptionsItemQuality = typeof ImageModelQualityOptionsItemQuality[keyof typeof ImageModelQualityOptionsItemQuality];
+
+
+export const ImageModelQualityOptionsItemQuality = {
+  standard: 'standard',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export type ImageModelQualityOptionsItem = {
+  quality: ImageModelQualityOptionsItemQuality;
+  label: string;
+  /** @minimum 1 */
+  credits: number;
+};
+
 export interface ImageModel {
   id: string;
   name: string;
@@ -357,6 +373,7 @@ export interface ImageModel {
   credits?: number;
   /** Whether a source photo can be used */
   supportsSourceImage?: boolean;
+  qualityOptions?: ImageModelQualityOptionsItem[];
 }
 
 export interface ImageModelsResponse {

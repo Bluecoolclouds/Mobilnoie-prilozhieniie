@@ -23,6 +23,7 @@ import {
 } from "../lib/generationWorker";
 import { ApinetError, createApinetMediaGeneration, parseApinetMediaResult } from "../lib/apinet";
 import { parseTogetherVideoResult } from "../lib/together";
+import { imageCreditCost, imageProviderModelId } from "../lib/imageModels";
 
 const APINET_SEEDANCE_MODEL_ID = "ByteDance/Seedance-2.5";
 const clerkUserId = `test_${randomUUID()}`;
@@ -198,8 +199,9 @@ test("lists catalog models but only permits verified photo models", async () => 
   };
   assert.equal(catalogResponse.status, 200);
   assert.equal(catalog.defaultModelId, "gpt-image-2");
-  assert.equal(catalog.data.length, 12);
-  assert.deepEqual(catalog.data[0], {
+  assert.equal(catalog.data.length, 13);
+  assert.equal(catalog.data[0].id, "nano-banana-2");
+  assert.deepEqual(catalog.data.find((model) => model.id === "gpt-image-2"), {
     id: "gpt-image-2",
     name: "GPT Image 2",
     role: "Основная модель",
@@ -214,6 +216,18 @@ test("lists catalog models but only permits verified photo models", async () => 
     verificationStatus: "tested",
     credits: 6,
     supportsSourceImage: true,
+  });
+  assert.deepEqual(catalog.data.find((model) => model.id === "nano-banana-2"), {
+    id: "nano-banana-2",
+    name: "Nano Banana 2",
+    role: "Выберите качество: 1K, 2K или 4K",
+    verificationStatus: "tested",
+    credits: 3,
+    qualityOptions: [
+      { quality: "standard", label: "1K", credits: 3 },
+      { quality: "medium", label: "2K", credits: 4 },
+      { quality: "high", label: "4K", credits: 6 },
+    ],
   });
   assert.deepEqual(catalog.data.find((model) => model.id === "google/imagen-4.0-ultra"), {
     id: "google/imagen-4.0-ultra",
@@ -272,6 +286,60 @@ test("charges Nano Banana Pro 4K at its own rate and rejects unverified quality 
   const after = await db.select({ creditsBalance: users.creditsBalance })
     .from(users).where(eq(users.id, databaseUserId));
   assert.equal(after[0].creditsBalance, before[0].creditsBalance - 6);
+});
+
+test("routes Nano Banana 2 quality through verified IDs and charges each tier once", async () => {
+  const [original] = await db.select({ creditsBalance: users.creditsBalance })
+    .from(users).where(eq(users.id, databaseUserId));
+  await db.update(users).set({ creditsBalance: 30 }).where(eq(users.id, databaseUserId));
+  try {
+    for (const [quality, expectedModel, expectedCredits] of [
+      ["standard", "nano-banana-2", 3],
+      ["medium", "nano-banana-2-2k", 4],
+      ["high", "nano-banana-2-4k", 6],
+    ] as const) {
+      assert.equal(imageProviderModelId("nano-banana-2", quality), expectedModel);
+      assert.equal(imageCreditCost("nano-banana-2", quality), expectedCredits);
+      const key = `nano2_${randomUUID()}`;
+      const request = () => fetch(`${baseUrl}/api/generations`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": key },
+        body: JSON.stringify({ kind: "image", prompt: "Красный круг на белом фоне", settings: { modelId: "nano-banana-2", quality } }),
+      });
+      const accepted = await request();
+      assert.equal(accepted.status, 202);
+      const job = await accepted.json() as GenerationResponse;
+      assert.equal(job.creditsCost, String(expectedCredits));
+      assert.equal(job.settings.modelId, "nano-banana-2");
+      assert.equal(job.settings.quality, quality);
+      assert.equal((await request()).status, 200);
+    }
+    for (const settings of [
+      { modelId: "nano-banana-2", quality: "low" },
+      { modelId: "nano-banana-2-4k", quality: "standard" },
+    ]) {
+      const denied = await fetch(`${baseUrl}/api/generations`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": `nano2_${randomUUID()}` },
+        body: JSON.stringify({ kind: "image", prompt: "Красный круг на белом фоне", settings }),
+      });
+      assert.equal(denied.status, 400);
+    }
+    const withReference = await fetch(`${baseUrl}/api/generations`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": `nano2_${randomUUID()}` },
+      body: JSON.stringify({
+        kind: "image", prompt: "Изменить фото", sourceAssetId: randomUUID(),
+        settings: { modelId: "nano-banana-2", quality: "medium" },
+      }),
+    });
+    assert.equal(withReference.status, 400);
+    const [after] = await db.select({ creditsBalance: users.creditsBalance })
+      .from(users).where(eq(users.id, databaseUserId));
+    assert.equal(after.creditsBalance, 17);
+  } finally {
+    await db.update(users).set({ creditsBalance: original.creditsBalance }).where(eq(users.id, databaseUserId));
+  }
 });
 
 test("routes Nano Banana edits as multipart bytes, not ignored image_url on generations", async () => {

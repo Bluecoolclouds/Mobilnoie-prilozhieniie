@@ -952,7 +952,7 @@ function AuthenticatedMeduhaApp() {
   const [referenceUploading, setReferenceUploading] = useState(false);
   const [chatLaunchPendingId, setChatLaunchPendingId] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
-  const [selectedImageModelId, setSelectedImageModelId] = useState('gpt-image-2');
+  const [selectedImageModelId, setSelectedImageModelId] = useState('nano-banana-2');
   const [imageSize, setImageSize] = useState('1024x1024');
   const [imageBackground, setImageBackground] = useState<'auto' | 'opaque' | 'transparent'>('auto');
   const [imageOutputFormat, setImageOutputFormat] = useState<'png' | 'jpeg' | 'webp'>('png');
@@ -1153,8 +1153,9 @@ function AuthenticatedMeduhaApp() {
       setAuthGateOpen(true);
       return;
     }
+    const activeImageModel = imageModels.find((model) => model.id === selectedImageModelId);
     let cost = mode === 'Фото'
-      ? imageModels.find((model) => model.id === selectedImageModelId)?.credits ?? 2
+      ? activeImageModel?.qualityOptions?.[selectedOptionIndex]?.credits ?? activeImageModel?.credits ?? 2
       : 3;
     if (mode === 'Видео') {
       const model = videoModels.find(m => m.id === selectedVideoModelId);
@@ -1179,7 +1180,9 @@ function AuthenticatedMeduhaApp() {
       || !['image/png', 'image/jpeg', 'image/webp'].includes(sourceReference.asset.contentType)
       || Number(sourceReference.asset.sizeBytes) > 20 * 1024 * 1024
     )) {
-      toast('Для правки нужен JPG, PNG или WebP не больше 20 МБ');
+      toast(selectedImageModelId === 'nano-banana-2'
+        ? 'Правка фото для Nano Banana 2 пока не проверена. Удалите референс или выберите другую модель.'
+        : 'Для правки нужен JPG, PNG или WebP не больше 20 МБ');
       return;
     }
     if (mode === 'Видео') {
@@ -1220,6 +1223,8 @@ function AuthenticatedMeduhaApp() {
           settings: {
               quality: selectedImageModelId === 'nano-banana-pro-4k'
                 ? 'standard' as const
+                : selectedImageModelId === 'nano-banana-2'
+                  ? activeImageModel?.qualityOptions?.[selectedOptionIndex]?.quality ?? 'standard' as const
                 : selectedCreatorOption.settings.quality ?? 'auto' as const,
             modelId: selectedImageModelId,
              ...(selectedImageModelId === 'gpt-image-2' ? {
@@ -1523,11 +1528,15 @@ function AuthenticatedMeduhaApp() {
       if (!selectedImageModel?.supportsSourceImage || !source
         || !['image/png', 'image/jpeg', 'image/webp'].includes(source.contentType)
         || Number(source.sizeBytes) > 20 * 1024 * 1024) {
-        toast('Для правки нужен JPG, PNG или WebP не больше 20 МБ');
+        toast(selectedImageModel?.id === 'nano-banana-2'
+          ? 'Для правки фото выберите модель с поддержкой референсов.'
+          : 'Для правки нужен JPG, PNG или WebP не больше 20 МБ');
         return;
       }
     }
-    const cost = proposal.kind === 'image' ? selectedImageModel?.credits ?? 2 : 3;
+    const cost = proposal.kind === 'image'
+      ? selectedImageModel?.qualityOptions?.[selectedOptionIndex]?.credits ?? selectedImageModel?.credits ?? 2
+      : 3;
     if (credits < cost) {
       toast('Недостаточно кредитов для этого запуска');
       return;
@@ -1566,6 +1575,8 @@ function AuthenticatedMeduhaApp() {
         settings: {
           quality: selectedImageModel!.id === 'nano-banana-pro-4k'
             ? 'standard' as const
+            : selectedImageModel!.id === 'nano-banana-2'
+              ? selectedImageModel!.qualityOptions?.[selectedOptionIndex]?.quality ?? 'standard' as const
             : proposal.settings.quality,
           modelId: selectedImageModel!.id,
         },
@@ -1715,7 +1726,7 @@ function AuthenticatedMeduhaApp() {
           videoFrames={videoFrames}
           videoReferences={videoReferences}
           onOptionChange={setSelectedOptionIndex}
-          onImageModelChange={setSelectedImageModelId}
+          onImageModelChange={(modelId) => { setSelectedImageModelId(modelId); setSelectedOptionIndex(0); }}
           onVideoModelChange={setSelectedVideoModelId}
           onVideoDurationChange={setVideoDuration}
           onVideoResolutionChange={setVideoResolution}
@@ -2907,13 +2918,19 @@ function CreatorScreen({
   const canGenerate = modeAvailable
     && (mode !== 'Видео' || selectedVideoModel?.available === true)
     && (mode !== 'Фото' || selectedImageModelAvailable);
-  let cost = mode === 'Фото' ? imageModels.find((model) => model.id === selectedImageModelId)?.credits ?? 2 : 3;
+  const selectedImageModel = imageModels.find((model) => model.id === selectedImageModelId);
+  let cost = mode === 'Фото'
+    ? selectedImageModel?.qualityOptions?.[selectedOptionIndex]?.credits ?? selectedImageModel?.credits ?? 2
+    : 3;
   if (mode === 'Видео') {
     const model = videoModels.find((m: VideoModel) => m.id === selectedVideoModelId);
     const option = model?.creditOptions.find((o: VideoCreditOption) => o.durationSeconds === videoDuration && o.resolution === videoResolution);
     cost = option ? option.credits : 3;
   }
   const creatorOptions = creatorOptionsByMode[mode];
+  const displayedOptions: CreatorOption[] = mode === 'Фото' && selectedImageModelId === 'nano-banana-2'
+    ? (selectedImageModel?.qualityOptions ?? []).map(({ label, quality }) => ({ label, settings: { quality } }))
+    : creatorOptions;
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header theme={theme} title={`Создать ${mode.toLowerCase()}`} onBack={onBack} onBell={() => undefined} />
@@ -2922,7 +2939,7 @@ function CreatorScreen({
         {mode === 'Музыка' || (mode === 'Фото' && selectedImageModelId !== 'nano-banana-pro-4k') ? (
           <>
             <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Жанр' : 'Качество'} />
-            <View style={styles.optionRow}>{creatorOptions.map((option, index) => <Pressable key={option.label} disabled={!modeAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
+            <View style={styles.optionRow}>{displayedOptions.map((option, index) => <Pressable key={option.label} testID={`image-quality-${option.label}`} disabled={!modeAvailable} onPress={() => onOptionChange(index)} style={[styles.option, { backgroundColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.card, borderColor: index === selectedOptionIndex ? theme.secondaryForeground : theme.border, opacity: modeAvailable ? 1 : 0.55 }]}><Text style={[styles.optionText, { color: index === selectedOptionIndex ? theme.primaryForeground : theme.mutedForeground }]}>{option.label}</Text></Pressable>)}</View>
             {mode === 'Музыка' ? (
               <Pressable
                 testID="music-instrumental-toggle"
@@ -2981,7 +2998,7 @@ function CreatorScreen({
                     >
                       <View style={styles.flexOne}>
                         <Text style={[styles.modelName, { color: selectedModel ? theme.primaryForeground : theme.foreground }]}>{model.name}</Text>
-                        <Text style={[styles.modelDetail, { color: selectedModel ? theme.primaryForeground : theme.mutedForeground }]}>{model.role} · {model.verificationStatus === 'tested' ? `${model.credits ?? 2} кр. · Проверена` : model.verificationStatus === 'unavailable' ? 'Недоступна: не прошла проверку API' : 'Ожидает проверки: запуск пока недоступен'}</Text>
+                        <Text style={[styles.modelDetail, { color: selectedModel ? theme.primaryForeground : theme.mutedForeground }]}>{model.role} · {model.verificationStatus === 'tested' ? `${model.qualityOptions ? 'от ' : ''}${model.credits ?? 2} кр. · Проверена` : model.verificationStatus === 'unavailable' ? 'Недоступна: не прошла проверку API' : 'Ожидает проверки: запуск пока недоступен'}</Text>
                       </View>
                       <Feather name={selectedModel ? 'check-circle' : 'circle'} size={18} color={selectedModel ? theme.primaryForeground : theme.mutedForeground} />
                     </Pressable>
@@ -3008,6 +3025,11 @@ function CreatorScreen({
             {selectedImageModelId === 'nano-banana-pro-4k' && (
               <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>
                 Результат 4096×4096. Для правки прикрепите JPG, PNG или WebP до 20 МБ; размер, прозрачность и уровни качества не настраиваются.
+              </Text>
+            )}
+            {selectedImageModelId === 'nano-banana-2' && (
+              <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>
+                1K · 3 кр. / 2K · 4 кр. / 4K · 6 кр. Правка исходного фото для этой модели пока недоступна.
               </Text>
             )}
           </>

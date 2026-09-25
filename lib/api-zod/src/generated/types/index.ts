@@ -103,6 +103,8 @@ export * from './imageGenerationSettingsModeration';
 export * from './imageGenerationSettingsOutputFormat';
 export * from './imageGenerationSettingsQuality';
 export * from './imageModel';
+export * from './imageModelQualityOptionsItem';
+export * from './imageModelQualityOptionsItemQuality';
 export * from './imageModelsResponse';
 export * from './imageModelVerificationStatus';
 export * from './listAdminActivityParams';

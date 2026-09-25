@@ -11,7 +11,7 @@ import { logger } from "./logger";
 import { createSunoMusic, getSunoMusicTask, SUNO_MODEL_ID } from "./suno";
 import { DEFAULT_VIDEO_TEXT_MODEL_ID } from "./videoModels";
 import { createReadUrl, deleteObject, readImageForEditing, storeGeneratedObject } from "./objectStorage";
-import { NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
+import { imageProviderModelId, NANO_BANANA_2_MODEL_ID, NANO_BANANA_PRO_4K_MODEL_ID } from "./imageModels";
 
 type ClaimedJob = typeof generationJobs.$inferSelect;
 type GeneratedContentType = "image/png" | "image/jpeg" | "image/webp" | "video/mp4" | "video/webm" | "audio/mpeg";
@@ -379,6 +379,9 @@ export class GenerationWorker {
       throw new ApinetError("Video references are not supported on the verified APInet route", 400, "AI_PROVIDER_INVALID_RESPONSE");
     }
     if (job.kind === "image" && job.sourceAssetId) {
+      if (modelId === NANO_BANANA_2_MODEL_ID) {
+        throw new ApinetError("Nano Banana 2 source edits are not verified", 400, "AI_PROVIDER_INVALID_RESPONSE");
+      }
       const [source] = await db.select().from(mediaAssets)
         .where(and(
           eq(mediaAssets.id, job.sourceAssetId),
@@ -417,9 +420,11 @@ export class GenerationWorker {
         })
         : await createApinetMediaGeneration({
             kind: job.kind,
-            model: modelId,
+            model: job.kind === "image" ? imageProviderModelId(modelId, settings.quality) : modelId,
             prompt: job.prompt,
-            quality: settings.quality,
+            quality: job.kind === "image" && modelId === NANO_BANANA_2_MODEL_ID
+              ? "standard"
+              : settings.quality,
              size: settings.size,
              background: settings.background,
              outputFormat: settings.outputFormat,

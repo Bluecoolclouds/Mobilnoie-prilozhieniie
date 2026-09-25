@@ -26,3 +26,9 @@ For Nano Banana Pro 4K, APInet's text image-generation route can return success 
 **Why:** Treating a successful text-generation response as proof of reference editing would charge for an image unrelated to the uploaded photo. Fixed internal credits must account for the verified 4K image-output token usage without pretending the supplier price is flat.
 
 **How to apply:** Keep image editing on the multipart edits route, verify media bytes and output type, and separately review APInet's public pricing expression if its token rates or output usage change. Do not pass image references as `image_url` to the text-generation route.
+
+APInet has returned completed image bytes on the text-generation endpoint for `nano-banana-2`, `nano-banana-2-2k`, and `nano-banana-2-4k` when the request's separate `quality` parameter was `standard`. Presence in its model list alone was not the basis for enabling these routes. This check did not establish that any Nano Banana 2 variant supports source-photo editing.
+
+**Why:** The resolution suffix is the verified route selector; passing an app quality label such as `medium` or `high` as the provider's `quality` parameter was not tested. APInet has previously ignored image references on other image-generation routes.
+
+**How to apply:** Keep the quality-to-model mapping explicit and pass the provider's verified standard quality when generating. Treat source-photo edits as unsupported until a multipart edit proves the source affects the output.

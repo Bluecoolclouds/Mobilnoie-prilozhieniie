@@ -5,6 +5,7 @@
  * Meduha mobile production API.
  * OpenAPI spec version: 1.0.0
  */
+import type { ImageModelQualityOptionsItem } from './imageModelQualityOptionsItem';
 import type { ImageModelVerificationStatus } from './imageModelVerificationStatus';
 
 export interface ImageModel {
@@ -19,4 +20,5 @@ export interface ImageModel {
   credits?: number;
   /** Whether a source photo can be used */
   supportsSourceImage?: boolean;
+  qualityOptions?: ImageModelQualityOptionsItem[];
 }

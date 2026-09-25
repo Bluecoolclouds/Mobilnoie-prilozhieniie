@@ -382,6 +382,7 @@ export const CreateGenerationResponse = zod.object({
 
 
 
+
 export const ListImageModelsResponse = zod.object({
   "data": zod.array(zod.object({
   "id": zod.string(),
@@ -389,7 +390,12 @@ export const ListImageModelsResponse = zod.object({
   "role": zod.string(),
   "verificationStatus": zod.enum(['tested', 'pending', 'unavailable']),
   "credits": zod.number().min(1).optional().describe('Meduha credits for one image; present only for tested models'),
-  "supportsSourceImage": zod.boolean().optional().describe('Whether a source photo can be used')
+  "supportsSourceImage": zod.boolean().optional().describe('Whether a source photo can be used'),
+  "qualityOptions": zod.array(zod.object({
+  "quality": zod.enum(['standard', 'medium', 'high']),
+  "label": zod.string(),
+  "credits": zod.number().min(1)
+})).optional()
 })),
   "defaultModelId": zod.string()
 })

@@ -8,6 +8,7 @@ import { serializeGenerationJob } from "../lib/generationResponse";
 import {
   DEFAULT_IMAGE_MODEL_ID,
   IMAGE_MODEL_CATALOG,
+  NANO_BANANA_2_MODEL_ID,
   NANO_BANANA_PRO_4K_MODEL_ID,
   imageCreditCost,
   isSupportedImageModel,
@@ -109,6 +110,14 @@ const bodySchema = z.object({
      && input.settings.quality && input.settings.quality !== "standard") {
      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "quality"], message: "Для Nano Banana Pro 4K проверен только стандартный режим без настроек качества" });
    }
+   if (input.kind === "image" && input.settings.modelId === NANO_BANANA_2_MODEL_ID) {
+     if (input.settings.quality && !["standard", "medium", "high"].includes(input.settings.quality)) {
+       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["settings", "quality"], message: "Для Nano Banana 2 выберите качество 1K, 2K или 4K" });
+     }
+     if (input.sourceAssetId) {
+       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sourceAssetId"], message: "Правка исходного фото для Nano Banana 2 пока не проверена" });
+     }
+   }
   if (input.kind === "image" && (input.settings.modelId ?? DEFAULT_IMAGE_MODEL_ID) === "gpt-image-2") {
     const size = input.settings.size;
     if (size && size !== "auto") {
@@ -181,10 +190,11 @@ class IdempotencyRaceError extends Error {}
 
 function costFor(kind: "image" | "video" | "music", settings?: {
   modelId?: string;
+  quality?: string;
   durationSeconds?: number;
   resolution?: "480p" | "720p";
 }) {
-   if (kind === "image") return imageCreditCost(settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID);
+   if (kind === "image") return imageCreditCost(settings?.modelId ?? DEFAULT_IMAGE_MODEL_ID, settings?.quality);
   if (kind === "video" && settings?.modelId && settings.durationSeconds) {
     return videoCreditCost({
       modelId: settings.modelId,
@@ -404,7 +414,7 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       res.status(400).json({ error: "Модель видео не соответствует выбранному типу генерации" });
       return;
     }
-    const creditsCost = costFor(input.kind, input.kind === "video" ? videoSettings ?? undefined : settings as { modelId?: string });
+    const creditsCost = costFor(input.kind, input.kind === "video" ? videoSettings ?? undefined : settings);
     let job;
     try {
       job = await db.transaction(async (tx) => {
