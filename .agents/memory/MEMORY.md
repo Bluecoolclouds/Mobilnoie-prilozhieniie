@@ -11,6 +11,6 @@
 - [APInet model routing](apinet-model-routing.md) — Chat and image model choices are scenario-specific; do not silently route one through the other.
 - [APInet structured chat compatibility](apinet-structured-chat-compatibility.md) — GPT-5.4 returns reliable structured chat JSON via prompting and server validation, not API JSON mode.
 - [Migration journal integrity](migration-journal-integrity.md) — Drizzle runs journaled migrations only; every schema SQL change needs one ordered journal entry.
-- [Secure initial admin access](secure-initial-admin-access.md) — An owner code, not first login alone, authorizes the one-time administrator claim.
+- [First registered admin policy](secure-initial-admin-access.md) — The user chose the earliest Clerk registration as administrator, even when its email differs from the one supplied.
 - [Admin analytics verification](admin-analytics-verification.md) — Filter and ranking checks need isolated multi-dimensional usage events, then cleanup.
 - [Scoped Expo dependency reconciliation](scoped-expo-dependency-reconciliation.md) — removing an accidental root package can break a mobile-only dependency link and lockfile.

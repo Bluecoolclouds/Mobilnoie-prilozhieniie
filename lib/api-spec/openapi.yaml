@@ -188,20 +188,6 @@ paths:
         "400": { description: Invalid message }
         "502": { description: AI provider unavailable }
         "503": { description: AI provider not configured }
-  /admin/bootstrap:
-    post:
-      operationId: bootstrapAdmin
-      tags: [admin]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/AdminBootstrapInput" } } }
-      responses:
-        "200": { description: Administrator access was granted, content: { application/json: { schema: { $ref: "#/components/schemas/AdminBootstrapStatus" } } } }
-        "400": { description: Invalid bootstrap code }
-        "403": { description: Bootstrap code is invalid or access was already claimed }
-        "409": { description: Administrators are already configured }
-        "503": { description: Bootstrap code is not configured }
   /admin/overview:
     get:
       operationId: getAdminOverview
@@ -747,16 +733,6 @@ components:
         generations: { type: number }
         credits: { type: number }
         storageBytes: { type: number }
-    AdminBootstrapInput:
-      type: object
-      required: [code]
-      properties:
-        code: { type: string, minLength: 16, maxLength: 128 }
-    AdminBootstrapStatus:
-      type: object
-      required: [status]
-      properties:
-        status: { type: string, enum: [granted] }
     AdminOverview:
       type: object
       required: [generatedAt, health, metrics, generationStatuses, assetStatuses, recentActivity]

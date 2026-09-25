@@ -1,10 +1,10 @@
 ---
-name: Secure initial admin access
-description: The security boundary for assigning Meduha's first administrator.
+name: First registered admin policy
+description: The user-approved rule for assigning Meduha's first administrator.
 ---
 
-The first administrator must be an authenticated user who supplies the protected one-time owner code. A merely authenticated first visitor must never receive administrative access. Once claimed, the assigned Clerk account remains the only bootstrap administrator; an explicit administrator allowlist, when configured, takes precedence.
+Assign the administrator to the earliest registered Clerk user, even if a different user first opens the admin page. Existing administrator assignments remain intact; an explicit administrator allowlist, when configured, takes precedence. No owner code is required.
 
-**Why:** The mobile product and the operational console share Clerk authentication, so any signed-in product user can technically reach an admin endpoint. “First login wins” would let a normal user permanently seize operational access.
+**Why:** This product deliberately prioritizes Clerk registration order over a supplied owner email. The earliest existing account may belong to a different person; the user accepted that security risk.
 
-**How to apply:** Preserve a server-side, constant-time code check before the atomic one-time claim. Keep tests for an invalid code, repeat claim by the administrator, and concurrent claims. Do not reintroduce automatic first-user promotion.
+**How to apply:** Determine registration order from Clerk, not the order of database/API requests. Keep assignment stable across concurrent requests and honor any earlier assignment or explicit allowlist. Avoid reintroducing an owner-code prompt without a new request.

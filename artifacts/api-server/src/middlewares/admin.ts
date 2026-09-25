@@ -1,22 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { clerkClient } from "@clerk/express";
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { adminBootstrap, db } from "@workspace/db";
-import {
-  bootstrapAdminBodyCodeMax,
-  bootstrapAdminBodyCodeMin,
-} from "@workspace/api-zod";
 import { requireAuth, type AuthenticatedRequest } from "./auth";
 
-const DEFAULT_BOOTSTRAP_SLOT = 1;
-export const ADMIN_BOOTSTRAP_CODE_MIN_LENGTH = bootstrapAdminBodyCodeMin;
-export const ADMIN_BOOTSTRAP_CODE_MAX_LENGTH = bootstrapAdminBodyCodeMax;
-
-export type AdminBootstrapResult =
-  | "granted"
-  | "invalid-code"
-  | "not-configured"
-  | "claimed-by-another-user";
+const ADMIN_SLOT = 1;
 
 function bootstrapSlotId(): number {
   const testSlot = Number(process.env.ADMIN_BOOTSTRAP_TEST_SLOT_ID);
@@ -28,7 +16,7 @@ function bootstrapSlotId(): number {
   ) {
     return testSlot;
   }
-  return DEFAULT_BOOTSTRAP_SLOT;
+  return ADMIN_SLOT;
 }
 
 function configuredAdminIds(): Set<string> {
@@ -40,69 +28,34 @@ function configuredAdminIds(): Set<string> {
   );
 }
 
-export function hasConfiguredAdminIds(): boolean {
-  return configuredAdminIds().size > 0;
+type FirstRegistrantLookup = () => Promise<string | null>;
+
+const lookupClerkFirstRegistrant: FirstRegistrantLookup = async () => {
+  const result = await clerkClient.users.getUserList({ limit: 1, orderBy: "+created_at" });
+  return result.data[0]?.id ?? null;
+};
+
+let lookupFirstRegistrant = lookupClerkFirstRegistrant;
+
+export function setFirstRegistrantLookupForTests(lookup: FirstRegistrantLookup | null): void {
+  if (process.env.NODE_ENV !== "test") throw new Error("Test lookup is unavailable outside tests");
+  lookupFirstRegistrant = lookup ?? lookupClerkFirstRegistrant;
 }
 
-export function isBootstrapCodeConfigured(
-  expectedCode: string | undefined,
-): expectedCode is string {
-  return Boolean(
-    expectedCode
-    && expectedCode.length >= ADMIN_BOOTSTRAP_CODE_MIN_LENGTH
-    && expectedCode.length <= ADMIN_BOOTSTRAP_CODE_MAX_LENGTH,
-  );
-}
+async function assignedAdminId(): Promise<string | null> {
+  const slotId = bootstrapSlotId();
+  const [existing] = await db.select({ clerkUserId: adminBootstrap.clerkUserId })
+    .from(adminBootstrap).where(eq(adminBootstrap.id, slotId)).limit(1);
+  if (existing) return existing.clerkUserId;
 
-export function isBootstrapCodeValid(
-  submittedCode: string,
-  expectedCode: string,
-): boolean {
-  const submitted = createHash("sha256").update(submittedCode).digest();
-  const expected = createHash("sha256").update(expectedCode).digest();
-  const lengthsMatch = submittedCode.length === expectedCode.length;
-  const digestsMatch = timingSafeEqual(submitted, expected);
-  return lengthsMatch && digestsMatch;
-}
-
-export async function attemptAdminBootstrap({
-  userId,
-  submittedCode,
-  expectedCode,
-  slotId = bootstrapSlotId(),
-}: {
-  userId: string;
-  submittedCode: string;
-  expectedCode?: string;
-  slotId?: number;
-}): Promise<AdminBootstrapResult> {
-  if (!isBootstrapCodeConfigured(expectedCode)) {
-    return "not-configured";
-  }
-
-  if (!isBootstrapCodeValid(submittedCode, expectedCode)) {
-    return "invalid-code";
-  }
-
-  const [claimedAdmin] = await db
-    .insert(adminBootstrap)
-    .values({ id: slotId, clerkUserId: userId })
-    .onConflictDoNothing({ target: adminBootstrap.id })
-    .returning({ clerkUserId: adminBootstrap.clerkUserId });
-
-  if (claimedAdmin?.clerkUserId === userId) {
-    return "granted";
-  }
-
-  const [existingAdmin] = await db
-    .select({ clerkUserId: adminBootstrap.clerkUserId })
-    .from(adminBootstrap)
-    .where(eq(adminBootstrap.id, slotId))
-    .limit(1);
-
-  return existingAdmin?.clerkUserId === userId
-    ? "granted"
-    : "claimed-by-another-user";
+  // The first Clerk registration wins, not the first caller of an admin endpoint.
+  const firstId = await lookupFirstRegistrant();
+  if (!firstId) return null;
+  await db.insert(adminBootstrap).values({ id: slotId, clerkUserId: firstId })
+    .onConflictDoNothing({ target: adminBootstrap.id });
+  const [assigned] = await db.select({ clerkUserId: adminBootstrap.clerkUserId })
+    .from(adminBootstrap).where(eq(adminBootstrap.id, slotId)).limit(1);
+  return assigned?.clerkUserId ?? null;
 }
 
 export function requireAdmin(
@@ -133,36 +86,19 @@ async function authorizeAdmin(
     return;
   }
 
-  const [bootstrapAdmin] = await db
-    .select({ clerkUserId: adminBootstrap.clerkUserId })
-    .from(adminBootstrap)
-    .where(eq(adminBootstrap.id, bootstrapSlotId()))
-    .limit(1);
-
-  if (bootstrapAdmin) {
-    if (bootstrapAdmin.clerkUserId === userId) {
-      next();
-      return;
-    }
-
+  const firstAdminId = await assignedAdminId();
+  if (firstAdminId === userId) {
+    next();
+    return;
+  }
+  if (firstAdminId) {
     sendForbidden(req, res);
     return;
   }
-
-  if (isBootstrapCodeConfigured(process.env.ADMIN_BOOTSTRAP_TOKEN)) {
-    res.status(428).type("application/problem+json").json({
-      type: "https://meduha.app/problems/admin-bootstrap-required",
-      title: "Требуется код первоначальной настройки",
-      status: 428,
-      requestId: req.id,
-    });
-    return;
-  }
-
-  req.log.error("Admin access was requested before an administrator was configured");
+  req.log.error("Clerk has no registered users to assign administrator access");
   res.status(503).type("application/problem+json").json({
     type: "https://meduha.app/problems/admin-not-configured",
-    title: "Доступ администратора не настроен",
+    title: "Не удалось определить первого зарегистрированного пользователя",
     status: 503,
     requestId: req.id,
   });

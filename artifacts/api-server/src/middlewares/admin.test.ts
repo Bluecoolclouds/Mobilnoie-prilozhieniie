@@ -10,19 +10,14 @@ import express, {
 import { type Storage } from "@google-cloud/storage";
 import sharp from "sharp";
 import { adminBootstrap, db, pool, videoTemplates } from "@workspace/db";
-import {
-  attemptAdminBootstrap,
-  isBootstrapCodeConfigured,
-  isBootstrapCodeValid,
-} from "./admin";
+import { setFirstRegistrantLookupForTests } from "./admin";
 import adminRouter from "../routes/admin";
 import { setObjectStorageClientForTests } from "../lib/objectStorage";
 
 const testSlotId = Number(process.env.ADMIN_BOOTSTRAP_TEST_SLOT_ID);
-const expectedCode = "test-bootstrap-code-with-at-least-sixteen-characters";
+const firstClerkUserId = `first_${randomUUID()}`;
 let server: Server;
 let baseUrl: string;
-const previousBootstrapCode = process.env.ADMIN_BOOTSTRAP_TOKEN;
 const previousAdminIds = process.env.ADMIN_CLERK_USER_IDS;
 const createdTemplateIds: string[] = [];
 const storedObjects = new Map<string, { data: Buffer; contentType: string }>();
@@ -151,8 +146,8 @@ async function request(
 
 before(async () => {
   assert.equal(Number.isInteger(testSlotId), true);
-  process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
   delete process.env.ADMIN_CLERK_USER_IDS;
+  setFirstRegistrantLookupForTests(async () => firstClerkUserId);
   process.env.PRIVATE_OBJECT_DIR = "/test-bucket/private";
   setObjectStorageClientForTests(objectStorageClient);
   await clearTestSlot();
@@ -175,6 +170,7 @@ after(async () => {
     await db.delete(videoTemplates).where(inArray(videoTemplates.id, createdTemplateIds));
   }
   setObjectStorageClientForTests(null);
+  setFirstRegistrantLookupForTests(null);
   storedObjects.clear();
   objectDeletionFailures.clear();
   loggedErrors.length = 0;
@@ -185,11 +181,6 @@ after(async () => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
   }
-  if (previousBootstrapCode === undefined) {
-    delete process.env.ADMIN_BOOTSTRAP_TOKEN;
-  } else {
-    process.env.ADMIN_BOOTSTRAP_TOKEN = previousBootstrapCode;
-  }
   if (previousAdminIds === undefined) {
     delete process.env.ADMIN_CLERK_USER_IDS;
   } else {
@@ -198,132 +189,56 @@ after(async () => {
   await pool.end();
 });
 
-test("keeps an ordinary authenticated user out until the protected code is submitted", async () => {
+test("assigns the earliest Clerk registration, not the first visitor to the admin page", async () => {
   const regularUserId = `regular_${randomUUID()}`;
   const overview = await request("/api/admin/overview", regularUserId);
-  assert.equal(overview.status, 428);
-
-  const deniedClaim = await request("/api/admin/bootstrap", regularUserId, {
-    method: "POST",
-    body: JSON.stringify({ code: "wrong-bootstrap-code-with-at-least-sixteen-characters" }),
-  });
-  assert.equal(deniedClaim.status, 403);
-
-  const assigned = await db
-    .select()
-    .from(adminBootstrap)
-    .where(eq(adminBootstrap.id, testSlotId));
-  assert.equal(assigned.length, 0);
-});
-
-test("persists the approved claimant and denies other authenticated users", async () => {
-  const administratorId = `admin_${randomUUID()}`;
-
-  const claim = await request("/api/admin/bootstrap", administratorId, {
-    method: "POST",
-    body: JSON.stringify({ code: expectedCode }),
-  });
-  assert.equal(claim.status, 200);
-  assert.deepEqual(await claim.json(), { status: "granted" });
-
-  assert.equal((await request("/api/admin/overview", administratorId)).status, 200);
-  assert.equal((await request("/api/admin/overview", `regular_${randomUUID()}`)).status, 403);
+  assert.equal(overview.status, 403);
 
   const [assigned] = await db
     .select({ clerkUserId: adminBootstrap.clerkUserId })
     .from(adminBootstrap)
     .where(eq(adminBootstrap.id, testSlotId));
-  assert.equal(assigned?.clerkUserId, administratorId);
+  assert.equal(assigned?.clerkUserId, firstClerkUserId);
+  assert.equal((await request("/api/admin/overview", firstClerkUserId)).status, 200);
+  assert.equal((await request("/api/admin/overview", `regular_${randomUUID()}`)).status, 403);
+  assert.equal((await request("/api/admin/bootstrap", firstClerkUserId, { method: "POST" })).status, 404);
 });
 
-test("gives an explicit allowlist precedence over a prior bootstrap claim", async () => {
+test("gives an explicit allowlist precedence over the first registered user", async () => {
   const allowlistedUserId = `allowlisted_${randomUUID()}`;
   process.env.ADMIN_CLERK_USER_IDS = allowlistedUserId;
 
   assert.equal((await request("/api/admin/overview", allowlistedUserId)).status, 200);
-  assert.equal((await request("/api/admin/overview", `other_${randomUUID()}`)).status, 403);
-  assert.equal(
-    (await request("/api/admin/bootstrap", allowlistedUserId, {
-      method: "POST",
-      body: JSON.stringify({ code: expectedCode }),
-    })).status,
-    409,
-  );
+  assert.equal((await request("/api/admin/overview", firstClerkUserId)).status, 403);
 
   delete process.env.ADMIN_CLERK_USER_IDS;
 });
 
-
-test("allows exactly one concurrent correct-code claim", async () => {
+test("concurrent requests never assign a later caller", async () => {
   await clearTestSlot();
-  const userIds = Array.from({ length: 6 }, () => `admin_${randomUUID()}`);
-  const results = await Promise.all(userIds.map((userId) => (
-    attemptAdminBootstrap({
-      userId,
-      submittedCode: expectedCode,
-      expectedCode,
-      slotId: testSlotId,
-    })
-  )));
-
-  assert.equal(results.filter((result) => result === "granted").length, 1);
-  assert.equal(results.filter((result) => result === "claimed-by-another-user").length, 5);
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () => request("/api/admin/overview", `later_${randomUUID()}`)),
+  );
+  assert.ok(results.every((response) => response.status === 403));
 
   const [assigned] = await db
     .select({ clerkUserId: adminBootstrap.clerkUserId })
     .from(adminBootstrap)
     .where(eq(adminBootstrap.id, testSlotId));
-  assert.ok(assigned);
-  assert.ok(userIds.includes(assigned.clerkUserId));
+  assert.equal(assigned?.clerkUserId, firstClerkUserId);
 });
 
-test("uses exact, length-safe bootstrap code comparisons", () => {
-  assert.equal(isBootstrapCodeValid(expectedCode, expectedCode), true);
-  assert.equal(isBootstrapCodeValid(`${expectedCode}x`, expectedCode), false);
-  assert.equal(isBootstrapCodeValid("short", expectedCode), false);
-  assert.equal(isBootstrapCodeValid("wrong-bootstrap-code-with-at-least-sixteen-characters", expectedCode), false);
-});
-
-test("requires the protected configuration to use the same supported length", () => {
-  assert.equal(isBootstrapCodeConfigured("short"), false);
-  assert.equal(isBootstrapCodeConfigured(expectedCode), true);
-  assert.equal(isBootstrapCodeConfigured("x".repeat(128)), true);
-  assert.equal(isBootstrapCodeConfigured("x".repeat(129)), false);
-});
-
-test("returns a clear validation error for a short submitted code without exposing the secret", async () => {
+test("preserves an administrator already assigned before the new rule", async () => {
   await clearTestSlot();
-  const response = await request("/api/admin/bootstrap", `regular_${randomUUID()}`, {
-    method: "POST",
-    body: JSON.stringify({ code: "short" }),
-  });
-
-  assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), {
-    error: "Код должен содержать от 16 до 128 символов",
-  });
+  const priorId = `prior_${randomUUID()}`;
+  await db.insert(adminBootstrap).values({ id: testSlotId, clerkUserId: priorId });
+  assert.equal((await request("/api/admin/overview", priorId)).status, 200);
+  assert.equal((await request("/api/admin/overview", firstClerkUserId)).status, 403);
 });
 
-test("treats a malformed protected configuration as unavailable", async () => {
+test("fails closed when Clerk reports no registered users", async () => {
   await clearTestSlot();
-  process.env.ADMIN_BOOTSTRAP_TOKEN = "short";
-  const userId = `regular_${randomUUID()}`;
-
-  assert.equal((await request("/api/admin/overview", userId)).status, 503);
-  assert.equal(
-    (await request("/api/admin/bootstrap", userId, {
-      method: "POST",
-      body: JSON.stringify({ code: expectedCode }),
-    })).status,
-    503,
-  );
-
-  process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
-});
-
-test("reports missing bootstrap configuration without exposing a claim path", async () => {
-  await clearTestSlot();
-  delete process.env.ADMIN_BOOTSTRAP_TOKEN;
+  setFirstRegistrantLookupForTests(async () => null);
   const userId = `regular_${randomUUID()}`;
 
   const overview = await request("/api/admin/overview", userId);
@@ -333,13 +248,7 @@ test("reports missing bootstrap configuration without exposing a claim path", as
     "https://meduha.app/problems/admin-not-configured",
   );
 
-  const bootstrap = await request("/api/admin/bootstrap", userId, {
-    method: "POST",
-    body: JSON.stringify({ code: expectedCode }),
-  });
-  assert.equal(bootstrap.status, 503);
-
-  process.env.ADMIN_BOOTSTRAP_TOKEN = expectedCode;
+  setFirstRegistrantLookupForTests(async () => firstClerkUserId);
 });
 
 test("rejects creating a video template without a poster", async () => {

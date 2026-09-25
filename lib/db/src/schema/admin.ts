@@ -1,8 +1,8 @@
 import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
- * Stores the administrator that supplied the one-time protected bootstrap code.
- * A fixed primary key makes the first successful insert win across processes.
+ * Stores the administrator selected from the earliest Clerk registration.
+ * A fixed primary key makes assignment stable across processes.
  */
 export const adminBootstrap = pgTable("admin_bootstrap", {
   id: integer("id").primaryKey().default(1),

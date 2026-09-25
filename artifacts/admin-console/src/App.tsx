@@ -12,7 +12,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   getGetAdminOverviewQueryKey,
   setAuthTokenGetter,
-  useBootstrapAdmin,
   useGetAdminOverview,
 } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -176,13 +175,7 @@ function AdminAccessBoundary() {
       queryKey: getGetAdminOverviewQueryKey(),
     },
   });
-  const bootstrapMutation = useBootstrapAdmin();
   const status = getErrorStatus(error);
-
-  async function bootstrapAdmin(code: string): Promise<void> {
-    await bootstrapMutation.mutateAsync({ data: { code } });
-    await queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
-  }
 
   if (!isAuthBridgeReady || isLoading) {
     return <Access state="loading" />;
@@ -190,17 +183,6 @@ function AdminAccessBoundary() {
 
   if (status === 403) {
     return <Access state="forbidden" />;
-  }
-
-  if (status === 428) {
-    return (
-      <Access
-        state="unconfigured"
-        onBootstrap={bootstrapAdmin}
-        isBootstrapping={bootstrapMutation.isPending}
-        bootstrapError={getBootstrapErrorMessage(bootstrapMutation.error)}
-      />
-    );
   }
 
   if (status === 503) {
@@ -238,21 +220,6 @@ function getErrorStatus(error: unknown): number | null {
     return error.status;
   }
   return null;
-}
-
-function getBootstrapErrorMessage(error: unknown): string | null {
-  if (!error) return null;
-  const status = getErrorStatus(error);
-  if (status === 403) {
-    return "Код неверный или администратор уже был назначен."
-  }
-  if (status === 409) {
-    return "Администратор уже настроен через allowlist."
-  }
-  if (status === 503) {
-    return "Код первоначальной настройки пока не задан в защищённой конфигурации."
-  }
-  return "Не удалось назначить администратора. Попробуйте ещё раз."
 }
 
 function ClerkQueryClientCacheInvalidator() {

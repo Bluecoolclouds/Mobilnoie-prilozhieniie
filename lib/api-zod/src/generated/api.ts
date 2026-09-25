@@ -612,20 +612,6 @@ export const SendAiChatResponse = zod.object({
 })
 
 
-export const bootstrapAdminBodyCodeMin = 16;
-export const bootstrapAdminBodyCodeMax = 128;
-
-
-
-export const BootstrapAdminBody = zod.object({
-  "code": zod.string().min(bootstrapAdminBodyCodeMin).max(bootstrapAdminBodyCodeMax)
-})
-
-export const BootstrapAdminResponse = zod.object({
-  "status": zod.enum(['granted'])
-})
-
-
 export const GetAdminOverviewResponse = zod.object({
   "generatedAt": zod.coerce.date(),
   "health": zod.object({

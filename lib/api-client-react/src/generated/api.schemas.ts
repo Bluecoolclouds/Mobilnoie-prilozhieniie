@@ -657,25 +657,6 @@ export interface AdminMetricSet {
   storageBytes: number;
 }
 
-export interface AdminBootstrapInput {
-  /**
-     * @minLength 16
-     * @maxLength 128
-     */
-  code: string;
-}
-
-export type AdminBootstrapStatusStatus = typeof AdminBootstrapStatusStatus[keyof typeof AdminBootstrapStatusStatus];
-
-
-export const AdminBootstrapStatusStatus = {
-  granted: 'granted',
-} as const;
-
-export interface AdminBootstrapStatus {
-  status: AdminBootstrapStatusStatus;
-}
-
 export interface AdminActivity {
   id: string;
   type: string;
