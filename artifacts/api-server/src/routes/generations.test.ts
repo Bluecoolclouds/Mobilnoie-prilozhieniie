@@ -15,6 +15,7 @@ import {
   users,
 } from "@workspace/db";
 import feedRouter from "./feed";
+import assetsRouter from "./assets";
 import generationsRouter from "./generations";
 import {
   finalizeGenerationFailure,
@@ -105,6 +106,7 @@ before(async () => {
   app.use(attachTestAuth);
   app.use("/api", generationsRouter);
   app.use("/api", feedRouter);
+  app.use("/api", assetsRouter);
 
   server = createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -348,6 +350,7 @@ test("queues source-photo edits for every Nano Banana 2 tier and reserves the ma
   }).returning({ id: mediaAssets.id });
   await db.update(users).set({ creditsBalance: 30 }).where(eq(users.id, databaseUserId));
   try {
+    let firstJobId = "";
     for (const [quality, cost] of [["standard", 3], ["medium", 4], ["high", 6]] as const) {
       const key = `nano2_edit_${randomUUID()}`;
       const submit = () => fetch(`${baseUrl}/api/generations`, {
@@ -360,13 +363,42 @@ test("queues source-photo edits for every Nano Banana 2 tier and reserves the ma
       });
       const response = await submit();
       assert.equal(response.status, 202);
-      const job = await response.json() as GenerationResponse;
+      const job = await response.json() as GenerationResponse & { sourceMedia: { assetId: string; url: string } | null; mediaVariants: unknown[] };
+      if (!firstJobId) firstJobId = job.id;
       assert.equal(job.creditsCost, String(cost));
       assert.equal(job.settings.quality, quality);
+      assert.equal(job.sourceMedia?.assetId, source.id);
+      assert.ok(job.sourceMedia?.url.startsWith("https://"));
+      assert.deepEqual(job.mediaVariants, []);
       const [stored] = await db.select().from(generationJobs).where(eq(generationJobs.id, job.id));
       assert.equal(stored.sourceAssetId, source.id);
-      assert.equal((await submit()).status, 200);
+      const replay = await submit();
+      assert.equal(replay.status, 200);
+      assert.equal(((await replay.json()) as typeof job).sourceMedia?.assetId, source.id);
     }
+    const [result] = await db.insert(mediaAssets).values({
+      ownerId: databaseUserId,
+      objectPath: `/objects/media/${databaseUserId}/generated/${randomUUID()}`,
+      contentType: "image/png",
+      kind: "image",
+      originalName: "edited.png",
+      sizeBytes: "1024",
+      status: "ready",
+    }).returning({ id: mediaAssets.id });
+    await db.update(generationJobs).set({ status: "completed", resultAssetId: result.id })
+      .where(eq(generationJobs.id, firstJobId));
+    for (const endpoint of ["/api/generations", "/api/feed"]) {
+      const response = await fetch(`${baseUrl}${endpoint}`);
+      assert.equal(response.status, 200);
+      const body = await response.json() as { data: Array<{ id: string; media: { assetId: string }; sourceMedia: { assetId: string; url: string }; mediaVariants: Array<{ assetId: string }> }> };
+      const edited = body.data.find((item) => item.id === firstJobId);
+      assert.equal(edited?.sourceMedia.assetId, source.id);
+      assert.ok(edited?.sourceMedia.url.startsWith("https://"));
+      assert.equal(edited?.media.assetId, result.id);
+      assert.deepEqual(edited?.mediaVariants.map((media) => media.assetId), [result.id]);
+    }
+    const deleteSource = await fetch(`${baseUrl}/api/assets/${source.id}`, { method: "DELETE" });
+    assert.equal(deleteSource.status, 409);
     const [after] = await db.select({ creditsBalance: users.creditsBalance })
       .from(users).where(eq(users.id, databaseUserId));
     assert.equal(after.creditsBalance, 17);

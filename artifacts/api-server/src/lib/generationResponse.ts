@@ -71,6 +71,7 @@ export async function serializeGenerationJob(
   job: GenerationJobRow,
   asset: MediaAssetRow | null,
   secondAsset: MediaAssetRow | null = null,
+  sourceAsset: MediaAssetRow | null = null,
 ) {
   const { claimToken: _claimToken, claimedAt: _claimedAt, attemptCount: _attemptCount, providerTaskId: _providerTaskId, ...publicJob } = job;
   const media = await Promise.all([asset, secondAsset]
@@ -81,10 +82,19 @@ export async function serializeGenerationJob(
       url: await createReadUrl(entry.objectPath),
       expiresInSec: 600,
     })));
+  const sourceMedia = job.kind === "image" && sourceAsset?.id === job.sourceAssetId && sourceAsset.status === "ready"
+    ? {
+        assetId: sourceAsset.id,
+        contentType: sourceAsset.contentType,
+        url: await createReadUrl(sourceAsset.objectPath),
+        expiresInSec: 600,
+      }
+    : null;
   return {
     ...publicJob,
     settings: effectiveSettings(job.kind, job.settings),
     media: media[0] ?? null,
     mediaVariants: media,
+    sourceMedia,
   };
 }

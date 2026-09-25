@@ -26,6 +26,7 @@ import { isSunoAvailable, SUNO_MODEL_ID } from "../lib/suno";
 
 const router: IRouter = Router();
 const secondAsset = alias(mediaAssets, "second_asset");
+const sourceAsset = alias(mediaAssets, "source_asset");
 const generationSettingsSchema = z.object({
   quality: z.enum(["standard", "hd", "low", "medium", "high", "auto"]).optional(),
   modelId: z.string().trim().min(1).max(160).optional(),
@@ -242,13 +243,14 @@ router.get("/video-models", requireAuth, async (_req, res, next) => {
 router.get("/generations", requireAuth, async (req, res, next) => {
   try {
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const rows = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
+    const rows = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset, sourceAsset })
       .from(generationJobs)
       .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
       .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
+      .leftJoin(sourceAsset, eq(generationJobs.sourceAssetId, sourceAsset.id))
       .where(eq(generationJobs.ownerId, user.id))
       .orderBy(desc(generationJobs.createdAt));
-    const data = await Promise.all(rows.map(({ job, asset, secondAsset }) => serializeGenerationJob(job, asset, secondAsset)));
+    const data = await Promise.all(rows.map(({ job, asset, secondAsset, sourceAsset }) => serializeGenerationJob(job, asset, secondAsset, sourceAsset)));
     res.json({ data });
   } catch (error) {
     next(error);
@@ -321,16 +323,17 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const [existing] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
+    const [existing] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset, sourceAsset })
       .from(generationJobs)
       .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
       .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
+      .leftJoin(sourceAsset, eq(generationJobs.sourceAssetId, sourceAsset.id))
       .where(and(
         eq(generationJobs.ownerId, user.id),
         eq(generationJobs.idempotencyKey, idempotencyKey),
       )).limit(1);
     if (existing) {
-      res.status(200).json(await serializeGenerationJob(existing.job, existing.asset, existing.secondAsset));
+      res.status(200).json(await serializeGenerationJob(existing.job, existing.asset, existing.secondAsset, existing.sourceAsset));
       return;
     }
     if (input.projectId) {
@@ -456,23 +459,30 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       });
     } catch (error) {
       if (!(error instanceof IdempotencyRaceError)) throw error;
-      const [racingJob] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
+      const [racingJob] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset, sourceAsset })
         .from(generationJobs)
         .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
         .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
+        .leftJoin(sourceAsset, eq(generationJobs.sourceAssetId, sourceAsset.id))
         .where(and(
           eq(generationJobs.ownerId, user.id),
           eq(generationJobs.idempotencyKey, idempotencyKey),
         )).limit(1);
       if (!racingJob) throw error;
-      res.status(200).json(await serializeGenerationJob(racingJob.job, racingJob.asset, racingJob.secondAsset));
+      res.status(200).json(await serializeGenerationJob(racingJob.job, racingJob.asset, racingJob.secondAsset, racingJob.sourceAsset));
       return;
     }
     if (!job) {
       res.status(402).json({ error: "Недостаточно кредитов" });
       return;
     }
-    res.status(202).json(await serializeGenerationJob(job, null));
+    const [createdSource] = job.sourceAssetId
+      ? await db.select().from(mediaAssets).where(and(
+          eq(mediaAssets.id, job.sourceAssetId),
+          eq(mediaAssets.ownerId, user.id),
+        )).limit(1)
+      : [];
+    res.status(202).json(await serializeGenerationJob(job, null, null, createdSource));
   } catch (error) {
     next(error);
   }

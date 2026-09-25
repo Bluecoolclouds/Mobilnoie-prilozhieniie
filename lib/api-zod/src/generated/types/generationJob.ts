@@ -26,4 +26,5 @@ export interface GenerationJob {
   updatedAt: Date;
   media: MediaPreview | null;
   mediaVariants: MediaPreview[];
+  sourceMedia: MediaPreview | null;
 }

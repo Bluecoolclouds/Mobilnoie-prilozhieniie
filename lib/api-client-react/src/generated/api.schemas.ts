@@ -461,6 +461,7 @@ export interface GenerationJob {
   updatedAt: string;
   media: MediaPreview | null;
   mediaVariants: MediaPreview[];
+  sourceMedia: MediaPreview | null;
 }
 
 export interface GenerationList {

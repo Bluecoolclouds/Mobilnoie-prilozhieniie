@@ -219,7 +219,13 @@ export const ListGenerationsResponse = zod.object({
   "contentType": zod.string(),
   "url": zod.string(),
   "expiresInSec": zod.number()
-}))
+})),
+  "sourceMedia": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullable()
 }))
 })
 
@@ -375,7 +381,13 @@ export const CreateGenerationResponse = zod.object({
   "contentType": zod.string(),
   "url": zod.string(),
   "expiresInSec": zod.number()
-}))
+})),
+  "sourceMedia": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullable()
 })
 
 
@@ -480,7 +492,13 @@ export const GetPersonalFeedResponse = zod.object({
   "contentType": zod.string(),
   "url": zod.string(),
   "expiresInSec": zod.number()
-}))
+})),
+  "sourceMedia": zod.object({
+  "assetId": zod.string(),
+  "contentType": zod.string(),
+  "url": zod.string(),
+  "expiresInSec": zod.number()
+}).nullable()
 })),
   "nextCursor": zod.string().nullish()
 })

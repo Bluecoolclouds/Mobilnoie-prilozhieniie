@@ -182,6 +182,11 @@ router.delete("/assets/:assetId", requireAuth, async (req, res, next) => {
           .where(or(
             eq(generationJobs.resultAssetId, mediaAssets.id),
             eq(generationJobs.secondResultAssetId, mediaAssets.id),
+            and(
+              eq(generationJobs.kind, "image"),
+              eq(generationJobs.status, "completed"),
+              eq(generationJobs.sourceAssetId, mediaAssets.id),
+            ),
           ))),
       ))
       .returning({ id: mediaAssets.id, objectPath: mediaAssets.objectPath });
@@ -197,7 +202,7 @@ router.delete("/assets/:assetId", requireAuth, async (req, res, next) => {
       res.status(404).json({ error: "Файл не найден" });
       return;
     }
-    res.status(409).json({ error: "Готовый результат нельзя удалить как исходный материал" });
+    res.status(409).json({ error: "Файл используется готовой работой и не может быть удалён" });
   } catch (error) {
     next(error);
   }

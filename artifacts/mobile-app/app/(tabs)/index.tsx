@@ -2231,6 +2231,45 @@ function MusicVariants({ theme, job, onOpenMedia }: {
   );
 }
 
+function comparisonMedia(job: GenerationJob, showOriginal: boolean) {
+  if (job.kind !== 'image' || job.status !== 'completed'
+    || !job.sourceAssetId || !job.resultAssetId
+    || job.sourceMedia?.assetId !== job.sourceAssetId
+    || job.media?.assetId !== job.resultAssetId
+    || !job.sourceMedia.contentType.startsWith('image/')
+    || !job.media.contentType.startsWith('image/')) return null;
+  return showOriginal ? job.sourceMedia : job.media;
+}
+
+function ComparisonSwitch({ theme, jobId, showOriginal, onSelect }: {
+  theme: Theme;
+  jobId: string;
+  showOriginal: boolean;
+  onSelect: (original: boolean) => void;
+}) {
+  return (
+    <View style={styles.comparisonSwitch}>
+      {([true, false] as const).map((original) => (
+        <Pressable
+          key={String(original)}
+          testID={`compare-${original ? 'before' : 'after'}-${jobId}`}
+          accessibilityRole="button"
+          accessibilityLabel={original ? 'Показать исходное фото' : 'Показать результат правки'}
+          accessibilityState={{ selected: showOriginal === original }}
+          onPress={() => onSelect(original)}
+          style={[styles.comparisonOption, {
+            backgroundColor: showOriginal === original ? theme.tint : theme.secondary,
+          }]}
+        >
+          <Text style={[styles.comparisonOptionText, {
+            color: showOriginal === original ? theme.primaryForeground : theme.secondaryForeground,
+          }]}>{original ? 'До' : 'После'}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function GenerationResultRow({
   theme,
   item,
@@ -2246,13 +2285,23 @@ function GenerationResultRow({
   onOpenMedia: (url: string) => void;
   onOpenStudio?: () => void;
 }) {
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [comparisonError, setComparisonError] = useState(false);
+  const selectedMedia = comparisonMedia(item, showOriginal);
   const isInlineAudio = item.kind === 'music' && item.media?.contentType.startsWith('audio/');
   const canOpen = item.media && !isInlineAudio;
+  const openSelectedMedia = () => {
+    if (!selectedMedia) return;
+    setComparisonError(false);
+    void getAssetPlaybackUrl(selectedMedia.assetId)
+      .then(({ url }) => onOpenMedia(url))
+      .catch(() => setComparisonError(true));
+  };
   const content = (
     <>
       <MediaArtwork
         theme={theme}
-        media={item.media}
+        media={selectedMedia ?? item.media}
         index={index}
         style={variant === 'feed' ? styles.feedWorkArt : styles.historyArt}
       />
@@ -2268,6 +2317,17 @@ function GenerationResultRow({
     variant === 'feed' ? styles.feedWorkCard : styles.historyCard,
     { backgroundColor: theme.card, borderColor: theme.border },
   ];
+  if (selectedMedia) {
+    return (
+      <View testID={`${variant}-item-${item.id}`} style={[rowStyle, styles.comparisonCard]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={showOriginal ? 'Открыть исходное фото' : 'Открыть результат правки'} onPress={openSelectedMedia} style={styles.comparisonRowMain}>
+          {content}
+        </Pressable>
+        <ComparisonSwitch theme={theme} jobId={item.id} showOriginal={showOriginal} onSelect={(original) => { setShowOriginal(original); setComparisonError(false); }} />
+        {comparisonError ? <Text style={[styles.audioError, { color: theme.tint }]}>Не удалось открыть фото. Попробуйте ещё раз.</Text> : null}
+      </View>
+    );
+  }
   if (!canOpen && !(variant === 'history' && !item.media)) {
     return <View testID={`${variant}-item-${item.id}`} style={rowStyle}>{content}</View>;
   }
@@ -2497,6 +2557,8 @@ function ChatGenerationCard({
   job: GenerationJob | undefined;
   onOpenMedia: (url: string) => void;
 }) {
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [comparisonError, setComparisonError] = useState(false);
   if (!job || job.status === 'queued' || job.status === 'running' || (job.status === 'completed' && !job.media)) {
     return <ChatGenerationLoadingCard theme={theme} status={job?.status ?? 'queued'} />;
   }
@@ -2515,6 +2577,34 @@ function ChatGenerationCard({
             <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)}</Text>
             <MusicVariants theme={theme} job={job} onOpenMedia={onOpenMedia} />
           </View>
+        </View>
+      );
+    }
+    const selectedMedia = comparisonMedia(job, showOriginal);
+    if (selectedMedia) {
+      return (
+        <View testID={`chat-generation-result-${job.id}`} style={[styles.chatGenerationResult, styles.comparisonCard, { backgroundColor: theme.secondary, borderColor: theme.border }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={showOriginal ? 'Открыть исходное фото' : 'Открыть результат правки'}
+            onPress={() => {
+              setComparisonError(false);
+              void getAssetPlaybackUrl(selectedMedia.assetId)
+                .then(({ url }) => onOpenMedia(url))
+                .catch(() => setComparisonError(true));
+            }}
+            style={styles.comparisonRowMain}
+          >
+            <MediaArtwork theme={theme} media={selectedMedia} index={0} style={styles.chatGenerationArtwork} />
+            <View style={styles.flexOne}>
+              <Text style={[styles.chatGenerationResultLabel, { color: theme.tint }]}>РЕЗУЛЬТАТ ГОТОВ</Text>
+              <Text numberOfLines={2} style={[styles.chatGenerationResultPrompt, { color: theme.foreground }]}>{job.prompt}</Text>
+              <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{showOriginal ? 'Исходное фото · открыть' : 'Правка · открыть'}</Text>
+            </View>
+            <Feather name="external-link" size={15} color={theme.tint} />
+          </Pressable>
+          <ComparisonSwitch theme={theme} jobId={job.id} showOriginal={showOriginal} onSelect={(original) => { setShowOriginal(original); setComparisonError(false); }} />
+          {comparisonError ? <Text style={[styles.audioError, { color: theme.tint }]}>Не удалось открыть фото. Попробуйте ещё раз.</Text> : null}
         </View>
       );
     }
@@ -3764,6 +3854,11 @@ const chatStyles = StyleSheet.create({
   chatGenerationTitle: { fontSize: typography.body, fontFamily: 'Inter_700Bold', textAlign: 'center' },
   chatGenerationDetail: { marginTop: 5, fontSize: typography.micro, fontFamily: 'Inter_400Regular', opacity: 0.72, textAlign: 'center' },
   chatGenerationResult: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 9, borderWidth: 1, borderRadius: 13 },
+  comparisonCard: { flexDirection: 'column', alignItems: 'stretch' },
+  comparisonRowMain: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  comparisonSwitch: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  comparisonOption: { minWidth: 72, alignItems: 'center', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20 },
+  comparisonOptionText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
   chatGenerationArtwork: { width: 62, height: 62, borderRadius: 9 },
   chatGenerationResultLabel: { fontSize: 9, letterSpacing: 0.7, fontFamily: 'Inter_700Bold' },
   chatGenerationResultPrompt: { marginTop: 3, fontSize: typography.micro, lineHeight: 15, fontFamily: 'Inter_600SemiBold' },
