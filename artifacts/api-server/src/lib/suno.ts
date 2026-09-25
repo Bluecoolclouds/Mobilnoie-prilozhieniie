@@ -85,11 +85,18 @@ export async function getSunoMusicTask(taskId: string, signal?: AbortSignal): Pr
   if (!Array.isArray(clips)) {
     throw new ApinetError("Suno returned no completed audio", 502, "AI_PROVIDER_INVALID_RESPONSE");
   }
-  // The current job contract stores one result asset; choose one completed clip.
-  const clip = clips.find((value: unknown) => value && typeof value === "object"
+  // Suno may report SUCCESS before both variants finish streaming. A truly
+  // single-clip response is terminal, but an unfinished second clip is not.
+  if (clips.some((clip: unknown) => clip && typeof clip === "object"
+    && "status" in clip && clip.status !== "complete")) {
+    return { state: "pending", providerTaskId: taskId, contentType: null, base64Data: null, downloadUrl: null };
+  }
+  const urls = clips.filter((value: unknown) => value && typeof value === "object"
     && "audio_url" in value && typeof value.audio_url === "string"
-    && (!("status" in value) || value.status === "complete"));
-  if (!clip || typeof clip.audio_url !== "string") {
+    && (!("status" in value) || value.status === "complete"))
+    .map((clip) => clip.audio_url as string);
+  const distinctUrls = [...new Set(urls)];
+  if (distinctUrls.length < 1 || distinctUrls.length > 2) {
     throw new ApinetError("Suno returned no completed audio", 502, "AI_PROVIDER_INVALID_RESPONSE");
   }
   return {
@@ -97,6 +104,7 @@ export async function getSunoMusicTask(taskId: string, signal?: AbortSignal): Pr
     providerTaskId: taskId,
     contentType: "audio/mpeg",
     base64Data: null,
-    downloadUrl: clip.audio_url,
+    downloadUrl: distinctUrls[0],
+    downloadUrls: distinctUrls,
   };
 }

@@ -70,18 +70,21 @@ function effectiveSettings(kind: string, settings: EffectiveGenerationSettings |
 export async function serializeGenerationJob(
   job: GenerationJobRow,
   asset: MediaAssetRow | null,
+  secondAsset: MediaAssetRow | null = null,
 ) {
   const { claimToken: _claimToken, claimedAt: _claimedAt, attemptCount: _attemptCount, providerTaskId: _providerTaskId, ...publicJob } = job;
+  const media = await Promise.all([asset, secondAsset]
+    .filter((entry): entry is MediaAssetRow => entry?.status === "ready")
+    .map(async (entry) => ({
+      assetId: entry.id,
+      contentType: entry.contentType,
+      url: await createReadUrl(entry.objectPath),
+      expiresInSec: 600,
+    })));
   return {
     ...publicJob,
     settings: effectiveSettings(job.kind, job.settings),
-    media: asset?.status === "ready"
-      ? {
-          assetId: asset.id,
-          contentType: asset.contentType,
-          url: await createReadUrl(asset.objectPath),
-          expiresInSec: 600,
-        }
-      : null,
+    media: media[0] ?? null,
+    mediaVariants: media,
   };
 }

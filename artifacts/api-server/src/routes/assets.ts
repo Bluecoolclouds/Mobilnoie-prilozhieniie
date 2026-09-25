@@ -1,4 +1,4 @@
-import { and, desc, eq, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, notExists, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { db, generationJobs, mediaAssets, projects } from "@workspace/db";
@@ -22,7 +22,10 @@ router.get("/assets", requireAuth, async (req, res, next) => {
       .where(and(
         eq(mediaAssets.ownerId, user.id),
         notExists(db.select({ id: generationJobs.id }).from(generationJobs)
-          .where(eq(generationJobs.resultAssetId, mediaAssets.id))),
+          .where(or(
+            eq(generationJobs.resultAssetId, mediaAssets.id),
+            eq(generationJobs.secondResultAssetId, mediaAssets.id),
+          ))),
       ))
       .orderBy(desc(mediaAssets.createdAt));
     res.json({ data });
@@ -176,7 +179,10 @@ router.delete("/assets/:assetId", requireAuth, async (req, res, next) => {
         eq(mediaAssets.id, assetId),
         eq(mediaAssets.ownerId, user.id),
         notExists(db.select({ id: generationJobs.id }).from(generationJobs)
-          .where(eq(generationJobs.resultAssetId, mediaAssets.id))),
+          .where(or(
+            eq(generationJobs.resultAssetId, mediaAssets.id),
+            eq(generationJobs.secondResultAssetId, mediaAssets.id),
+          ))),
       ))
       .returning({ id: mediaAssets.id, objectPath: mediaAssets.objectPath });
     if (deletedAsset) {

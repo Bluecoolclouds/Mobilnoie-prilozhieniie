@@ -15,6 +15,7 @@ export interface GenerationJob {
   projectId?: string | null;
   sourceAssetId?: string | null;
   resultAssetId?: string | null;
+  secondResultAssetId?: string | null;
   kind: string;
   prompt: string;
   settings: GenerationSettings;
@@ -23,5 +24,6 @@ export interface GenerationJob {
   failureCode?: string | null;
   createdAt: Date;
   updatedAt: Date;
-  media?: MediaPreview | null;
+  media: MediaPreview | null;
+  mediaVariants: MediaPreview[];
 }

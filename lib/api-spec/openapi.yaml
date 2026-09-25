@@ -589,13 +589,14 @@ components:
         defaultModelId: { type: string }
     GenerationJob:
       type: object
-      required: [id, ownerId, kind, prompt, settings, status, creditsCost, createdAt, updatedAt]
+      required: [id, ownerId, kind, prompt, settings, status, creditsCost, createdAt, updatedAt, media, mediaVariants]
       properties:
         id: { type: string }
         ownerId: { type: string }
         projectId: { type: string, nullable: true }
         sourceAssetId: { type: string, nullable: true }
         resultAssetId: { type: string, nullable: true }
+        secondResultAssetId: { type: string, nullable: true }
         kind: { type: string }
         prompt: { type: string }
         settings: { $ref: "#/components/schemas/GenerationSettings" }
@@ -605,6 +606,7 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         media: { $ref: "#/components/schemas/MediaPreview", nullable: true }
+        mediaVariants: { type: array, items: { $ref: "#/components/schemas/MediaPreview" } }
     GenerationList:
       type: object
       required: [data]

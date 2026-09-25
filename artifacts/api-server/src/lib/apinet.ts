@@ -48,6 +48,7 @@ export type ApinetMediaResult = {
   contentType: string | null;
   base64Data: string | null;
   downloadUrl: string | null;
+  downloadUrls?: string[];
 };
 
 export type ApinetModelScenario = "chat" | "image";

@@ -2189,6 +2189,41 @@ function AudioPlaybackControl({ theme, assetId }: { theme: Theme; assetId: strin
   );
 }
 
+function MusicVariants({ theme, job, onOpenMedia }: {
+  theme: Theme;
+  job: GenerationJob;
+  onOpenMedia: (url: string) => void;
+}) {
+  const [saveError, setSaveError] = useState(false);
+  const variants = job.mediaVariants?.length ? job.mediaVariants : job.media ? [job.media] : [];
+  return (
+    <View>
+      {variants.map((media, index) => (
+        <View key={media.assetId}>
+          <View style={styles.musicVariantHeader}>
+            <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Вариант {index + 1}</Text>
+            <Pressable
+              testID={`audio-save-${media.assetId}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Сохранить вариант ${index + 1}`}
+              onPress={() => {
+                setSaveError(false);
+                void getAssetPlaybackUrl(media.assetId)
+                  .then(({ url }) => onOpenMedia(url))
+                  .catch(() => setSaveError(true));
+              }}
+            >
+              <Feather name="download" size={17} color={theme.tint} />
+            </Pressable>
+          </View>
+          <AudioPlaybackControl theme={theme} assetId={media.assetId} />
+        </View>
+      ))}
+      {saveError ? <Text style={[styles.audioError, { color: theme.tint }]}>Не удалось открыть файл. Попробуйте ещё раз.</Text> : null}
+    </View>
+  );
+}
+
 function GenerationResultRow({
   theme,
   item,
@@ -2217,7 +2252,7 @@ function GenerationResultRow({
       <View style={styles.flexOne}>
         <Text numberOfLines={variant === 'feed' ? 2 : 1} style={[styles.cardTitle, { color: theme.foreground }]}>{item.prompt}</Text>
         <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{generationKindLabel(item.kind)} · {generationStatusLabel(item.status)}{item.media && !isInlineAudio ? ' · открыть' : ''}</Text>
-        {isInlineAudio && item.media ? <AudioPlaybackControl theme={theme} assetId={item.media.assetId} /> : null}
+        {isInlineAudio ? <MusicVariants theme={theme} job={item} onOpenMedia={onOpenMedia} /> : null}
       </View>
       {canOpen ? <Feather name="external-link" size={15} color={theme.tint} /> : !item.media ? <View style={[styles.statusDot, { backgroundColor: item.status === 'failed' ? theme.primary : theme.success }]} /> : null}
     </>
@@ -2471,7 +2506,7 @@ function ChatGenerationCard({
             <Text style={[styles.chatGenerationResultLabel, { color: theme.tint }]}>РЕЗУЛЬТАТ ГОТОВ</Text>
             <Text numberOfLines={2} style={[styles.chatGenerationResultPrompt, { color: theme.foreground }]}>{job.prompt}</Text>
             <Text style={[styles.chatGenerationResultDetail, { color: theme.mutedForeground }]}>{generationKindLabel(job.kind)}</Text>
-            <AudioPlaybackControl theme={theme} assetId={job.media.assetId} />
+            <MusicVariants theme={theme} job={job} onOpenMedia={onOpenMedia} />
           </View>
         </View>
       );
@@ -3341,6 +3376,7 @@ const mainStyles = StyleSheet.create({
   instrumentalToggle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 14, borderWidth: 1 },
   instrumentalSwitch: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17 },
   audioControl: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
+  musicVariantHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   audioPlayButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
   audioTrack: { height: 4, overflow: 'hidden', borderRadius: 3 },
   audioProgress: { height: '100%', borderRadius: 3 },

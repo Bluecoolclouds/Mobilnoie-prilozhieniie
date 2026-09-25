@@ -433,6 +433,7 @@ export interface GenerationJob {
   projectId?: string | null;
   sourceAssetId?: string | null;
   resultAssetId?: string | null;
+  secondResultAssetId?: string | null;
   kind: string;
   prompt: string;
   settings: GenerationSettings;
@@ -441,7 +442,8 @@ export interface GenerationJob {
   failureCode?: string | null;
   createdAt: string;
   updatedAt: string;
-  media?: MediaPreview | null;
+  media: MediaPreview | null;
+  mediaVariants: MediaPreview[];
 }
 
 export interface GenerationList {
@@ -1218,3 +1220,4 @@ scenario?: string;
 status?: string;
 all?: boolean;
 };
+

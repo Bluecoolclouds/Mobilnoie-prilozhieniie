@@ -8,6 +8,7 @@ import {
   creditLedger,
   db,
   generationJobs,
+  mediaAssets,
   aiModels,
   pool,
   projects,
@@ -531,6 +532,57 @@ test("queues Suno music once with selected style and vocals, rejecting source me
     body: JSON.stringify({ ...request, sourceAssetId: randomUUID() }),
   });
   assert.equal(unsupportedSource.status, 400);
+});
+
+test("returns both finished music variants in history, feed, and idempotent replay", async () => {
+  const key = `music_variants_${randomUUID()}`;
+  const request = {
+    kind: "music",
+    prompt: "Две версии тихой мелодии",
+    settings: { genre: "lo-fi", instrumental: true },
+  };
+  const submit = () => fetch(`${baseUrl}/api/generations`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": key },
+    body: JSON.stringify(request),
+  });
+  const first = await submit();
+  assert.equal(first.status, 202);
+  const created = await first.json() as GenerationResponse & { mediaVariants: unknown[] };
+  assert.deepEqual(created.mediaVariants, []);
+  const assets = await db.insert(mediaAssets).values([1, 2].map((variant) => ({
+    ownerId: databaseUserId,
+    objectPath: `/objects/media/${databaseUserId}/generated/${randomUUID()}`,
+    contentType: "audio/mpeg",
+    originalName: `variant-${variant}.mp3`,
+    sizeBytes: "1024",
+    kind: "audio",
+    status: "ready",
+  }))).returning({ id: mediaAssets.id });
+  await db.update(generationJobs).set({
+    status: "completed",
+    resultAssetId: assets[0].id,
+    secondResultAssetId: assets[1].id,
+  }).where(eq(generationJobs.id, created.id));
+
+  for (const endpoint of ["/api/generations", "/api/feed"]) {
+    const response = await fetch(`${baseUrl}${endpoint}`);
+    assert.equal(response.status, 200);
+    const body = await response.json() as { data: Array<{ id: string; media: { assetId: string }; mediaVariants: Array<{ assetId: string; url: string }> }> };
+    const job = body.data.find((item) => item.id === created.id);
+    assert.deepEqual(job?.mediaVariants.map((media) => media.assetId), assets.map((asset) => asset.id));
+    assert.equal(job?.media.assetId, assets[0].id);
+    assert.ok(job?.mediaVariants.every((media) => media.url.startsWith("https://")));
+  }
+  const replay = await submit();
+  assert.equal(replay.status, 200);
+  const replayed = await replay.json() as { mediaVariants: Array<{ assetId: string }> };
+  assert.deepEqual(replayed.mediaVariants.map((media) => media.assetId), assets.map((asset) => asset.id));
+  const ledger = await db.select().from(creditLedger).where(and(
+    eq(creditLedger.userId, databaseUserId),
+    eq(creditLedger.referenceId, created.id),
+  ));
+  assert.equal(ledger.length, 1);
 });
 
 test("returns a claimed job's reserved credits exactly once after a terminal worker failure", async () => {

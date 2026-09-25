@@ -35,6 +35,7 @@ export const generationJobs = pgTable(
     creditsCost: text("credits_cost").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     resultAssetId: uuid("result_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+    secondResultAssetId: uuid("second_result_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
     failureCode: text("failure_code"),
     claimToken: uuid("claim_token"),
     claimedAt: timestamp("claimed_at", { withTimezone: true }),

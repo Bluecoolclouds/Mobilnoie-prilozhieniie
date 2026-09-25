@@ -43,14 +43,36 @@ test("polls pending and completed Suno clips without exposing streamed partial a
     data: {
       status: "SUCCESS",
       data: [
-        { status: "streaming", audio_url: "https://suno.day/partial" },
         { status: "complete", audio_url: "https://suno.day/complete.mp3" },
+        { status: "streaming", audio_url: "https://suno.day/partial" },
+      ],
+    },
+  });
+  assert.equal((await getSunoMusicTask("task_0123456789")).state, "pending");
+  globalThis.fetch = async () => Response.json({
+    code: "success",
+    data: {
+      status: "SUCCESS",
+      data: [
+        { status: "complete", audio_url: "https://suno.day/complete.mp3" },
+        { status: "complete", audio_url: "https://suno.day/second.mp3" },
       ],
     },
   });
   const result = await getSunoMusicTask("task_0123456789");
   assert.equal(result.state, "completed");
   assert.equal(result.downloadUrl, "https://suno.day/complete.mp3");
+  assert.deepEqual(result.downloadUrls, ["https://suno.day/complete.mp3", "https://suno.day/second.mp3"]);
+});
+
+test("accepts a genuinely single-clip terminal response", async () => {
+  globalThis.fetch = async () => Response.json({
+    code: "success",
+    data: { status: "SUCCESS", data: [{ status: "complete", audio_url: "https://suno.day/only.mp3" }] },
+  });
+  const result = await getSunoMusicTask("task_0123456789");
+  assert.equal(result.state, "completed");
+  assert.deepEqual(result.downloadUrls, ["https://suno.day/only.mp3"]);
 });
 
 test("does not accept a failed or empty Suno result", async () => {
@@ -60,4 +82,17 @@ test("does not accept a failed or empty Suno result", async () => {
   globalThis.fetch = async () => Response.json({ code: "success", data: { status: "SUCCESS", data: [] } });
   await assert.rejects(getSunoMusicTask("task_0123456789"), (error: unknown) =>
     error instanceof ApinetError && error.providerCode === "AI_PROVIDER_INVALID_RESPONSE");
+});
+
+test("deduplicates repeated completed clip URLs from a Suno poll", async () => {
+  globalThis.fetch = async () => Response.json({
+    code: "success",
+    data: { status: "SUCCESS", data: [
+      { status: "complete", audio_url: "https://suno.day/first.mp3" },
+      { status: "complete", audio_url: "https://suno.day/first.mp3" },
+      { status: "complete", audio_url: "https://suno.day/second.mp3" },
+    ] },
+  });
+  const result = await getSunoMusicTask("task_0123456789");
+  assert.deepEqual(result.downloadUrls, ["https://suno.day/first.mp3", "https://suno.day/second.mp3"]);
 });

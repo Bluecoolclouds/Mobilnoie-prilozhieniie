@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { ListImageModelsResponse } from "@workspace/api-zod";
@@ -7,6 +8,8 @@ import { serializeGenerationJob } from "../lib/generationResponse";
 import {
   DEFAULT_IMAGE_MODEL_ID,
   IMAGE_MODEL_CATALOG,
+  NANO_BANANA_PRO_4K_MODEL_ID,
+  imageCreditCost,
   isSupportedImageModel,
 } from "../lib/imageModels";
 import {
@@ -21,6 +24,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isSunoAvailable, SUNO_MODEL_ID } from "../lib/suno";
 
 const router: IRouter = Router();
+const secondAsset = alias(mediaAssets, "second_asset");
 const generationSettingsSchema = z.object({
   quality: z.enum(["standard", "hd", "low", "medium", "high", "auto"]).optional(),
   modelId: z.string().trim().min(1).max(160).optional(),
@@ -231,12 +235,13 @@ router.get("/video-models", requireAuth, async (_req, res, next) => {
 router.get("/generations", requireAuth, async (req, res, next) => {
   try {
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const rows = await db.select({ job: generationJobs, asset: mediaAssets })
+    const rows = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
       .from(generationJobs)
       .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
+      .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
       .where(eq(generationJobs.ownerId, user.id))
       .orderBy(desc(generationJobs.createdAt));
-    const data = await Promise.all(rows.map(({ job, asset }) => serializeGenerationJob(job, asset)));
+    const data = await Promise.all(rows.map(({ job, asset, secondAsset }) => serializeGenerationJob(job, asset, secondAsset)));
     res.json({ data });
   } catch (error) {
     next(error);
@@ -309,23 +314,21 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       return;
     }
     const user = await getOrCreateUser((req as AuthenticatedRequest).userId);
-    const [existing] = await db.select({ job: generationJobs, asset: mediaAssets })
+    const [existing] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
       .from(generationJobs)
       .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
+      .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
       .where(and(
         eq(generationJobs.ownerId, user.id),
         eq(generationJobs.idempotencyKey, idempotencyKey),
       )).limit(1);
     if (existing) {
-      res.status(200).json(await serializeGenerationJob(existing.job, existing.asset));
+      res.status(200).json(await serializeGenerationJob(existing.job, existing.asset, existing.secondAsset));
       return;
     }
     if (input.projectId) {
-          const [project] = await tx.insert(projects).values({
-            ownerId: user.id,
-            title: input.project.title,
-            description: input.project.description,
-          }).returning({ id: projects.id });
+      const [project] = await db.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, input.projectId), eq(projects.ownerId, user.id))).limit(1);
       if (!project) {
         res.status(404).json({ error: "Проект не найден" });
         return;
@@ -446,15 +449,16 @@ router.post("/generations", requireAuth, async (req, res, next) => {
       });
     } catch (error) {
       if (!(error instanceof IdempotencyRaceError)) throw error;
-      const [racingJob] = await db.select({ job: generationJobs, asset: mediaAssets })
+      const [racingJob] = await db.select({ job: generationJobs, asset: mediaAssets, secondAsset })
         .from(generationJobs)
         .leftJoin(mediaAssets, eq(generationJobs.resultAssetId, mediaAssets.id))
+        .leftJoin(secondAsset, eq(generationJobs.secondResultAssetId, secondAsset.id))
         .where(and(
           eq(generationJobs.ownerId, user.id),
           eq(generationJobs.idempotencyKey, idempotencyKey),
         )).limit(1);
       if (!racingJob) throw error;
-      res.status(200).json(await serializeGenerationJob(racingJob.job, racingJob.asset));
+      res.status(200).json(await serializeGenerationJob(racingJob.job, racingJob.asset, racingJob.secondAsset));
       return;
     }
     if (!job) {

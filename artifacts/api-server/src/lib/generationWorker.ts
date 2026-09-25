@@ -442,34 +442,42 @@ export class GenerationWorker {
         ));
     }
     const completed = await this.pollTask(job, created, signal);
-    const media = await materializeProviderResult(
-      completed,
-      job.kind,
-      signal,
-      job.kind === "music" ? "suno" : job.kind === "video" && modelId === DEFAULT_VIDEO_TEXT_MODEL_ID ? "apinet-seedance" : "apinet",
-    );
-    const stored = await storeGeneratedObject({
-      ownerId: job.ownerId,
-      contentType: media.contentType,
-      data: media.data,
-      maxBytes: job.kind === "image" ? MAX_IMAGE_BYTES : job.kind === "video" ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES,
-    });
+    const results: ApinetMediaResult[] = job.kind === "music" && completed.downloadUrls
+      ? completed.downloadUrls.map((downloadUrl) => ({ ...completed, downloadUrl }))
+      : [completed];
+    const storedResults: { objectPath: string; sizeBytes: number; contentType: GeneratedContentType }[] = [];
     try {
+      for (const result of results) {
+        const media = await materializeProviderResult(
+          result,
+          job.kind,
+          signal,
+          job.kind === "music" ? "suno" : job.kind === "video" && modelId === DEFAULT_VIDEO_TEXT_MODEL_ID ? "apinet-seedance" : "apinet",
+        );
+        const stored = await storeGeneratedObject({
+          ownerId: job.ownerId,
+          contentType: media.contentType,
+          data: media.data,
+          maxBytes: job.kind === "image" ? MAX_IMAGE_BYTES : job.kind === "video" ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES,
+        });
+        storedResults.push({ ...stored, contentType: media.contentType });
+      }
       await db.transaction(async (tx) => {
-        const [asset] = await tx.insert(mediaAssets).values({
+        const assets = await tx.insert(mediaAssets).values(storedResults.map((stored, index) => ({
           ownerId: job.ownerId,
           projectId: job.projectId,
           objectPath: stored.objectPath,
-          contentType: media.contentType,
-          originalName: `meduha-${job.kind}-${job.id}.${extensionFor(media.contentType)}`,
+          contentType: stored.contentType,
+          originalName: `meduha-${job.kind}-${job.id}${results.length > 1 ? `-${index + 1}` : ""}.${extensionFor(stored.contentType)}`,
           sizeBytes: String(stored.sizeBytes),
           kind: job.kind === "music" ? "audio" : job.kind,
           status: "ready",
-        }).returning({ id: mediaAssets.id });
+        }))).returning({ id: mediaAssets.id });
         const [updated] = await tx.update(generationJobs)
           .set({
             status: "completed",
-            resultAssetId: asset.id,
+            resultAssetId: assets[0].id,
+            secondResultAssetId: assets[1]?.id ?? null,
             failureCode: null,
             claimToken: null,
             claimedAt: null,
@@ -484,7 +492,7 @@ export class GenerationWorker {
         if (!updated) throw new Error("Generation claim was lost before completion");
       });
     } catch (error) {
-      await deleteObject(stored.objectPath);
+      await Promise.allSettled(storedResults.map((stored) => deleteObject(stored.objectPath)));
       throw error;
     }
     logger.info({ jobId: job.id, kind: job.kind }, "Generation job completed");
