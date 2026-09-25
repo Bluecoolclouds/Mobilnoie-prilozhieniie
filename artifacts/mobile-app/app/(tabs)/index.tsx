@@ -35,6 +35,7 @@ import {
 import colors from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import { runtimeConfig } from '@/constants/runtime-config';
+import { creditState } from '@/components/credit-state';
 import {
   getGetCurrentUserQueryKey,
   getGetCreditLedgerQueryKey,
@@ -215,6 +216,13 @@ const presets = [
 const feedPresetIndices: [number[], number[]] = [[0, 6, 3, 8, 4], [1, 7, 2, 9, 5]];
 
 const STARTING_CREDITS = 8;
+function BalanceReadout({ theme, credits, error, onRetry }: {
+  theme: Theme; credits: number | null; error: boolean; onRetry: () => void;
+}) {
+  if (credits !== null) return <Text testID="credit-balance" style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>;
+  if (error) return <View testID="credit-error"><Text style={{ color: theme.mutedForeground }}>Не удалось загрузить баланс</Text><Pressable testID="retry-credits" accessibilityRole="button" onPress={onRetry}><Text style={{ color: theme.tint }}>Повторить</Text></Pressable></View>;
+  return <Text testID="credit-loading" style={{ color: theme.mutedForeground }}>Загружаем баланс…</Text>;
+}
 const MUSIC_UNAVAILABLE_MESSAGE = 'Генерация музыки пока временно недоступна.';
 const BOTTOM_NAV_HEIGHT = 64;
 const BOTTOM_NAV_BOTTOM_OFFSET = 12;
@@ -898,12 +906,13 @@ function AuthenticatedMeduhaApp() {
   const { user: clerkUser } = useUser();
   const queryClient = useQueryClient();
   const accountActive = isSignedIn === true;
-  const currentUserQuery = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), enabled: accountActive } });
+  const accountId = clerkUser?.id;
+  const currentUserQuery = useGetCurrentUser({ query: { queryKey: [...getGetCurrentUserQueryKey(), accountId], enabled: accountActive && !!accountId, refetchOnMount: 'always' } });
   const projectsQuery = useListProjects({ query: { queryKey: getListProjectsQueryKey(), enabled: accountActive } });
   const generationsQuery = useListGenerations({ query: { queryKey: getListGenerationsQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
   const feedQuery = useGetPersonalFeed({ query: { queryKey: getGetPersonalFeedQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
   const assetsQuery = useListAssets({ query: { queryKey: getListAssetsQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
-  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: getGetCreditLedgerQueryKey(), enabled: accountActive, refetchInterval: 10_000 } });
+  const creditLedgerQuery = useGetCreditLedger({ query: { queryKey: [...getGetCreditLedgerQueryKey(), accountId], enabled: accountActive && !!accountId, refetchInterval: 10_000, refetchOnMount: 'always' } });
   const imageModelsQuery = useListImageModels({
     query: {
       queryKey: getListImageModelsQueryKey(),
@@ -997,7 +1006,13 @@ function AuthenticatedMeduhaApp() {
     || currentUserQuery.isError
     || assetsQuery.isError
   );
-  const credits = creditLedgerQuery.data?.balance ?? currentUserQuery.data?.creditsBalance ?? 0;
+  const balanceState = creditState(accountActive ? accountId : undefined, creditLedgerQuery.data?.balance, currentUserQuery.data?.creditsBalance, creditLedgerQuery.isError && currentUserQuery.isError);
+  const credits = balanceState.status === 'ready' ? balanceState.balance : null;
+  const creditError = balanceState.status === 'error';
+  const retryCredits = () => {
+    void currentUserQuery.refetch();
+    void creditLedgerQuery.refetch();
+  };
   const theme = isDark ? colors.dark : colors.light;
   const webTopInset = Platform.OS === 'web' ? Math.max(insets.top, 67) : insets.top;
   const webBottomInset = Platform.OS === 'web' ? Math.max(insets.bottom, 34) : insets.bottom;
@@ -1161,6 +1176,10 @@ function AuthenticatedMeduhaApp() {
       const model = videoModels.find(m => m.id === selectedVideoModelId);
       const option = model?.creditOptions.find(o => o.durationSeconds === videoDuration && o.resolution === videoResolution);
       cost = option ? option.credits : 3;
+    }
+    if (credits === null) {
+      toast('Баланс пока недоступен. Повторите запрос.');
+      return;
     }
     if (credits < cost) {
       toast('Недостаточно кредитов для этого запуска');
@@ -1533,6 +1552,10 @@ function AuthenticatedMeduhaApp() {
     const cost = proposal.kind === 'image'
       ? selectedImageModel?.qualityOptions?.[selectedOptionIndex]?.credits ?? selectedImageModel?.credits ?? 2
       : 3;
+    if (credits === null) {
+      toast('Баланс пока недоступен. Повторите запрос.');
+      return;
+    }
     if (credits < cost) {
       toast('Недостаточно кредитов для этого запуска');
       return;
@@ -1689,6 +1712,8 @@ function AuthenticatedMeduhaApp() {
           theme={theme}
           mode={mode}
           credits={credits}
+          creditError={creditError}
+          onRetryCredits={retryCredits}
           projectTitle={projectTitle}
           prompt={prompt}
           reference={sourceReference}
@@ -1805,11 +1830,14 @@ function AuthenticatedMeduhaApp() {
         <ProfileScreen
           theme={theme}
           credits={credits}
+          creditError={creditError}
+          onRetryCredits={retryCredits}
           user={currentUserQuery.data}
           projects={projectsQuery.data?.data ?? []}
           generations={generationsQuery.data?.data ?? []}
           assets={assetsQuery.data?.data ?? []}
           creditEntries={creditLedgerQuery.data?.data ?? []}
+          creditHistoryStatus={creditLedgerQuery.data ? 'ready' : creditLedgerQuery.isError ? 'error' : 'loading'}
           profileTab={profileTab}
           isDark={isDark}
           avatarUrl={clerkUser?.imageUrl}
@@ -1853,6 +1881,8 @@ function AuthenticatedMeduhaApp() {
         theme={theme}
         isSignedIn={accountActive}
         credits={credits}
+        creditError={creditError}
+        onRetryCredits={retryCredits}
           imageAvailable={imageAvailable}
           videoAvailable={videoAvailable}
           musicAvailable={musicAvailable}
@@ -1874,10 +1904,13 @@ function AuthenticatedMeduhaApp() {
     );
   }, [
     credits,
+    creditError,
+    accountId,
     currentUserQuery.data,
     clerkUser?.imageUrl,
     assetsQuery.data,
     creditLedgerQuery.data,
+    creditLedgerQuery.isError,
     feedQuery.data,
     feedQuery.isLoading,
     generationsQuery.data,
@@ -1982,6 +2015,8 @@ function StudioScreen({
   theme,
   isSignedIn,
   credits,
+  creditError,
+  onRetryCredits,
   imageAvailable,
   videoAvailable,
   musicAvailable,
@@ -1999,7 +2034,9 @@ function StudioScreen({
 }: {
   theme: Theme;
   isSignedIn: boolean;
-  credits: number;
+  credits: number | null;
+  creditError: boolean;
+  onRetryCredits: () => void;
   imageAvailable: boolean;
   videoAvailable: boolean;
   musicAvailable: boolean;
@@ -2039,7 +2076,7 @@ function StudioScreen({
           {isSignedIn ? (
             <View style={[styles.creditCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.creditLabel, { color: theme.mutedForeground }]}>Бесплатный план</Text>
-              <Text style={[styles.creditValue, { color: theme.foreground }]}>{credits}<Text style={[styles.creditUnit, { color: theme.mutedForeground }]}> кредитов</Text></Text>
+              <BalanceReadout theme={theme} credits={credits} error={creditError} onRetry={onRetryCredits} />
             </View>
           ) : (
             <Pressable
@@ -2899,6 +2936,8 @@ function CreatorScreen({
   theme,
   mode,
   credits,
+  creditError,
+  onRetryCredits,
   projectTitle,
   prompt,
   reference,
@@ -2948,7 +2987,9 @@ function CreatorScreen({
 }: {
   theme: Theme;
   mode: CreationMode;
-  credits: number;
+  credits: number | null;
+  creditError: boolean;
+  onRetryCredits: () => void;
   projectTitle: string;
   prompt: string;
   reference: SourceReference | null;
@@ -3151,8 +3192,8 @@ function CreatorScreen({
         {reference && mode !== 'Видео' ? <View testID="creator-reference" style={[styles.creatorReference, { backgroundColor: theme.card, borderColor: theme.border }]}>{reference.asset.contentType.startsWith('image/') ? <Image source={{ uri: reference.previewUri }} style={styles.creatorReferenceImage} /> : <View style={[styles.creatorReferenceVideo, { backgroundColor: theme.accent }]}><Feather name="film" size={17} color={theme.tint} /></View>}<View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{mode === 'Музыка' ? 'Удалите референс для Suno' : 'Референс прикреплён'}</Text><Text numberOfLines={1} style={[styles.cardDetail, { color: theme.mutedForeground }]}>{reference.asset.originalName}</Text></View><Pressable testID="creator-remove-reference" accessibilityRole="button" accessibilityLabel="Удалить референс" onPress={onRemoveReference} style={styles.chatReferenceRemove}><Feather name="x" size={17} color={theme.tint} /></Pressable></View> : null}
         <SectionTitle theme={theme} title={mode === 'Музыка' ? 'Бриф для трека' : 'Промпт'} />
         <TextInput testID="generation-prompt" value={prompt} onChangeText={onPromptChange} multiline style={[styles.textInput, { backgroundColor: theme.elevated, borderColor: theme.input, color: theme.foreground }]} placeholderTextColor={theme.mutedForeground} />
-        <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><Text style={[styles.creditNoticeText, { color: theme.mutedForeground }]}>Доступно {credits} кредитов</Text></View>
-        <Pressable testID="generate-button" disabled={generating || !canGenerate} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !canGenerate ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="clock" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : canGenerate ? `Создать · ${cost} кредита` : mode === 'Музыка' ? 'Временно недоступна' : 'Генерации скоро'}</Text></Pressable>
+        <View style={[styles.creditNotice, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name="credit-card" size={15} color={theme.success} /><BalanceReadout theme={theme} credits={credits} error={creditError} onRetry={onRetryCredits} /></View>
+        <Pressable testID="generate-button" disabled={generating || !canGenerate || credits === null} onPress={onGenerate} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: generating || !canGenerate || credits === null ? 0.5 : 1 }]}>{generating ? <ActivityIndicator color={theme.primaryForeground} /> : <Feather name="clock" size={16} color={theme.primaryForeground} />}<Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>{generating ? 'Создаём…' : canGenerate ? `Создать · ${cost} кредита` : mode === 'Музыка' ? 'Временно недоступна' : 'Генерации скоро'}</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -3161,11 +3202,14 @@ function CreatorScreen({
 function ProfileScreen({
   theme,
   credits,
+  creditError,
+  onRetryCredits,
   user,
   projects,
   generations,
   assets,
   creditEntries,
+  creditHistoryStatus,
   profileTab,
   isDark,
   avatarUrl,
@@ -3180,12 +3224,15 @@ function ProfileScreen({
   onSignOut,
 }: {
   theme: Theme;
-  credits: number;
+  credits: number | null;
+  creditError: boolean;
+  onRetryCredits: () => void;
   user?: User;
   projects: Project[];
   generations: GenerationJob[];
   assets: Asset[];
   creditEntries: CreditEntry[];
+  creditHistoryStatus: 'loading' | 'error' | 'ready';
   profileTab: 'Все' | 'Проекты' | 'Генерации';
   isDark: boolean;
   avatarUrl?: string;
@@ -3213,14 +3260,14 @@ function ProfileScreen({
   return (
     <KeyboardAwareScrollViewCompat showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} bottomOffset={70}>
       <View style={styles.profileHeader}><Text style={[styles.headerTitle, { color: theme.foreground }]}>Профиль</Text><View style={styles.profileActions}><Pressable onPress={onToggleTheme} accessibilityLabel="Сменить тему" style={[styles.headerButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Feather name={isDark ? 'sun' : 'moon'} size={16} color={theme.foreground} /></Pressable><Pressable onPress={() => setSettingsOpen((value) => !value)} style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsText, { color: theme.foreground }]}>Настройки</Text></Pressable></View></View>
-      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Доступно {credits} стартовых кредитов. Списание начнётся только после запуска работающих генераций.</Text></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}><View style={[styles.planValue, { backgroundColor: theme.tint, width: `${Math.min(credits, STARTING_CREDITS) / STARTING_CREDITS * 100}%` }]} /></View></View>
+      <View style={styles.pagePadding}><View style={[styles.planCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Free Studio</Text><BalanceReadout theme={theme} credits={credits} error={creditError} onRetry={onRetryCredits} /></View><View style={[styles.planTrack, { backgroundColor: theme.input }]}>{credits !== null ? <View style={[styles.planValue, { backgroundColor: theme.tint, width: `${Math.max(0, Math.min(credits, STARTING_CREDITS)) / STARTING_CREDITS * 100}%` }]} /> : null}</View></View>
         <View style={styles.profileIdentity}><LinearGradient colors={[theme.primary, theme.success]} style={styles.avatar}>{avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Image source={meduhaMark} style={[styles.avatarMark, { tintColor: theme.primaryForeground }]} resizeMode="contain" />}</LinearGradient><View style={styles.flexOne}><Text style={[styles.profileName, { color: theme.foreground }]}>{displayName}</Text><Text style={[styles.profileHandle, { color: theme.mutedForeground }]}>{handle} · креатор</Text><Text style={[styles.profileBio, { color: theme.secondaryForeground }]}>Кинематографичные истории и движение.</Text></View></View>
         <View style={styles.metrics}><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{projects.length} </Text>проектов</Text><Text style={[styles.metric, { color: theme.mutedForeground }]}><Text style={[styles.metricNumber, { color: theme.foreground }]}>{generations.length} </Text>генераций</Text></View>
-        <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
+        <View style={[styles.statRow, { backgroundColor: theme.border }]}>{[['Free', 'План'], [credits === null ? '—' : String(credits), 'Кредиты']].map(([value, label]) => <View key={label} style={[styles.stat, { backgroundColor: theme.card }]}><Text style={[styles.statValue, { color: theme.foreground }]}>{value}</Text><Text style={[styles.statLabel, { color: theme.mutedForeground }]}>{label}</Text></View>)}</View>
         <Pressable onPress={() => onToast('Редактирование профиля появится в следующем обновлении')} style={[styles.primaryButton, { backgroundColor: theme.primary }]}><Text style={[styles.primaryButtonText, { color: theme.primaryForeground }]}>Редактировать профиль</Text></Pressable>
         {settingsOpen ? <View style={[styles.settingsPanel, { backgroundColor: theme.card, borderColor: theme.border }]}><Text style={[styles.settingsTitle, { color: theme.foreground }]}>Настройки</Text><View style={styles.settingRow}><View><Text style={[styles.cardTitle, { color: theme.foreground }]}>Оформление</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{isDark ? 'Тёмная тема' : 'Светлая тема'}</Text></View><Pressable onPress={onToggleTheme} style={[styles.settingAction, { backgroundColor: theme.secondary }]}><Text style={[styles.settingsText, { color: theme.secondaryForeground }]}>Изменить</Text></Pressable></View></View> : null}
         <SectionTitle theme={theme} title="Журнал кредитов" caption="Операции из вашего баланса." />
-        {creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
+        {creditHistoryStatus !== 'ready' ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{creditHistoryStatus === 'loading' ? 'Загружаем историю кредитов…' : 'Не удалось загрузить историю кредитов.'}</Text> : creditEntries.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Операций пока нет.</Text> : <View style={[styles.ledgerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>{creditEntries.slice(0, 5).map((entry) => <View key={entry.id} style={[styles.ledgerRow, { borderBottomColor: theme.border }]}><View style={styles.flexOne}><Text style={[styles.cardTitle, { color: theme.foreground }]}>{creditReasonLabel(entry.reason)}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{new Date(entry.createdAt).toLocaleDateString('ru-RU')}</Text></View><Text style={[styles.ledgerAmount, { color: entry.amount >= 0 ? theme.success : theme.tint }]}>{entry.amount >= 0 ? '+' : ''}{entry.amount}</Text></View>)}</View>}
         <SectionTitle theme={theme} title="Исходные материалы" caption="Удаление очищает файл из хранилища." />
         {assets.length === 0 ? <Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>Загруженных исходников пока нет.</Text> : <View style={styles.assetList}>{assets.map((asset) => <View key={asset.id} style={[styles.assetCard, { backgroundColor: theme.card, borderColor: theme.border }]}><View style={[styles.assetIcon, { backgroundColor: theme.accent }]}><Feather name={asset.kind === 'video' ? 'film' : asset.kind === 'audio' ? 'music' : 'image'} size={15} color={theme.tint} /></View><View style={styles.flexOne}><Text numberOfLines={1} style={[styles.cardTitle, { color: theme.foreground }]}>{asset.originalName}</Text><Text style={[styles.cardDetail, { color: theme.mutedForeground }]}>{cutoutPendingId === asset.id ? 'Удаляем фон…' : asset.kind === 'background-cutout' ? 'PNG · прозрачный фон' : asset.status === 'ready' ? 'Сохранён в профиле' : 'Загружается'}</Text>{asset.status === 'ready' && asset.kind === 'image' && Number(asset.sizeBytes) <= 10 * 1024 * 1024 ? <Pressable testID={`remove-background-${asset.id}`} accessibilityRole="button" disabled={cutoutPendingId !== null} onPress={() => onRemoveBackground(asset)}><Text style={[styles.cardDetail, { color: theme.tint }]}>Удалить фон · Bria RMBG</Text></Pressable> : asset.kind === 'background-cutout' ? <Pressable testID={`view-cutout-${asset.id}`} accessibilityRole="button" onPress={() => onViewCutout(asset)}><Text style={[styles.cardDetail, { color: theme.tint }]}>Посмотреть PNG</Text></Pressable> : null}</View>{cutoutPendingId === asset.id ? <ActivityIndicator color={theme.tint} /> : null}<Pressable testID={`delete-asset-${asset.id}`} onPress={() => onDeleteAsset(asset)} accessibilityLabel={`Удалить ${asset.originalName}`} style={[styles.deleteAssetButton, { borderColor: theme.border }]}><Feather name="trash-2" size={15} color={theme.tint} /></Pressable></View>)}</View>}
         <SectionTitle theme={theme} title="Поддержка и данные" caption="Документы и управление личными данными." />
