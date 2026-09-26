@@ -56,46 +56,48 @@
 <body>
   <main>
     <div class="eyebrow">Внутренний расчёт · Meduha</div>
-    <h1>Сколько стоит один кредит</h1>
-    <p class="intro">Можно ли продавать 200 кредитов за $15? Ниже расчёт для GPT Image 2, Nano Banana Pro, Seedance 2.5 (480p) и Seedance 2.0 Fast (720p). Жёлтые поля можно менять: все суммы пересчитаются.</p>
-    <div class="notice"><strong>Это сценарий, а не действующий тариф.</strong> $1,36 для Seedance 2.0 Fast считается ценой <em>одного ролика</em> предположительно на 5–8 секунд в 720p, а не ценой секунды. Длительность и тариф поставщика надо подтвердить. Продажу пакета и новые списания в приложении этот файл не включает.</div>
+    <h1>Пакет $15: как у Higgsfield</h1>
+    <p class="intro">Ориентир: за $15 у Higgsfield можно получить 11 видео Seedance или 100 фото Nano Banana Pro. Проверяем, как приблизиться к этим количествам в Meduha через пакет из 200 кредитов. Жёлтые поля можно менять.</p>
+    <div class="notice"><strong>Розничный ориентир — не себестоимость.</strong> $15 ÷ 11 ≈ $1,36 за видео и $15 ÷ 100 = $0,15 за фото — это расчётные цены предложения Higgsfield, а не подтверждённые расходы Meduha у поставщика. Модель и длительность видео Seedance у Higgsfield здесь не проверены. Количества ниже считаются <em>альтернативными</em> способами потратить один пакет, не суммируются. Новые тарифы в приложении не включены.</div>
 
     <section class="panel" aria-labelledby="inputs-heading">
       <h2 id="inputs-heading">Исходные данные</h2>
       <div class="grid">
         <label>Курс, ₽ / $1<small>Ваше значение</small><input id="rate" type="number" min="0.01" step="0.01" value="85"></label>
         <label>GPT Image 2, $ / изображение<small>Ваше значение</small><input id="image-cost" type="number" min="0" step="0.01" value="0.12"></label>
-        <label>Nano Banana Pro, $ / изображение<small>Ваше значение</small><input id="nano-cost" type="number" min="0" step="0.01" value="0.15"></label>
+        <label>Higgsfield, $ / пакет<small>Розничный ориентир</small><input id="higgs-usd" type="number" min="0.01" step="0.01" value="15"></label>
         <label>Seedance 2.5 480p, $ / сек.<small>Ваше значение</small><input id="video-cost" type="number" min="0" step="0.01" value="0.14"></label>
-        <label>Seedance 2.0 Fast 720p, $ / ролик<small>Длительность 5–8 сек. не подтверждена</small><input id="fast-cost" type="number" min="0" step="0.01" value="1.36"></label>
+        <label>Higgsfield, видео Seedance<small>За пакет, по вашим данным</small><input id="higgs-videos" type="number" min="1" step="1" value="11"></label>
+        <label>Higgsfield, фото Nano Pro<small>За пакет, по вашим данным</small><input id="higgs-photos" type="number" min="1" step="1" value="100"></label>
         <label>Цена пакета, $<small>Сценарий продажи</small><input id="pack-usd" type="number" min="0.01" step="0.01" value="15"></label>
         <label>Кредитов в пакете<small>Сценарий продажи</small><input id="pack-credits" type="number" min="1" step="1" value="200"></label>
         <label>GPT Image 2, кредитов / фото<small>Сейчас: 2</small><input id="image-credits" type="number" min="1" step="1" value="2"></label>
         <label>Nano Banana Pro, кредитов / фото<small>Ваше предложение: 2</small><input id="nano-credits" type="number" min="1" step="1" value="2"></label>
+        <label>Seedance, кредитов / ролик<small>Сценарий: 18, не текущая цена</small><input id="fast-credits" type="number" min="1" step="1" value="18"></label>
         <label>Seedance 2.5, кредитов / сек.<small>Предыдущее предложение: 2</small><input id="video-credits" type="number" min="1" step="1" value="2"></label>
         <label>Целевая валовая маржа<small>До налогов и комиссий, %</small><input id="target-margin" type="number" min="0" max="99" step="1" value="40"></label>
       </div>
-      <p class="hint">Валовая маржа = (цена продажи − себестоимость генерации) / цена продажи. Это не чистая прибыль.</p>
-      <p id="input-error" class="error" role="alert">Проверьте значения: курс и цена пакета больше нуля, количества кредитов — целые положительные числа, маржа — от 0 до 99%.</p>
+      <p class="hint">Валовая маржа = (цена продажи − <em>реальная</em> себестоимость генерации) / цена продажи. Для Nano Banana Pro и видео Seedance по ориентиру Higgsfield её пока нельзя рассчитать: фактические затраты Meduha не заданы.</p>
+      <p id="input-error" class="error" role="alert">Проверьте значения: курс и цены пакетов больше нуля, количества и списания кредитов — целые положительные числа, маржа — от 0 до 99%.</p>
     </section>
 
     <div class="cards" aria-live="polite">
-      <div class="card"><div class="label">1 кредит в пакете $15 / 200</div><div class="value" id="credit-summary">6,375 ₽</div><div class="sub" id="unit-usd">$0,075 за кредит</div></div>
-      <div class="card"><div class="label">Nano Banana Pro · 2 кредита</div><div class="value" id="nano-summary">0% маржи</div><div class="sub" id="nano-summary-cost">Продажа = себестоимость $0,15</div></div>
+      <div class="card"><div class="label" id="credit-label">1 кредит в пакете $15 / 200</div><div class="value" id="credit-summary">6,375 ₽</div><div class="sub" id="unit-usd">$0,075 за кредит</div></div>
+      <div class="card"><div class="label">Наш пакет · только Nano Pro</div><div class="value" id="nano-summary">100 фото</div><div class="sub" id="nano-summary-cost">2 кр. за фото</div></div>
+      <div class="card"><div class="label">Наш пакет · только видео Seedance</div><div class="value" id="fast-summary">11 видео</div><div class="sub" id="fast-summary-cost">18 кр. за ролик · 2 кр. останется</div></div>
       <div class="card"><div class="label">Seedance 2.5 480p · 5 сек.</div><div class="value" id="video-summary">10 кр. · 63,75 ₽</div><div class="sub" id="video-summary-cost">Себестоимость 59,50 ₽</div></div>
-      <div class="card"><div class="label">Seedance 2.0 Fast · ролик 720p</div><div class="value" id="fast-summary">31 кр.</div><div class="sub" id="fast-summary-cost">Для целевой маржи 40%</div></div>
     </div>
 
     <section class="panel" aria-labelledby="comparison-heading">
-      <h2 id="comparison-heading">Что даёт пакет за $15</h2>
-      <p class="small" style="margin-bottom:16px">«Сейчас» — только известная логика списания из приложения: GPT Image 2 = 2 кредита; Seedance 2.5 480p = 1 + округление длительности до блоков по 5 секунд. Nano Banana Pro за 2 кредита и Seedance 2.0 Fast — новые предположения, <strong>не действующие тарифы</strong>. В приложении есть Nano Banana Pro <strong>4K за 6 кредитов</strong>; это не тождественно вашему сценарию Nano Banana Pro по $0,15.</p>
+      <h2 id="comparison-heading">Ориентир Higgsfield и сценарий Meduha</h2>
+      <p class="small" style="margin-bottom:16px">«Сейчас» — только известная логика списания из приложения: GPT Image 2 = 2 кредита; Seedance 2.5 480p = 1 + округление длительности до блоков по 5 секунд. Nano Banana Pro за 2 кредита и Seedance за 18 кредитов — <strong>только сценарий</strong>. В приложении есть Nano Banana Pro <strong>4K за 6 кредитов</strong>; нельзя считать его тем же продуктом без проверки параметров.</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Операция</th><th>Себест., $</th><th>Себест., ₽</th><th>Сейчас, кр.</th><th>План, кр.</th><th>Цена по пакету, ₽</th><th>Валовая маржа</th><th>Мин. кр. для цели</th></tr></thead>
+          <thead><tr><th>Операция</th><th>Higgsfield, $/шт.</th><th>Расход Meduha, $</th><th>Сейчас, кр.</th><th>План, кр.</th><th>Цена по пакету, ₽</th><th>Валовая маржа</th><th>Мин. кр. для цели</th></tr></thead>
           <tbody id="comparison"></tbody>
         </table>
       </div>
-      <p class="hint">Минимум кредитов — округление вверх для <em>каждой операции</em>; для единой ставки «кредитов/сек.» надо отдельно округлить стоимость одной секунды. Seedance 2.0 Fast рассматривается как один ролик за $1,36 независимо от предварительной оценки длительности 5–8 сек.</p>
+      <p class="hint">Ориентир Higgsfield — не расход Meduha. Прочерк в марже и минимуме кредитов означает, что себестоимость у нашего поставщика неизвестна. Минимум для Seedance 2.5 рассчитан на одну операцию; единую ставку за секунду следует округлять отдельно.</p>
       <div class="narrative" id="analysis" aria-live="polite"></div>
     </section>
 
@@ -105,21 +107,21 @@
         <div class="table-wrap">
           <table style="min-width:300px"><thead><tr><th>Кредитов</th><th>Эквивалент цены</th></tr></thead><tbody id="packages"></tbody></table>
         </div>
-        <p class="hint">Предлагается только один пакет: 200 кредитов. Остальные строки — доля его стоимости, а не отдельные товары в магазине. Изменение курса пересчитывает рубли, но не долларовую маржу.</p>
+        <p class="hint">Предлагается только один пакет; остальные строки — доля его стоимости, а не отдельные товары. Курс влияет на рубли, но не на долларовую цену.</p>
       </section>
       <section class="panel">
         <h2>Что не включено</h2>
         <ul>
           <li>Эквайринг, налоги, комиссии платформ, возвраты и обслуживание инфраструктуры.</li>
           <li>Неудачные генерации, за которые провайдер всё же взял плату, и бесплатные бонусные кредиты.</li>
-          <li>Другие модели, иные параметры качества, возможная доплата за длительность Seedance 2.0 Fast и динамические цены поставщика.</li>
+          <li>Реальная стоимость Nano Banana Pro и конкретного видео Seedance для Meduha, ограничения подписки Higgsfield, другие модели и параметры качества.</li>
         </ul>
-        <p class="hint">Закупочные доллары — внутренние исходные данные. Пользователю приложения следует показывать только кредиты и публичную цену.</p>
+        <p class="hint">Известные закупочные доллары — внутренние исходные данные. Пользователю приложения следует показывать только кредиты и публичную цену.</p>
       </section>
     </div>
   </main>
   <script>
-    const ids = ['rate','image-cost','nano-cost','video-cost','fast-cost','pack-usd','pack-credits','image-credits','nano-credits','video-credits','target-margin'];
+    const ids = ['rate','image-cost','higgs-usd','video-cost','higgs-videos','higgs-photos','pack-usd','pack-credits','image-credits','nano-credits','fast-credits','video-credits','target-margin'];
     const rub = n => `${new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 0, maximumFractionDigits: 2}).format(n)} ₽`;
     const preciseRub = n => `${new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n)} ₽`;
     const unitRub = n => `${new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 0, maximumFractionDigits: 3}).format(n)} ₽`;
@@ -129,13 +131,16 @@
     const text = (id, value) => { document.getElementById(id).textContent = value; };
     const num = id => document.getElementById(id).valueAsNumber;
     function render() {
-      const [rate, imageUsd, nanoUsd, videoUsd, fastUsd, packUsd, packCredits, imageCredits, nanoCredits, videoCredits, targetPercent] = ids.map(num);
+      const [rate, imageUsd, higgsUsd, videoUsd, higgsVideos, higgsPhotos, packUsd, packCredits, imageCredits, nanoCredits, fastCredits, videoCredits, targetPercent] = ids.map(num);
       const valid = ids.map(num).every(Number.isFinite)
-        && rate > 0 && packUsd > 0 && imageUsd >= 0 && nanoUsd >= 0 && videoUsd >= 0 && fastUsd >= 0
+        && rate > 0 && packUsd > 0 && higgsUsd > 0 && imageUsd >= 0 && videoUsd >= 0
+        && Number.isInteger(higgsVideos) && higgsVideos > 0
+        && Number.isInteger(higgsPhotos) && higgsPhotos > 0
         && Number.isInteger(packCredits) && packCredits > 0
         && Number.isInteger(videoCredits) && videoCredits > 0
         && Number.isInteger(imageCredits) && imageCredits > 0
         && Number.isInteger(nanoCredits) && nanoCredits > 0
+        && Number.isInteger(fastCredits) && fastCredits > 0
         && targetPercent >= 0 && targetPercent < 100;
       document.getElementById('input-error').style.display = valid ? 'none' : 'block';
       if (!valid) return;
@@ -143,51 +148,45 @@
       const creditUsd = packUsd / packCredits;
       const creditRub = creditUsd * rate;
       const minimumCredits = cost => Math.max(1, Math.ceil(cost / (creditUsd * (1 - target)) - 1e-10));
-      const fastMin = minimumCredits(fastUsd);
-      const videoSecondsMin = minimumCredits(videoUsd);
-      const nanoMargin = 1 - nanoUsd / (nanoCredits * creditUsd);
+      const nanoCount = Math.floor(packCredits / nanoCredits);
+      const fastCount = Math.floor(packCredits / fastCredits);
+      const fastRemainder = packCredits % fastCredits;
       const videoMargin = 1 - videoUsd / (videoCredits * creditUsd);
+      text('credit-label', `1 кредит в пакете ${usd(packUsd)} / ${packCredits}`);
       text('credit-summary', unitRub(creditRub));
       text('unit-usd', `${unitUsd(creditUsd)} за кредит`);
-      text('nano-summary', `${percent(nanoMargin)} маржи`);
-      text('nano-summary-cost', `${nanoCredits} кр. = ${usd(nanoCredits * creditUsd)}; себестоимость ${usd(nanoUsd)}`);
+      text('nano-summary', `${nanoCount} фото`);
+      text('nano-summary-cost', `${nanoCredits} кр. / фото · ${usd(nanoCredits * creditUsd)} в пакете`);
+      text('fast-summary', `${fastCount} видео`);
+      text('fast-summary-cost', `${fastCredits} кр. / ролик · ${fastRemainder} кр. останется`);
       text('video-summary', `${5 * videoCredits} кр. · ${rub(5 * videoCredits * creditRub)}`);
       text('video-summary-cost', `Себестоимость ${preciseRub(5 * videoUsd * rate)}; маржа ${percent(videoMargin)}`);
-      text('fast-summary', `${fastMin} кр.`);
-      text('fast-summary-cost', `Минимум для ${targetPercent}% маржи · ${rub(fastMin * creditRub)}`);
 
       const rows = [
         {name:'GPT Image 2 · 1 фото',cost:imageUsd,current:2,planned:imageCredits},
-        {name:'Nano Banana Pro · 1 фото',cost:nanoUsd,current:null,planned:nanoCredits},
+        {name:'Nano Banana Pro · 1 фото',benchmark:higgsUsd/higgsPhotos,current:null,planned:nanoCredits},
         ...[4,5,6,8,10,15,20,30].map(seconds => ({
           name:`Seedance 2.5 480p · ${seconds} сек.`,cost:seconds * videoUsd,
           current:1 + Math.ceil(seconds / 5),planned:seconds * videoCredits
         })),
-        {name:'Seedance 2.0 Fast 720p · ролик 5–8 сек.?',cost:fastUsd,current:null,planned:fastMin}
+        {name:'Видео Seedance · аналог Higgsfield',benchmark:higgsUsd/higgsVideos,current:null,planned:fastCredits}
       ];
-      document.getElementById('comparison').innerHTML = rows.map(({name,cost,current,planned}) => {
+      document.getElementById('comparison').innerHTML = rows.map(({name,benchmark,cost,current,planned}) => {
         const sale = planned * creditUsd;
-        const margin = 1 - cost / sale;
-        return `<tr><td>${name}</td><td>${usd(cost)}</td><td>${preciseRub(cost * rate)}</td><td>${current ?? '—'}</td><td><strong>${planned}</strong></td><td>${rub(sale * rate)}</td><td class="${margin < target ? 'bad' : 'good'}">${percent(margin)}</td><td><strong>${minimumCredits(cost)}</strong></td></tr>`;
+        const margin = cost === undefined ? null : 1 - cost / sale;
+        return `<tr><td>${name}</td><td>${benchmark === undefined ? '—' : usd(benchmark)}</td><td>${cost === undefined ? 'неизвестно' : usd(cost)}</td><td>${current ?? '—'}</td><td><strong>${planned}</strong></td><td>${rub(sale * rate)}</td><td class="${margin === null ? 'muted' : margin < target ? 'bad' : 'good'}">${margin === null ? '—' : percent(margin)}</td><td>${cost === undefined ? '—' : `<strong>${minimumCredits(cost)}</strong>`}</td></tr>`;
       }).join('');
-      document.getElementById('packages').innerHTML = [1,10,50,100,packCredits]
+      document.getElementById('packages').innerHTML = [1,nanoCredits,fastCredits,10,50,100,packCredits]
         .filter((credits,index,array) => array.indexOf(credits) === index)
         .map(credits => `<tr><td>${credits}${credits === packCredits ? ' · пакет' : ''}</td><td>${usd(credits * creditUsd)} / ${rub(credits * creditRub)}</td></tr>`).join('');
 
       const fiveCurrentLoss = 2 * creditRub - 5 * videoUsd * rate;
-      const currentFloorUsd = Math.max(...Array.from({length:27}, (_,i) => {
-        const seconds = i + 4;
-        return seconds * videoUsd / ((1 + Math.ceil(seconds / 5)) * (1 - target));
-      }), imageUsd / (2 * (1 - target)));
-      const priceNeededForPlan = Math.max(imageUsd / imageCredits, nanoUsd / nanoCredits, videoUsd / videoCredits)
+      const priceNeededForKnown = Math.max(imageUsd / imageCredits, videoUsd / videoCredits)
         * packCredits / (1 - target);
-      const nanoBreakEven = Math.max(1, Math.ceil(nanoUsd / creditUsd - 1e-10));
-      const fastBreakEven = Math.max(1, Math.ceil(fastUsd / creditUsd - 1e-10));
       document.getElementById('analysis').innerHTML =
-        `<p><strong>Пакет ${usd(packUsd)} / ${packCredits} кредитов:</strong> ${unitUsd(creditUsd)} (${unitRub(creditRub)}) за кредит. Nano Banana Pro за ${nanoCredits} кредита стоит покупателю ${usd(nanoCredits * creditUsd)} при себестоимости ${usd(nanoUsd)}: маржа ${percent(nanoMargin)}. Безубыточность начинается с ${nanoBreakEven} кр., целевая маржа ${percent(target)} — с ${minimumCredits(nanoUsd)} кр. GPT Image 2 для той же цели требует ${minimumCredits(imageUsd)} кр. вместо нынешних 2.</p>` +
-        `<p><strong>Видео:</strong> Seedance 2.5 480p за ${videoCredits} кр./сек. даёт маржу ${percent(videoMargin)}; для единой посекундной цены и заданной цели нужно ${videoSecondsMin} кр./сек. При <em>действующем</em> списании за 5 секунд результат составил бы ${rub(fiveCurrentLoss)} после закупки. Сохранить нынешнее списание для всех длительностей 4–30 сек. и достичь ${percent(target)} можно лишь при цене от ${usd(currentFloorUsd)} за кредит, то есть пакете от ${usd(currentFloorUsd * packCredits)}.</p>` +
-        `<p><strong>Seedance 2.0 Fast 720p:</strong> если ${usd(fastUsd)} — фиксированная цена за один ролик, безубыточность начинается с ${fastBreakEven} кр., целевая маржа — с ${fastMin} кр. (${rub(fastMin * creditRub)} за ролик). Для оценочных 5–8 сек. это ${usd(fastUsd / 8)}–${usd(fastUsd / 5)} себестоимости в секунду; если поставщик тарифицирует длительность иначе, нужен новый расчёт.</p>` +
-        `<p><strong>Если оставить предлагаемые списания</strong> ${imageCredits}/${nanoCredits} кр. за фото и ${videoCredits} кр./сек. 480p, для маржи ${percent(target)} пакет стоил бы не менее ${usd(priceNeededForPlan)} за ${packCredits} кр. ${packUsd < priceNeededForPlan ? 'Пакет по выбранной цене не выдерживает эту цель — надо поднять списание либо цену.' : 'Выбранная цена покрывает цель до учёта комиссий.'}</p>`;
+        `<p><strong>Предложение Higgsfield:</strong> ${usd(higgsUsd)} за ${higgsVideos} видео Seedance или ${higgsPhotos} фото Nano Banana Pro. Это ориентиры ${usd(higgsUsd/higgsVideos)} за ролик и ${usd(higgsUsd/higgsPhotos)} за фото, а не закупочные цены. Наш пакет ${usd(packUsd)} / ${packCredits} кредитов при ${nanoCredits} кр. за фото даст ${nanoCount} фото, а при ${fastCredits} кр. за ролик — ${fastCount} видео (останется ${fastRemainder} кр.). ${nanoCount === higgsPhotos && fastCount === higgsVideos ? 'По количеству оба варианта совпадают с ориентиром.' : 'По количеству пакет пока не совпадает с ориентиром для обоих вариантов.'} Это <em>альтернативы</em> в одном балансе, а не ${nanoCount} фото плюс ${fastCount} видео.</p>` +
+        `<p><strong>Себестоимость:</strong> по одному розничному предложению Higgsfield нельзя вычислить, сколько Meduha платит за Nano Banana Pro или Seedance. Их маржа и минимальное списание для цели ${percent(target)} остаются неизвестными. Даже если экономику для пользователя сделать похожей, фактические затраты, допустимые условия использования и параметры генерации нужно проверить отдельно.</p>` +
+        `<p><strong>Другие известные вводные:</strong> при оценке ${usd(imageUsd)} за GPT Image 2 списание ${imageCredits} кр. даёт маржу ${percent(1-imageUsd/(imageCredits*creditUsd))}; для ${percent(target)} нужно минимум ${minimumCredits(imageUsd)} кр. Seedance 2.5 480p по оценке ${usd(videoUsd)}/сек. при ${videoCredits} кр./сек. даёт ${percent(videoMargin)} маржи; для цели нужна ставка от ${minimumCredits(videoUsd)} кр./сек. При действующем списании за 5 секунд результат после закупки ${rub(fiveCurrentLoss)}. Если оставить предложенные списания для <em>этих двух моделей</em>, пакет для маржи ${percent(target)} должен стоить не менее ${usd(priceNeededForKnown)} за ${packCredits} кр. (без учёта Nano и видео-ориентира).</p>`;
     }
     ids.forEach(id => document.getElementById(id).addEventListener('input', render));
     render();
